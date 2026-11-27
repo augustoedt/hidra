@@ -6,14 +6,15 @@ defmodule Hidra.Dsl.Permissions.Info do
 
   use Spark.InfoGenerator, extension: Hidra.Dsl.Permissions, sections: [:permissions]
 
-  alias Hidra.Dsl.Permissions.{Action, Public}
+  alias Hidra.Dsl.Permissions.{Action, Internal, Public}
 
-  @doc "Permissão exigida por uma action, `:public`, ou `nil` se a action não foi declarada."
-  @spec permission_for(module() | map(), atom()) :: atom() | :public | nil
+  @doc "Permissão exigida por uma action, `:public`, `:internal`, ou `nil` se não foi declarada."
+  @spec permission_for(module() | map(), atom()) :: atom() | :public | :internal | nil
   def permission_for(resource, action_name) do
     Enum.find_value(permissions(resource), fn
       %Action{actions: actions, permission: p} -> if action_name in actions, do: p
       %Public{actions: actions} -> if action_name in actions, do: :public
+      %Internal{actions: actions} -> if action_name in actions, do: :internal
     end)
   end
 

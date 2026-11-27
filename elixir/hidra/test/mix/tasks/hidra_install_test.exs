@@ -1,0 +1,150 @@
+defmodule Mix.Tasks.Hidra.InstallTest do
+  use ExUnit.Case, async: false
+
+  import Igniter.Test
+
+  # O projeto de teste já declara um SAT solver: sem ele, o instalador do Ash tentaria baixar
+  # dependências, o que o modo de teste do Igniter não permite.
+  @mix_exs """
+  defmodule Test.MixProject do
+    use Mix.Project
+
+    def project, do: [app: :test, version: "0.1.0", elixir: "~> 1.18", deps: deps()]
+    def application, do: [extra_applications: [:logger]]
+
+    defp deps, do: [{:ash, "~> 3.0"}, {:simple_sat, "~> 0.1"}]
+  end
+  """
+
+  defp install(argv \\ ["--yes"]) do
+    test_project(files: %{"mix.exs" => @mix_exs})
+    |> Igniter.compose_task("hidra.install", argv)
+  end
+
+  defp content(igniter, path) do
+    {:ok, source} = Rewrite.source(igniter.rewrite, path)
+    Rewrite.Source.get(source, :content)
+  end
+
+  test "gera Access, Scope, perfis e as configs do Hidra" do
+    igniter = install()
+    assert igniter.issues == []
+
+    igniter
+    |> assert_creates("lib/test/access/permission.ex")
+    |> assert_creates("lib/test/access/role.ex")
+    |> assert_creates("lib/test/access/seeds.ex")
+    |> assert_creates("lib/test/scope.ex")
+    |> assert_creates("lib/test/accounts/internal_profile.ex")
+    |> assert_creates("lib/test/accounts/client_profile.ex")
+
+    config = content(igniter, "config/config.exs")
+    assert config =~ "permission_catalog: Test.Access.Permission"
+    assert config =~ "realms: [:internal, :client]"
+    assert config =~ "base_resources: [Hidra.Resource]"
+    assert config =~ "no_filter_static_forbidden_reads?: false"
+  end
+
+  test "o User ganha account, permissions e as actions de login como internal" do
+    user = install() |> content("lib/test/accounts/user.ex")
+
+    assert user =~ "Hidra.Dsl.Account"
+    assert user =~ "Hidra.Dsl.Permissions"
+    assert user =~ "role_resource(Test.Access.Role)" or user =~ "role_resource Test.Access.Role"
+
+    [_, permissions] = Regex.run(~r/permissions do(.*?)\n  end/s, user)
+    assert permissions =~ ":read"
+    assert permissions =~ ":assign_role"
+
+    for action <- ~w(sign_in_with_password register_with_password get_by_subject) do
+      assert permissions =~ ":#{action}", "#{action} fora do bloco permissions"
+    end
+
+    assert permissions =~ "internal"
+  end
+
+  test "o auto-cadastro cria a conta no realm client, com perfil" do
+    user = install() |> content("lib/test/accounts/user.ex")
+    assert user =~ "set_attribute(:realm, :client)"
+    assert user =~ "Hidra.Account.Changes.ManageProfile"
+  end
+
+  test "--auth password,google: estratégia, UserIdentity, register_with_google como internal" do
+    igniter = install(["--auth", "password,google", "--yes"])
+    assert igniter.issues == []
+
+    igniter = assert_creates(igniter, "lib/test/accounts/user_identity.ex")
+    user = content(igniter, "lib/test/accounts/user.ex")
+
+    assert user =~ "google do"
+
+    assert user =~ "identity_resource(Test.Accounts.UserIdentity)" or
+             user =~ "identity_resource Test.Accounts.UserIdentity"
+
+    assert user =~ "create :register_with_google"
+
+    [_, permissions] = Regex.run(~r/permissions do(.*?)\n  end/s, user)
+    assert permissions =~ ":register_with_google"
+
+    [_, hashed] = Regex.run(~r/attribute :hashed_password, :string do(.*?)end/s, user)
+    assert hashed =~ ~r/allow_nil\?\(?\s*true/
+
+    secrets = content(igniter, "lib/test/secrets.ex")
+    assert secrets =~ ":google_client_id"
+  end
+
+  test "com router Phoenix, liga o Hidra.Access.Plug nas pipelines browser e api" do
+    router = """
+    defmodule TestWeb.Router do
+      use TestWeb, :router
+
+      pipeline :browser do
+        plug :accepts, ["html"]
+      end
+
+      pipeline :api do
+        plug :accepts, ["json"]
+      end
+    end
+    """
+
+    web = """
+    defmodule TestWeb do
+      def router do
+        quote do
+          use Phoenix.Router
+        end
+      end
+
+      defmacro __using__(which) when is_atom(which), do: apply(__MODULE__, which, [])
+    end
+    """
+
+    igniter =
+      test_project(
+        files: %{
+          "mix.exs" => @mix_exs,
+          "lib/test_web/router.ex" => router,
+          "lib/test_web.ex" => web
+        }
+      )
+      |> Igniter.compose_task("hidra.install", ["--yes"])
+
+    source = content(igniter, "lib/test_web/router.ex")
+    assert length(Regex.scan(~r/plug\(?Hidra.Access.Plug, scope: Test.Scope/, source)) == 2
+  end
+
+  test "--auth apple é recusado citando o CVE" do
+    igniter = install(["--auth", "apple", "--yes"])
+    assert [issue] = igniter.issues
+    assert issue =~ "EEF-CVE-2026-117656"
+  end
+
+  test "rodar de novo não muda nada" do
+    igniter = install() |> apply_igniter!()
+
+    igniter
+    |> Igniter.compose_task("hidra.install", ["--yes"])
+    |> assert_unchanged()
+  end
+end

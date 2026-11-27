@@ -143,6 +143,7 @@ defmodule Hidra.Fixtures.Rbac.User do
   actions do
     defaults [:read, :destroy, update: [:email]]
     read :lookup_by_email
+    read :get_by_subject
 
     create :create do
       primary? true
@@ -157,6 +158,7 @@ defmodule Hidra.Fixtures.Rbac.User do
     action :read, :users_read
     action [:create, :update, :destroy, :assign_role], :users_manage
     public [:lookup_by_email]
+    internal([:get_by_subject])
   end
 end
 

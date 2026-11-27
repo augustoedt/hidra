@@ -84,7 +84,7 @@ api/
 
 | Comando | O que faz |
 |---|---|
-| `mix hidra.install [flags]` | Aplica o padrão a um projeto Phoenix/Ash existente. Idempotente; mostra o diff do Igniter antes de gravar. |
+| `mix hidra.install [--realms a,b] [--auth password,google]` | Aplica o padrão a um projeto Phoenix/Ash existente: contas, papéis, permissões, scope e plug ([02](02-rbac.md#gerado-uma-vez-pelo-hidrainstall)). Idempotente; mostra o diff do Igniter antes de gravar, sem prompt. |
 | `mix hidra.gen.domain Nome` | Domain com `json_api`, a seção de code interfaces e o registro em `config.exs`. |
 | `mix hidra.gen.resource Domain.Nome --realm internal [--tenant \| --global "ADR-NNNN"]` | Resource com `use Hidra.Resource`, bloco `permissions`, read action paginada, code interface no domain e teste de acesso; com tenancy ligada, também o teste de isolamento. |
 | `mix hidra.gen.admin Domain.Nome [--pages index,show,form]` | Páginas do admin para o resource, no modo configurado, com item no menu e teste de acesso ([08](08-admin.md)). `hidra.gen.admin.eject <página>` copia o template para o projeto sobrescrever. |

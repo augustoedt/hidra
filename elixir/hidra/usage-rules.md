@@ -7,6 +7,7 @@ O Hidra verifica se o projeto Phoenix + Ash segue o padrão. As regras não são
 
 | Tarefa | Comando |
 |---|---|
+| Instalar contas e RBAC | `mix hidra.install --yes` (`--realms`, `--auth password,google`) |
 | Ver o que existe (resources, actions, permissão de cada uma) | `mix hidra.info --format json` (`--resource Nome` para um só) |
 | Verificar durante a tarefa | `mix hidra.check --changed --format json` |
 | Verificar antes de entregar | `mix hidra.check --format json` |

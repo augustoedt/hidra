@@ -4,6 +4,7 @@ locals_without_parens = [
   realm: 1,
   action: 2,
   public: 1,
+  internal: 1,
   role_resource: 1,
   default_role: 1,
   profile: 2

@@ -29,6 +29,7 @@ Esta tabela vai, igual, para o `usage-rules.md`, porque é a primeira coisa que 
 |---|---|
 | Ver os geradores disponíveis | `mix hidra.gen --list --format json` |
 | Aplicar vários geradores de uma vez | `mix hidra.plan apply plano.json --dry-run`, depois `--yes` ([09](09-geradores.md#plano)) |
+| Instalar contas e RBAC num projeto | `mix hidra.install --realms internal,client --auth password --yes` |
 | Criar um domain | `mix hidra.gen.domain Access --yes` |
 | Criar um resource | `mix hidra.gen.resource Accounts.Invitation --realm internal --yes` |
 | Criar uma action | `mix hidra.gen.action Accounts.User deactivate --type update --yes` |

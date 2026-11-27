@@ -29,6 +29,10 @@ defmodule Hidra.MixProject do
       {:ash, "~> 3.33"},
       {:ash_json_api, "~> 1.7", optional: true},
       {:boundary, "~> 0.12", optional: true, runtime: false},
+      {:igniter, "~> 0.8", optional: true},
+      {:plug, "~> 1.15", optional: true},
+      {:phoenix_live_view, "~> 1.0", optional: true},
+      {:ash_authentication, "~> 4.15", optional: true},
       {:simple_sat, "~> 0.1", only: :test}
     ]
   end

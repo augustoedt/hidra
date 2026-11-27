@@ -36,7 +36,10 @@ era usado na prática para separar administradores de usuários comuns.
 
   Com isso, gera um `has_one` por perfil, o cálculo `profile` (union) que devolve o perfil do
   realm da conta e a validação de que o perfil criado é o do realm do usuário.
-- A criação de conta cria o usuário e o perfil na mesma action (`manage_relationship`).
+- A criação de conta cria o usuário e o perfil na mesma action. O perfil é criado num
+  `after_action` com o ator de sistema, depois que o usuário foi criado e autorizado: um
+  `manage_relationship` aninhado cairia nas policies do perfil, e o contexto do login do
+  AshAuthentication não chega até ele (conferido no projeto gerado, 2026-11-27).
 - `--realms` lista os realms gerados (padrão `internal,client`). Cada realm tem o próprio perfil e
   os próprios papéis.
 

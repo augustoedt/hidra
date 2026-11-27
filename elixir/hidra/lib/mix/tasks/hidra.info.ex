@@ -95,5 +95,6 @@ defmodule Mix.Tasks.Hidra.Info do
   defp describe(%{permission: nil}), do: "sem permissão declarada"
   defp describe(%{permission: p}), do: "permissão #{p}"
   defp describe(%{public?: true}), do: "pública"
+  defp describe(%{internal?: true}), do: "interna (só por bypass: login ou ator de sistema)"
   defp describe(nil), do: "fora do RBAC do Hidra"
 end

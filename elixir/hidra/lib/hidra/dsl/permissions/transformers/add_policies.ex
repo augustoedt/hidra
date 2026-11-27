@@ -11,7 +11,7 @@ defmodule Hidra.Dsl.Permissions.Transformers.AddPolicies do
   use Spark.Dsl.Transformer
 
   alias Hidra.Access.Checks.Can
-  alias Hidra.Dsl.Permissions.{Action, Info, Public}
+  alias Hidra.Dsl.Permissions.{Action, Info, Internal, Public}
   alias Spark.Dsl.Transformer
 
   @impl true
@@ -23,7 +23,10 @@ defmodule Hidra.Dsl.Permissions.Transformers.AddPolicies do
   def transform(dsl_state) do
     # `add_entity` insere no começo da lista. O bypass entra por último para ficar em primeiro:
     # um bypass só dispensa as policies que vêm depois dele.
-    entries = Info.permissions(dsl_state)
+    entries =
+      dsl_state
+      |> Info.permissions()
+      |> Enum.reject(&match?(%Internal{}, &1))
 
     Enum.reduce_while(entries ++ [:reserved_bypass], {:ok, dsl_state}, fn entry, {:ok, dsl} ->
       case policy(entry) do

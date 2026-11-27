@@ -5,7 +5,7 @@
 
 ## Onde estamos
 
-- A especificação está em `docs/spec/` (00 a 10), com dezesseis ADRs, o [roadmap](../plans/roadmap.md) e o
+- A especificação está em `docs/spec/` (00 a 10), com dezessete ADRs, o [roadmap](../plans/roadmap.md) e o
   [mapa da documentação do Ash](../referencias/ash.md).
 - **As fases 1 e 2 estão implementadas** em `elixir/hidra`. O repositório é público em
   `github.com/augustoedt/hidra` (branch `main`).
@@ -17,7 +17,7 @@
     (`boundary/forbidden-reference`, `check/boundary-config`) e `refs` em cada regra
     ([ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md)).
   - O catálogo único fica em `Hidra.Rules`; regras para agentes em `usage-rules.md` e `usage-rules/regras.md`.
-  - Testes: 99, incluindo dois módulos de integração (`mix test --include integration`, cerca de 5 min);
+  - Testes: 115, incluindo três módulos de integração (`mix test --include integration`, cerca de 5 min);
     o pacote passa no próprio `hidra.check`.
   - Instalação: dependência git para todos os ambientes, mais Boundary ([README do pacote](../../elixir/hidra/README.md)).
 - Decisão de 2026-11-27 (guias Actors & Authorization e Policies), revista no mesmo dia: o `authorize :always` saiu, ficaram o ator de sistema e o bypass ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)); `error_message` nas policies geradas; armadilha do cálculo `profile` no ADR 0015; testes do admin esperam `NotFound` em leitura.
@@ -43,13 +43,14 @@
 
 ## Em andamento
 
-Fase 3 (usuários e permissões), etapas 1 a 4 concluídas: `Hidra.Dsl.Permissions` com transformer de
+Fase 3 (usuários e permissões) concluída: `Hidra.Dsl.Permissions` com transformer de
 policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.can?/2` e `Checks.Can`
-([02](../spec/02-rbac.md)); `Hidra.Manifest` e `mix hidra.info` ([06](../spec/06-uso-por-ia.md)); `Hidra.Dsl.Account` com perfis por realm, ator de sistema, bypass reservado e conta suspensa sem acesso; `Hidra.Resource` e a regra `rbac/resource-authorized`. As etapas seguintes estão no [roadmap](../plans/roadmap.md#fase-3--usuários-e-permissões-próxima).
+([02](../spec/02-rbac.md)); `Hidra.Manifest` e `mix hidra.info` ([06](../spec/06-uso-por-ia.md)); `Hidra.Dsl.Account` com perfis por realm, ator de sistema, bypass reservado e conta suspensa sem acesso; `Hidra.Resource` e a regra `rbac/resource-authorized`; `mix hidra.install` (contas com senha e Google, papéis, scope, plug e `on_mount`), validado num projeto gerado. As etapas seguintes estão no [roadmap](../plans/roadmap.md#fase-3--usuários-e-permissões-próxima).
 
 ## Próximo passo
 
-1. Fase 3, etapa 5: `mix hidra.install --realms`, com `MeuApp.Scope`, plug e `on_mount` (ADR 0014), `base_resources: [Hidra.Resource]`, auditoria com AshPaperTrail e a conferência do AshAuthentication.
+1. Fase 4: `hidra.new` (monorepo, Boundary), geradores (`hidra.gen.*`, `hidra.plan`) e admin LiveView com a tela de papéis.
+2. Pendências herdadas da fase 3: auditoria com AshPaperTrail, categoria "o próprio ator" no bloco `permissions` (trocar a senha, editar o perfil).
 3. Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
 
 ## Questões em aberto
@@ -62,6 +63,22 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 4. **`ash_grant` no RBAC:** decidir na fase 3.
 
 ## Armadilhas conhecidas
+
+- O `defaults` do `Igniter.Mix.Task.Info` não preenche opção `:csv`; ausente, ela chega como `[]`.
+- O `ash_authentication.install` não é idempotente (repete add-ons): o `hidra.install` só o compõe
+  quando o `User` não existe.
+- O `Ash.Domain.Igniter.add_resource_reference` acha o domain pela config carregada; sem ela
+  (modo de teste), recria o domain. Registrar o resource só ao criá-lo.
+- O AshAuthentication cria actions na compilação (`confirm`, `log_out_everywhere`,
+  `sign_in_with_remember_me`) que não aparecem no fonte.
+- O contexto do login do AshAuthentication não chega a um `manage_relationship` aninhado: o perfil
+  é criado num `after_action` com o ator de sistema.
+- Instalador do `Ash.Policy.Authorizer` tenta baixar um SAT solver; no `Igniter.Test`, o `mix.exs` do
+  projeto de teste precisa já declarar um.
+
+- O AshAuthentication 4.15.1 prende o `assent` na 0.2.13, com o CVE crítico EEF-CVE-2026-117656
+  no login com Apple. Nenhum projeto gerado liga o Apple até o AshAuthentication aceitar o `assent`
+  0.3.2+ ([ADR 0017](../decisions/0017-autenticacao-senha-e-google.md)).
 
 - `authorize :always` no domain quebra o próprio Ash: as dependências de cálculo e cerca de 30
   chamadas internas usam `authorize?: false`, que esse modo transforma em `DomainRequiresAuthorization`

@@ -105,9 +105,9 @@ a validação de realm e a change de papel padrão na criação. A partir dos pe
 | `Checks.Can` | `Ash.Policy.SimpleCheck`. Com o `access_type :filter` padrão, uma leitura sem permissão devolve lista vazia e uma escrita é negada (seção Access Type do guia de policies). A lista vazia exige `config :ash, policies: [no_filter_static_forbidden_reads?: false]`; sem ela, o Ash mantém o comportamento antigo e devolve `Forbidden`. O `hidra.install` gera essa linha. |
 | `load_role/1` | Carrega o papel uma vez por fronteira de autorização. |
 | `MeuApp.Scope` | Struct gerado com `current_user` (papel carregado) e, com tenancy, `current_tenant`; implementa `Ash.Scope.ToOpts`. A web chama as code interfaces com `scope:` ([ADR 0014](../decisions/0014-ash-scope-no-lugar-de-helper-proprio.md)). |
-| `Hidra.Access.Plug` | Chama `load_role` em toda requisição HTTP (browser e API) e deixa o scope em `current_scope`. |
+| `Hidra.Access.Plug` | Chama `load_role` em toda requisição HTTP (browser e API) e deixa o scope em `current_scope`. Conta suspensa fica sem usuário. `Hidra.Access.Plug.RequirePermission` devolve 403 com a permissão que faltou, para rotas que não passam por uma action. |
 | Ator de sistema | `Hidra.Access.system_actor/0`, com a permissão reservada `:system`. Seed, carga do papel da sessão e jobs rodam com ele, porque nada no projeto usa `authorize?: false`; o `authorize :always` em todo domain foi revisto porque o próprio Ash usa esse flag internamente ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)). |
-| `on_mount :load_role` | Carrega no mount e recarrega a cada `handle_event`, atualizando `current_scope`. A revogação vale no próximo evento. |
+| `on_mount {:load_role, Scope}` | `Hidra.Access.LiveAuth`: carrega no mount e recarrega a cada `handle_event`, atualizando `current_scope`. A revogação vale no próximo evento. |
 | Bypass da permissão reservada | Primeira policy de cada resource do bloco `permissions`, gerada pelo transformer, cobrindo as permissões reservadas `internal_owner` e `system` ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)): `bypass {Hidra.Access.Checks.Can, permission: :internal_owner}`. O super usuário é quem tem a permissão reservada, nunca quem tem um papel com certo nome. É a forma que o guia "Authorize Access to Resources" recomenda para super usuários (bypass no domain). |
 | `on_mount {:require_permission, p}` | Protege um live_session pela permissão, nunca pelo tipo de conta. |
 | `Validations.NoEscalation` | Ninguém concede, a um papel, uma permissão que não tem. Permissões reservadas não vão para papéis editáveis. |
@@ -128,12 +128,30 @@ mostrar com `can()`, e o backend continua sendo quem autoriza ([04](04-front-sve
 
 ## Gerado uma vez pelo `hidra.install`
 
-- `Permission` com `roles_manage` e as permissões reservadas (`internal_owner`, `system`).
-- `Role` com as actions `list_for_management`, `create` (a chave é gerada por change, não aceita de quem chama),
-  `update` (nome e permissões numa action só), `destroy`.
-- Seed dos papéis built-in.
-- A tela de papéis no modo de admin escolhido ([08](08-admin.md)), protegida por `roles_manage`.
-- Testes: cobertura, escalada, revogação no próximo evento, papel em uso não pode ser excluído.
+Implementado em 2026-11-27 (`mix hidra.install --realms internal,client --auth password,google --yes`):
+
+- config: `:hidra` (catálogo e realms), `base_resources: [Hidra.Resource]`, as configs do Ash que o
+  RBAC exige e o `.credo.exs` com o plugin do Hidra;
+- domain `Access` com `Hidra.Domain`: `Permission` (com `users_read`, `users_manage`, `roles_manage`
+  e as reservadas `internal_owner` e `system`), `Role` (com `NoEscalation` e identity
+  `[:key, :realm]`) e `Seeds` (idempotente: `owner` interno e `member` por realm);
+- `MeuApp.Scope` (`Ash.Scope.ToOpts`);
+- contas pelo instalador do AshAuthentication (só roda se o `User` não existe, porque ele não é
+  idempotente); no `User`, `Hidra.Dsl.Account` e `Hidra.Dsl.Permissions`, com as actions de login
+  em `internal`: as do fonte e as que o AshAuthentication cria na compilação (`confirm`,
+  `log_out_everywhere`, `sign_in_with_remember_me`);
+- um perfil por realm (`InternalProfile`, `ClientProfile`), com o auto-cadastro sempre no realm
+  `client` e o perfil criado vazio;
+- com `--auth google`: estratégia, `UserIdentity`, `register_with_google` em `internal`,
+  `hashed_password` aceitando nulo e os segredos lidos do ambiente;
+- com router Phoenix, o `Hidra.Access.Plug` nas pipelines `:browser` e `:api` (com vários
+  routers, só um aviso, sem prompt).
+
+Rodar de novo não muda nada. Ficam para depois: a tela de papéis ([08](08-admin.md), fase 4), a
+auditoria com AshPaperTrail (junto com a aba de histórico do admin) e o Boundary do projeto
+existente (o `hidra.new` da fase 4 gera; o `hidra.check` pede com `check/boundary-config`).
+Pendente: actions do próprio usuário (trocar a senha, editar o perfil) ainda não têm categoria; o
+`change_password` entra como `internal` até existir uma categoria "o próprio ator".
 
 ## Erros comuns que o framework impede
 

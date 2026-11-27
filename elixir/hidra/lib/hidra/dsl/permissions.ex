@@ -12,11 +12,14 @@ defmodule Hidra.Dsl.Permissions do
         realm :internal
         action :read, :users_read
         action [:create, :update], :users_manage
-        public [:sign_in_with_password]
+        public [:lookup_by_email]
+        internal [:get_by_subject, :sign_in_with_password]
       end
 
   Para cada `action`, gera `policy action(actions) do authorize_if {Hidra.Access.Checks.Can,
-  permission: p} end`; para `public`, `authorize_if always()`. Policies de escopo escritas à mão
+  permission: p} end`; para `public`, `authorize_if always()`; para `internal`, nada: a action só
+  passa por bypass (o do AshAuthentication no login ou o das permissões reservadas; ADR 0017).
+  Policies de escopo escritas à mão
   continuam valendo e se combinam com E.
 
   Configuração do projeto:
@@ -60,13 +63,29 @@ defmodule Hidra.Dsl.Permissions do
     examples: ["public [:sign_in_with_password, :register_with_password]"]
   }
 
+  @internal %Spark.Dsl.Entity{
+    name: :internal,
+    describe:
+      "Actions sem policy gerada: só passam por bypass (fluxo do AshAuthentication ou ator de sistema).",
+    args: [:actions],
+    target: Hidra.Dsl.Permissions.Internal,
+    schema: [
+      actions: [
+        type: {:wrap_list, :atom},
+        required: true,
+        doc: "Nome ou lista de nomes de action."
+      ]
+    ],
+    examples: ["internal [:get_by_subject, :sign_in_with_password, :register_with_password]"]
+  }
+
   @permissions %Spark.Dsl.Section{
     name: :permissions,
     describe: "Permissão exigida por cada action do resource.",
     schema: [
       realm: [type: :atom, required: true, doc: "Realm das contas que usam este resource."]
     ],
-    entities: [@action, @public]
+    entities: [@action, @public, @internal]
   }
 
   use Spark.Dsl.Extension,

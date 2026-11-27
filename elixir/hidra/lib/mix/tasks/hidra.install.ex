@@ -1,0 +1,701 @@
+if Code.ensure_loaded?(Igniter) do
+  defmodule Mix.Tasks.Hidra.Install do
+    @shortdoc "Instala as contas e o RBAC do Hidra num projeto Phoenix/Ash"
+
+    @moduledoc """
+    Instala as contas e o RBAC do Hidra (fase 3 do roadmap): papéis, permissões, usuário único com
+    perfil por realm e autenticação.
+
+        mix hidra.install --realms internal,client --auth password,google --yes
+        mix hidra.install --dry-run                  # mostra o diff sem gravar
+
+    ## Opções
+
+      * `--realms` — tipos de conta (padrão `internal,client`). Cada um ganha um perfil
+        (`<Realm>Profile`) e um papel padrão (`member`). O realm `client` é o do auto-cadastro.
+      * `--auth` — estratégias (padrão `password`). Aceita `password` e `google`. `apple` é
+        recusado até o AshAuthentication aceitar o `assent` corrigido (ADR 0017).
+      * `--yes` e `--dry-run` — do Igniter.
+
+    ## O que gera
+
+      * `config`: `:hidra` (catálogo e realms), `base_resources: [Hidra.Resource]` e as configs do
+        Ash que o RBAC exige (leitura negada vira lista vazia).
+      * Domain `<App>.Access` com `Hidra.Domain`: `Permission` (catálogo), `Role` (papéis no banco,
+        com `NoEscalation`) e `Seeds` (papéis built-in, idempotente).
+      * `<App>.Scope` (`Ash.Scope.ToOpts`, ADR 0014).
+      * Contas pelo instalador do AshAuthentication; no `User`, `Hidra.Dsl.Account` e
+        `Hidra.Dsl.Permissions` com as actions de login como `internal`, e um perfil por realm.
+
+    Rodar de novo não duplica nada: cada passo confere se o módulo, a config ou o bloco já existe.
+    Documentação seguida: `igniter/usage-rules.md`, os instaladores `ash_authentication.install` e
+    `ash_authentication.add_strategy`, e `docs/spec/02-rbac.md` do Hidra.
+    """
+
+    use Igniter.Mix.Task
+
+    alias Igniter.Libs.Phoenix
+    alias Igniter.Project.{Config, Deps, Formatter}
+
+    @supported_auth ~w(password google)
+
+    # Actions que o AshAuthentication chama no fluxo de login: entram como `internal` (ADR 0017).
+    @login_actions ~w(get_by_subject get_by_email register_with_password sign_in_with_password
+                      sign_in_with_token request_password_reset_token reset_password_with_token
+                      change_password register_with_google confirm log_out_everywhere
+                      sign_in_with_remember_me)a
+
+    @impl Igniter.Mix.Task
+    def info(_argv, _parent) do
+      %Igniter.Mix.Task.Info{
+        group: :hidra,
+        schema: [realms: :csv, auth: :csv, yes: :boolean],
+        composes: ["ash_authentication.install", "ash.gen.domain", "ash.extend"],
+        aliases: [y: :yes]
+      }
+    end
+
+    @impl Igniter.Mix.Task
+    def igniter(igniter) do
+      # Os padrões ficam aqui: o Igniter entrega `[]` para opção `:csv` ausente.
+      realms =
+        igniter |> option(:realms, ["internal", "client"]) |> Enum.map(&String.to_atom/1)
+
+      auth = option(igniter, :auth, ["password"])
+
+      case Enum.reject(auth, &(&1 in @supported_auth)) do
+        [] ->
+          install(igniter, realms, auth)
+
+        ["apple" | _] ->
+          Igniter.add_issue(
+            igniter,
+            "--auth apple é recusado: o AshAuthentication 4.15.1 prende o assent na 0.2.13, com o " <>
+              "CVE crítico EEF-CVE-2026-117656 no login com Apple. Use password ou google (ADR 0017)."
+          )
+
+        other ->
+          Igniter.add_issue(
+            igniter,
+            "--auth não suporta #{Enum.join(other, ", ")}. Use #{Enum.join(@supported_auth, ", ")}."
+          )
+      end
+    end
+
+    defp option(igniter, key, default) do
+      case igniter.args.options[key] do
+        value when value in [nil, []] -> default
+        value -> value
+      end
+    end
+
+    defp install(igniter, realms, auth) do
+      app = Igniter.Project.Application.app_name(igniter)
+      ctx = context(igniter, app, realms)
+
+      igniter
+      |> configure(ctx)
+      |> install_access(ctx)
+      |> create_scope(ctx)
+      |> install_accounts(ctx, auth)
+      |> wire_router(ctx)
+      |> Igniter.add_notice("""
+      Hidra: contas e RBAC instalados. Próximos passos:
+        1. mix ash.codegen add_hidra_accounts && mix ash.migrate
+        2. #{inspect(ctx.access)}.Seeds.run() (papéis built-in)
+        3. mix hidra.check --format json
+           Projeto existente sem Boundary: o check pede `check/boundary-config` com o que acrescentar
+           (o `hidra.new` da fase 4 já gera o Boundary).
+      """)
+    end
+
+    defp context(igniter, app, realms) do
+      prefix = Igniter.Project.Module.module_name_prefix(igniter)
+
+      %{
+        app: app,
+        realms: realms,
+        access: Module.concat(prefix, Access),
+        accounts: Module.concat(prefix, Accounts),
+        user: Module.concat([prefix, Accounts, User]),
+        scope: Module.concat(prefix, Scope),
+        repo: Module.concat(prefix, Repo),
+        postgres?: Deps.has_dep?(igniter, :ash_postgres)
+      }
+    end
+
+    # -- config -----------------------------------------------------------------------------
+
+    defp configure(igniter, ctx) do
+      igniter
+      |> Config.configure_new(
+        "config.exs",
+        :hidra,
+        [:permission_catalog],
+        Module.concat(ctx.access, Permission)
+      )
+      |> Config.configure_new("config.exs", :hidra, [:realms], ctx.realms)
+      |> Config.configure(
+        "config.exs",
+        ctx.app,
+        [:base_resources],
+        [Hidra.Resource],
+        updater: &Igniter.Code.List.prepend_new_to_list(&1, Hidra.Resource)
+      )
+      |> Config.configure_new(
+        "config.exs",
+        :ash,
+        [:policies, :no_filter_static_forbidden_reads?],
+        false
+      )
+      |> Config.configure_new(
+        "config.exs",
+        :ash,
+        [:default_string_length_count],
+        :codepoints
+      )
+      |> Formatter.import_dep(:hidra)
+      |> credo_config()
+    end
+
+    defp credo_config(igniter) do
+      cond do
+        not Igniter.exists?(igniter, ".credo.exs") ->
+          Igniter.create_new_file(
+            igniter,
+            ".credo.exs",
+            ~s|%{configs: [%{name: "default", plugins: [{Hidra.Credo, []}]}]}\n|
+          )
+
+        module_file_contains?(igniter, ".credo.exs", "Hidra.Credo") ->
+          igniter
+
+        true ->
+          Igniter.add_notice(
+            igniter,
+            "Hidra: acrescente {Hidra.Credo, []} aos plugins do .credo.exs."
+          )
+      end
+    end
+
+    defp module_file_contains?(igniter, path, text) do
+      case Rewrite.source(igniter.rewrite, path) do
+        {:ok, source} -> String.contains?(Rewrite.Source.get(source, :content), text)
+        _ -> false
+      end
+    end
+
+    # -- Access: Permission, Role, Seeds ----------------------------------------------------
+
+    defp install_access(igniter, ctx) do
+      igniter
+      |> unless_exists(
+        ctx.access,
+        &Igniter.compose_task(&1, "ash.gen.domain", [inspect(ctx.access)])
+      )
+      |> Igniter.compose_task("ash.extend", [inspect(ctx.access), "Hidra.Domain"])
+      |> create_new(Module.concat(ctx.access, Permission), permission_module())
+      |> create_resource(Module.concat(ctx.access, Role), role_module(ctx), ctx.access)
+      |> create_new(Module.concat(ctx.access, Seeds), seeds_module(ctx))
+    end
+
+    defp permission_module do
+      """
+      @moduledoc \"\"\"
+      Catálogo de permissões do projeto (fechado: permissão nova entra por código e revisão).
+      `internal_owner` e `system` são reservadas: não vão para papéis editáveis.
+      \"\"\"
+      use Ash.Type.Enum,
+        values: [:users_read, :users_manage, :roles_manage, :internal_owner, :system]
+      """
+    end
+
+    defp role_module(ctx) do
+      """
+      @moduledoc "Papel: conjunto editável de permissões de um realm."
+      use Hidra.Resource,
+        domain: #{inspect(ctx.access)}#{data_layer(ctx, "roles")}
+
+      attributes do
+        uuid_primary_key :id
+        attribute :key, :atom, allow_nil?: false, public?: true
+        attribute :name, :string, public?: true
+        attribute :realm, :atom, allow_nil?: false, public?: true
+
+        attribute :permissions, {:array, #{inspect(Module.concat(ctx.access, Permission))}},
+          default: [],
+          public?: true
+
+        attribute :built_in?, :boolean, default: false, public?: true
+      end
+
+      identities do
+        identity :unique_key_per_realm, [:key, :realm]#{pre_check(ctx)}
+      end
+
+      actions do
+        defaults [:read]
+
+        create :create do
+          accept [:key, :name, :realm, :permissions, :built_in?]
+          validate Hidra.Account.Validations.NoEscalation
+        end
+
+        update :update do
+          accept [:name, :permissions]
+          validate Hidra.Account.Validations.NoEscalation
+        end
+      end
+
+      permissions do
+        realm :internal
+        action [:read, :create, :update], :roles_manage
+      end
+      """
+    end
+
+    defp seeds_module(ctx) do
+      role = inspect(Module.concat(ctx.access, Role))
+      realms = Enum.map_join(ctx.realms, ", ", &inspect/1)
+
+      """
+      @moduledoc \"\"\"
+      Papéis built-in. Idempotente: cria só o que falta. Roda com o ator de sistema.
+
+          #{inspect(ctx.access)}.Seeds.run()
+      \"\"\"
+
+      require Ash.Query
+
+      @realms [#{realms}]
+
+      @doc "Cria os papéis built-in que ainda não existem."
+      def run do
+        actor = Hidra.Access.system_actor()
+
+        roles =
+          [%{key: :owner, realm: :internal, name: "Dono", permissions: [:internal_owner]}] ++
+            Enum.map(@realms, &%{key: :member, realm: &1, name: "Membro", permissions: []})
+
+        for attrs <- roles, attrs.realm in @realms, not exists?(attrs, actor) do
+          #{role}
+          |> Ash.Changeset.for_create(:create, Map.put(attrs, :built_in?, true), actor: actor)
+          |> Ash.create!()
+        end
+
+        :ok
+      end
+
+      defp exists?(%{key: key, realm: realm}, actor) do
+        #{role}
+        |> Ash.Query.filter(key == ^key and realm == ^realm)
+        |> Ash.exists?(actor: actor)
+      end
+      """
+    end
+
+    # -- Scope ------------------------------------------------------------------------------
+
+    defp create_scope(igniter, ctx) do
+      create_new(igniter, ctx.scope, """
+      @moduledoc \"\"\"
+      Ator e tenant da requisição num struct só (`Ash.Scope`, ADR 0014). A web chama as code
+      interfaces com `scope: current_scope`. Nunca carrega `authorize?: false`.
+      \"\"\"
+      defstruct [:current_user, :current_tenant]
+
+      defimpl Ash.Scope.ToOpts do
+        def get_actor(%{current_user: user}), do: {:ok, user}
+        def get_tenant(%{current_tenant: nil}), do: :error
+        def get_tenant(%{current_tenant: tenant}), do: {:ok, tenant}
+        def get_context(_), do: :error
+        def get_tracer(_), do: :error
+        def get_authorize?(_), do: :error
+      end
+      """)
+    end
+
+    # -- Accounts: User, perfis ------------------------------------------------------------
+
+    defp install_accounts(igniter, ctx, auth) do
+      strategies = Enum.filter(auth, &(&1 == "password"))
+
+      # O instalador do AshAuthentication não é idempotente (repete add-ons): só roda sem User.
+      igniter
+      |> unless_exists(
+        ctx.user,
+        &Igniter.compose_task(
+          &1,
+          "ash_authentication.install",
+          ["--accounts", inspect(ctx.accounts), "--user", inspect(ctx.user)] ++
+            Enum.flat_map(strategies, fn strategy -> ["--auth-strategy", strategy] end)
+        )
+      )
+      |> Igniter.compose_task("ash.extend", [inspect(ctx.accounts), "Hidra.Domain"])
+      |> maybe_google(ctx, "google" in auth, "password" in auth)
+      |> create_profiles(ctx)
+      |> Igniter.compose_task("ash.extend", [
+        inspect(ctx.user),
+        "Hidra.Dsl.Account,Hidra.Dsl.Permissions"
+      ])
+      |> add_account_block(ctx)
+      |> add_signup_changes(ctx)
+      |> add_permissions_block(ctx)
+    end
+
+    # Google (ADR 0017): estratégia, `UserIdentity` (vínculo por iss/sub), `register_with_google`
+    # e os segredos lidos do ambiente. Só o realm `client` nasce pelo Google (mudança global de
+    # realm em `add_signup_changes`).
+    defp maybe_google(igniter, _ctx, false, _password?), do: igniter
+
+    defp maybe_google(igniter, ctx, true, password?) do
+      identity = Module.concat(ctx.accounts, UserIdentity)
+      secrets = Module.concat(Igniter.Project.Module.module_name_prefix(igniter), Secrets)
+
+      igniter
+      |> AshAuthentication.Igniter.ensure_user_identity_resource(ctx.user, identity)
+      |> AshAuthentication.Igniter.add_new_strategy(ctx.user, :google, :google, """
+      google do
+        client_id #{inspect(secrets)}
+        client_secret #{inspect(secrets)}
+        redirect_uri #{inspect(secrets)}
+        identity_resource #{inspect(identity)}
+      end
+      """)
+      |> google_secrets(ctx, secrets)
+      |> google_email(ctx, password?)
+      |> Ash.Resource.Igniter.add_new_action(ctx.user, :register_with_google, """
+      create :register_with_google do
+        argument :user_info, :map, allow_nil?: false
+        argument :oauth_tokens, :map, allow_nil?: false, sensitive?: true
+        upsert? true
+        upsert_identity :unique_email
+        upsert_fields []
+
+        change AshAuthentication.GenerateTokenChange
+        change AshAuthentication.Strategy.OAuth2.IdentityChange
+
+        change fn changeset, _ ->
+          user_info = Ash.Changeset.get_argument(changeset, :user_info)
+          Ash.Changeset.change_attributes(changeset, Map.take(user_info, ["email"]))
+        end
+      end
+      """)
+    end
+
+    defp google_secrets(igniter, ctx, secrets) do
+      Enum.reduce(
+        [
+          client_id: "GOOGLE_CLIENT_ID",
+          client_secret: "GOOGLE_CLIENT_SECRET",
+          redirect_uri: "GOOGLE_REDIRECT_URI"
+        ],
+        igniter,
+        fn {key, env}, igniter ->
+          app_key = :"google_#{key}"
+
+          igniter
+          |> AshAuthentication.Igniter.add_new_secret_from_env(
+            secrets,
+            ctx.user,
+            [:authentication, :strategies, :google, key],
+            app_key
+          )
+          |> Config.configure_runtime_env(
+            :prod,
+            ctx.app,
+            [app_key],
+            {:code, Sourceror.parse_string!("System.get_env(#{inspect(env)})")}
+          )
+          |> Config.configure_runtime_env(
+            :dev,
+            ctx.app,
+            [app_key],
+            {:code, Sourceror.parse_string!("System.get_env(#{inspect(env)})")}
+          )
+        end
+      )
+    end
+
+    # Com senha, o email e a identity `:unique_email` já existem; o `hashed_password` passa a
+    # aceitar nulo, para conta só com Google. Sem senha, o email e a identity são criados aqui.
+    defp google_email(igniter, ctx, true) do
+      path = Igniter.Project.Module.proper_location(igniter, ctx.user)
+
+      Igniter.update_file(igniter, path, fn source ->
+        Rewrite.Source.update(source, :content, fn content ->
+          Regex.replace(
+            ~r/(attribute :hashed_password, :string do.*?)allow_nil\?\(?\s*false\)?/s,
+            content,
+            "\\1allow_nil? true"
+          )
+        end)
+      end)
+    end
+
+    defp google_email(igniter, ctx, false) do
+      igniter
+      |> Ash.Resource.Igniter.add_new_attribute(ctx.user, :email, """
+      attribute :email, :ci_string do
+        allow_nil? false
+        public? true
+      end
+      """)
+      |> add_block_once(
+        ctx.user,
+        :identities,
+        "identity :unique_email, [:email]#{pre_check(ctx)}"
+      )
+    end
+
+    defp create_profiles(igniter, ctx) do
+      Enum.reduce(ctx.realms, igniter, fn realm, igniter ->
+        module = profile_module(ctx, realm)
+
+        igniter
+        |> create_resource(
+          module,
+          """
+          @moduledoc "Perfil das contas do realm #{realm}: os campos próprios deste tipo de conta."
+          use Hidra.Resource,
+            domain: #{inspect(ctx.accounts)}#{data_layer(ctx, "#{realm}_profiles")}
+
+          attributes do
+            uuid_primary_key :id
+          end
+
+          relationships do
+            belongs_to :user, #{inspect(ctx.user)}, allow_nil?: false, public?: true
+          end
+
+          identities do
+            identity :unique_user, [:user_id]#{pre_check(ctx)}
+          end
+
+          actions do
+            defaults [:read, create: [], update: []]
+          end
+
+          permissions do
+            realm #{inspect(realm)}
+            action :read, :users_read
+            action [:create, :update], :users_manage
+          end
+          """,
+          ctx.accounts
+        )
+      end)
+    end
+
+    defp add_account_block(igniter, ctx) do
+      profiles =
+        Enum.map_join(ctx.realms, "\n", fn realm ->
+          "profile #{inspect(realm)}, #{inspect(profile_module(ctx, realm))}"
+        end)
+
+      add_block_once(igniter, ctx.user, :account, """
+      role_resource #{inspect(Module.concat(ctx.access, Role))}
+      default_role :member
+      #{profiles}
+      """)
+    end
+
+    # O auto-cadastro (senha e Google) cria a conta no realm `client`, com o perfil vazio do realm
+    # (ADR 0017). Global, para não editar as actions geradas pelo AshAuthentication.
+    defp add_signup_changes(igniter, ctx) do
+      if :client in ctx.realms do
+        add_block_once(igniter, ctx.user, :changes, """
+        change set_attribute(:realm, :client),
+          on: [:create],
+          where: [action_is([:register_with_password, :register_with_google])]
+
+        change {Hidra.Account.Changes.ManageProfile, always?: true}, on: [:create]
+        """)
+      else
+        igniter
+      end
+    end
+
+    defp add_permissions_block(igniter, ctx) do
+      actions = user_actions(igniter, ctx.user)
+      {internal, rest} = Enum.split_with(actions, &(&1 in @login_actions))
+      {reads, writes} = Enum.split_with(rest, &(&1 == :read))
+
+      lines =
+        ["realm :internal"] ++
+          Enum.map(reads, &"action #{inspect(&1)}, :users_read") ++
+          if(writes == [], do: [], else: ["action #{inspect(writes)}, :users_manage"]) ++
+          if(internal == [], do: [], else: ["internal #{inspect(internal)}"])
+
+      add_block_once(igniter, ctx.user, :permissions, Enum.join(lines, "\n"))
+    end
+
+    # Lê as actions do `User` gerado (as do AshAuthentication e as que o projeto já tinha) e
+    # soma `assign_role`, que o `Hidra.Dsl.Account` acrescenta na compilação.
+    defp user_actions(igniter, user) do
+      source = module_source(igniter, user)
+
+      named =
+        ~r/^\s*(?:create|read|update|destroy|action)\s+:(\w+)/m
+        |> Regex.scan(source, capture: :all_but_first)
+        |> List.flatten()
+        |> Enum.map(&String.to_atom/1)
+
+      defaults =
+        case Regex.run(~r/defaults\(?\s*\[([^\]]*)\]/, source, capture: :all_but_first) do
+          [list] ->
+            ~r/:(\w+)/
+            |> Regex.scan(list, capture: :all_but_first)
+            |> List.flatten()
+            |> Enum.map(&String.to_atom/1)
+
+          _ ->
+            []
+        end
+
+      Enum.uniq(defaults ++ named ++ generated_by_auth(source) ++ [:assign_role])
+    end
+
+    # Actions que o AshAuthentication cria na compilação a partir de add-ons e estratégias, e que
+    # por isso não aparecem como `create :x` no fonte. Entram como `internal`.
+    defp generated_by_auth(source) do
+      confirm =
+        case Regex.run(~r/confirm_action_name\(?\s*:(\w+)/, source, capture: :all_but_first) do
+          [name] -> [String.to_atom(name)]
+          nil -> if source =~ ~r/confirmation[\s(]+:\w+/, do: [:confirm], else: []
+        end
+
+      log_out = if source =~ ~r/log_out_everywhere\s+do/, do: [:log_out_everywhere], else: []
+
+      remember =
+        ~r/remember_me[\s(]+:(\w+)/
+        |> Regex.scan(source, capture: :all_but_first)
+        |> List.flatten()
+        |> Enum.map(&:"sign_in_with_#{&1}")
+
+      confirm ++ log_out ++ remember
+    end
+
+    # -- web --------------------------------------------------------------------------------
+
+    # Liga o `Hidra.Access.Plug` nas pipelines `:browser` e `:api` do router, sem prompt: com mais
+    # de um router, só avisa o que ligar (spec 06: nada interativo).
+    defp wire_router(igniter, ctx) do
+      plug = "plug Hidra.Access.Plug, scope: #{inspect(ctx.scope)}"
+
+      case Phoenix.list_routers(igniter) do
+        {igniter, []} ->
+          igniter
+
+        {igniter, [router]} ->
+          igniter
+          |> wire_pipelines(router, plug)
+          |> Igniter.add_notice("""
+          Hidra: no LiveView, acrescente às live sessions protegidas:
+            on_mount: [{Hidra.Access.LiveAuth, {:load_role, #{inspect(ctx.scope)}}},
+                       {Hidra.Access.LiveAuth, {:require_permission, :users_read}}]
+          """)
+
+        {igniter, routers} ->
+          Igniter.add_notice(
+            igniter,
+            "Hidra: há #{length(routers)} routers; acrescente `#{plug}` às pipelines :browser e " <>
+              ":api de cada um, depois do plug que carrega o current_user."
+          )
+      end
+    end
+
+    defp wire_pipelines(igniter, router, plug) do
+      if String.contains?(module_source(igniter, router), "Hidra.Access.Plug") do
+        igniter
+      else
+        Enum.reduce([:browser, :api], igniter, &wire_pipeline(&2, router, &1, plug))
+      end
+    end
+
+    defp wire_pipeline(igniter, router, pipeline, plug) do
+      case Phoenix.has_pipeline(igniter, router, pipeline) do
+        {igniter, true} -> Phoenix.append_to_pipeline(igniter, pipeline, plug, router: router)
+        {igniter, false} -> igniter
+      end
+    end
+
+    # -- utilidades ---------------------------------------------------------------------------
+
+    defp profile_module(ctx, realm),
+      do: Module.concat(ctx.accounts, Macro.camelize("#{realm}_profile"))
+
+    defp data_layer(%{postgres?: true, repo: repo}, table) do
+      """
+      ,
+          data_layer: AshPostgres.DataLayer
+
+        postgres do
+          table #{inspect(table)}
+          repo #{inspect(repo)}
+        end
+      """
+      |> String.trim_trailing()
+    end
+
+    defp data_layer(_ctx, _table), do: ",\n    data_layer: Ash.DataLayer.Ets"
+
+    defp pre_check(%{postgres?: true}), do: ""
+    defp pre_check(_), do: ", pre_check?: true"
+
+    defp unless_exists(igniter, module, fun) do
+      {exists?, igniter} = Igniter.Project.Module.module_exists(igniter, module)
+      if exists?, do: igniter, else: fun.(igniter)
+    end
+
+    # `add_block` do Ash sempre acrescenta; o Hidra só escreve o bloco se ele ainda não existe.
+    # O bloco `changes` é conferido pela change do Hidra, porque o resource pode ter outras.
+    defp add_block_once(igniter, module, block, chunk) do
+      marker = if block == :changes, do: "Hidra.Account.Changes.ManageProfile", else: nil
+
+      if block_present?(igniter, module, block, marker),
+        do: igniter,
+        else: Ash.Resource.Igniter.add_block(igniter, module, block, chunk)
+    end
+
+    defp block_present?(igniter, module, block, marker) do
+      source = module_source(igniter, module)
+
+      if marker,
+        do: String.contains?(source, marker),
+        else: Regex.match?(~r/^\s*#{block}\s+do\b/m, source)
+    end
+
+    defp module_source(igniter, module) do
+      path = Igniter.Project.Module.proper_location(igniter, module)
+
+      case Rewrite.source(igniter.rewrite, path) do
+        {:ok, source} -> Rewrite.Source.get(source, :content)
+        _ -> ""
+      end
+    end
+
+    # Cria o resource e o registra no domain só quando acabou de criar: se já existia, o registro
+    # também já existe. (`add_resource_reference` acha o domain pela config carregada; sem ela,
+    # recriaria o domain.)
+    defp create_resource(igniter, module, contents, domain) do
+      {exists?, igniter} = Igniter.Project.Module.module_exists(igniter, module)
+
+      if exists? do
+        Igniter.add_notice(igniter, "#{inspect(module)} já existe; mantido.")
+      else
+        igniter
+        |> Igniter.Project.Module.create_module(module, contents)
+        |> Ash.Domain.Igniter.add_resource_reference(domain, module)
+      end
+    end
+
+    defp create_new(igniter, module, contents) do
+      {exists?, igniter} = Igniter.Project.Module.module_exists(igniter, module)
+
+      if exists?,
+        do: Igniter.add_notice(igniter, "#{inspect(module)} já existe; mantido."),
+        else: Igniter.Project.Module.create_module(igniter, module, contents)
+    end
+  end
+end

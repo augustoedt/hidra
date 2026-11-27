@@ -28,7 +28,7 @@ defmodule Hidra.Access.Checks.Can do
 
   def error_message(_subject, %{resource: resource, action: %{name: name}}) do
     case Info.permission_for(resource, name) do
-      permission when is_atom(permission) and permission not in [nil, :public] ->
+      permission when is_atom(permission) and permission not in [nil, :public, :internal] ->
         "requer a permissão #{permission}"
 
       _ ->

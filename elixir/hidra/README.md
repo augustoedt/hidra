@@ -45,6 +45,9 @@ lista vazia), e policies precisam de um SAT solver
 
 ## Comandos
 
+- `mix hidra.install [--realms internal,client] [--auth password,google] --yes`: contas, papéis,
+  permissões, scope e plug num projeto Phoenix/Ash (precisa do `igniter` nas deps de dev)
+
 - `mix hidra.check [--changed] [--format json] [--only a,b] [--skip a,b]`
 - `mix hidra.explain <regra> | --list`
 - `mix hidra.info [--format json] [--resource Nome] [--full]`: resumo do projeto (resources, actions e a permissão de cada uma); `--full` devolve o `Ash.Info.Manifest` completo

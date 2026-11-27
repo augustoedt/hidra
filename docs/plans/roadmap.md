@@ -3,10 +3,10 @@
 ## Resumo
 
 - **Status:** fase 2 implementada em 2026-11-26.
-- **Fase atual:** 3, em andamento (permissões, manifest, contas e base resource prontos; falta o instalador).
+- **Fase atual:** 3 concluída em 2026-11-27; próxima, a 4.
 - **Ordem de execução:** 1, 2, **3 (usuários e permissões)**, 4, 5, 2b, 5b, 6. Criação de
   usuários vem primeiro; tenancy e módulos de integração vêm depois.
-- **Próximo passo:** etapa 5, `mix hidra.install --realms`.
+- **Próximo passo:** fase 4 (`hidra.new`, geradores e admin LiveView com a tela de papéis).
 - **Gate:** cada fase só começa com a anterior validada pelos testes de integração do pacote
   (projetos gerados no próprio teste).
 - **Proibido sem aprovação:** publicar pacotes.
@@ -88,7 +88,12 @@ policies geradas. Etapa 2 concluída: `Hidra.Manifest` (custom.hidra em resource
 ator de sistema, bypass reservado, conta suspensa sem acesso e os ajustes de regra registrados. O
 `authorize :always` foi revisto (ADR 0016) e o `MeuApp.Scope` passou para a etapa 5. Etapa 4
 concluída: `Hidra.Resource` no pacote (registrado em `base_resources` pelo instalador) e a regra
-`rbac/resource-authorized`; a auditoria com AshPaperTrail passou para a etapa 5.
+`rbac/resource-authorized`; a auditoria com AshPaperTrail passou para a etapa 5. Etapa 5 concluída: `mix hidra.install`
+(Access, Scope, contas pelo AshAuthentication com senha e Google, perfis por realm, plug e
+`on_mount`), idempotente e validado num projeto gerado de verdade (seed, cadastro, login e
+permissões). Ficaram para a fase 4: auditoria com AshPaperTrail (junto com a aba de histórico do
+admin), a tela de papéis, o Boundary e a categoria "o próprio ator" (trocar a senha, editar o
+perfil).
 
 ## Fase 4 — Instalador e geradores
 

@@ -75,6 +75,17 @@ defmodule Hidra.Dsl.PermissionsTest do
       assert {:ok, [_ | _]} = Ash.read(User, actor: actor([:users_read]))
     end
 
+    test "action internal: sem policy gerada, nega ator comum e passa pelo ator de sistema" do
+      {:ok, _} = create(actor([:users_manage]), "i@x.com")
+
+      assert {:ok, []} = Ash.read(User, action: :get_by_subject, actor: actor([:users_read]))
+
+      assert {:ok, [_ | _]} =
+               Ash.read(User, action: :get_by_subject, actor: Hidra.Access.system_actor())
+
+      assert Info.permission_for(User, :get_by_subject) == :internal
+    end
+
     test "action pública passa sem ator" do
       assert {:ok, _} = Ash.read(User, action: :lookup_by_email, actor: nil)
     end

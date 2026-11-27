@@ -88,3 +88,7 @@ Um `User` para autenticar e um perfil por realm com os campos próprios (ADR 001
   com permissão que quem atribui não tem.
 - Suspender: `status: :suspended`. A conta perde todo acesso; não crie policy própria para isso.
 - Seed, jobs e carga do papel: `actor: Hidra.Access.system_actor()`, nunca `authorize?: false`.
+- Actions de login do AshAuthentication ficam em `internal [...]` no bloco `permissions`: sem policy
+  gerada, só passam pelo bypass do login ou pelo ator de sistema. Não as marque `public`.
+- Na web: `scope: conn.assigns.current_scope` (plug `Hidra.Access.Plug`) e, no LiveView,
+  `on_mount: [{Hidra.Access.LiveAuth, {:load_role, MeuApp.Scope}}, {Hidra.Access.LiveAuth, {:require_permission, :users_read}}]`.
