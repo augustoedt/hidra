@@ -3,10 +3,10 @@
 ## Resumo
 
 - **Status:** fase 2 implementada em 2026-11-26.
-- **Fase atual:** 3, em andamento (permissões e manifest prontos; faltam conta, base resource e instalador).
+- **Fase atual:** 3, em andamento (permissões, manifest e contas prontos; faltam base resource e instalador).
 - **Ordem de execução:** 1, 2, **3 (usuários e permissões)**, 4, 5, 2b, 5b, 6. Criação de
   usuários vem primeiro; tenancy e módulos de integração vêm depois.
-- **Próximo passo:** etapa 3, `Hidra.Dsl.Account` e o que entrou com ela (scope, bypass, ator de sistema).
+- **Próximo passo:** etapa 4, `Hidra.Resource` pelo `mix ash.gen.base_resource`.
 - **Gate:** cada fase só começa com a anterior validada pelos testes de integração do pacote
   (projetos gerados no próprio teste).
 - **Proibido sem aprovação:** publicar pacotes.
@@ -72,8 +72,8 @@ com `NoEscalation`), `MeuApp.Scope` sobre o `Ash.Scope` ([ADR 0014](../decisions
 o bypass da permissão reservada, a `rbac/no-role-check` com a lista de atributos de papel, a regra
 `api/no-authorize-false-default`, a `api/primary-read-plain` contando as preparations globais e o
 `get_by` no "Como corrigir" do `ash/no-ash-in-web`; changes e validations do Hidra como módulos
-com `atomic/3`; `authorize :always` em todo domain, com o ator de sistema e a regra
-`rbac/authorize-always` ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)); `error_message` nas policies geradas pelo
+com `atomic/3`; ator de sistema e bypass reservado ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md),
+revisto: sem `authorize :always`); conta suspensa sem acesso; `error_message` nas policies geradas pelo
 bloco `permissions` (etapa 1 revisada); (4) `Hidra.Resource` pelo `mix ash.gen.base_resource`; (5) `mix hidra.install
 --realms` sobre o instalador do AshAuthentication.
 
@@ -83,7 +83,10 @@ acesso (cobertura, escalada, revogação) passam.
 Andamento (2026-11-27): etapa 1 concluída, com testes de comportamento (escrita negada, leitura
 vazia, ação pública sem ator) e dos cinco verifiers `rbac/*`, e revisada com o `error_message` nas
 policies geradas. Etapa 2 concluída: `Hidra.Manifest` (custom.hidra em resources e actions,
-`unused_permissions`) e `mix hidra.info` em texto e JSON.
+`unused_permissions`) e `mix hidra.info` em texto e JSON. Etapa 3 concluída: `Hidra.Dsl.Account`
+(realm, status, papel, perfis, cálculo `profile`, `assign_role`, papel padrão), `NoEscalation`,
+ator de sistema, bypass reservado, conta suspensa sem acesso e os ajustes de regra registrados. O
+`authorize :always` foi revisto (ADR 0016) e o `MeuApp.Scope` passou para a etapa 5.
 
 ## Fase 4 — Instalador e geradores
 

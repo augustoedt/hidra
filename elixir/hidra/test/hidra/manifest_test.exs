@@ -25,7 +25,8 @@ defmodule Hidra.ManifestTest do
   end
 
   test "permissão do catálogo sem uso aparece em problems", %{manifest: manifest} do
-    assert Hidra.Manifest.problems(manifest) == %{unused_permissions: [:roles_manage]}
+    # roles_manage é usada pelo Role; internal_owner e system são reservadas (bypass)
+    assert Hidra.Manifest.problems(manifest) == %{unused_permissions: []}
   end
 
   test "o JSON do manifest leva o custom.hidra", %{manifest: manifest} do
@@ -47,7 +48,7 @@ defmodule Hidra.ManifestTest do
     manifest: manifest
   } do
     summary = Hidra.Manifest.summary(manifest)
-    [user] = summary["resources"]
+    user = Enum.find(summary["resources"], &(&1["module"] == "Hidra.Fixtures.Rbac.User"))
 
     assert user["module"] == "Hidra.Fixtures.Rbac.User"
     assert user["realm"] == :internal
@@ -65,7 +66,9 @@ defmodule Hidra.ManifestTest do
   end
 
   test "o resumo filtra por resource", %{manifest: manifest} do
-    assert [_] = Hidra.Manifest.summary(manifest, "User")["resources"]
+    assert [%{"module" => "Hidra.Fixtures.Rbac.User"}] =
+             Hidra.Manifest.summary(manifest, "User")["resources"]
+
     assert [] = Hidra.Manifest.summary(manifest, "Outro")["resources"]
   end
 end

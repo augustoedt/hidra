@@ -12,7 +12,7 @@ defmodule Hidra.Fixtures.Api.Good.Role do
     extensions: [AshJsonApi.Resource]
 
   ets do
-    private?(true)
+    private? true
   end
 
   json_api do
@@ -21,7 +21,7 @@ defmodule Hidra.Fixtures.Api.Good.Role do
   end
 
   attributes do
-    uuid_primary_key(:id)
+    uuid_primary_key :id
     attribute(:name, :string, public?: true)
   end
 
@@ -34,10 +34,10 @@ defmodule Hidra.Fixtures.Api.Good.Role do
   end
 
   actions do
-    defaults([:read, :destroy, create: [:name], update: [:name]])
+    defaults [:read, :destroy, create: [:name], update: [:name]]
 
     read :list do
-      prepare(build(sort: [name: :asc]))
+      prepare build(sort: [name: :asc])
       pagination(offset?: true, keyset?: true, default_limit: 25)
     end
   end
@@ -57,11 +57,11 @@ defmodule Hidra.Fixtures.Api.Good.User do
     authorizers: [Ash.Policy.Authorizer]
 
   ets do
-    private?(true)
+    private? true
   end
 
   attributes do
-    uuid_primary_key(:id)
+    uuid_primary_key :id
     attribute(:email, :string, public?: true)
     attribute(:hashed_password, :string, sensitive?: true)
   end
@@ -71,7 +71,7 @@ defmodule Hidra.Fixtures.Api.Good.User do
   end
 
   actions do
-    defaults([:read])
+    defaults [:read]
   end
 
   policies do
@@ -86,8 +86,8 @@ defmodule Hidra.Fixtures.Api.Good do
   use Ash.Domain, extensions: [AshJsonApi.Domain], validate_config_inclusion?: false
 
   resources do
-    resource(Hidra.Fixtures.Api.Good.Role)
-    resource(Hidra.Fixtures.Api.Good.User)
+    resource Hidra.Fixtures.Api.Good.Role
+    resource Hidra.Fixtures.Api.Good.User
   end
 
   json_api do
@@ -112,7 +112,7 @@ defmodule Hidra.Fixtures.Api.Bad.Role do
     primary_read_warning?: false
 
   ets do
-    private?(true)
+    private? true
   end
 
   json_api do
@@ -126,7 +126,7 @@ defmodule Hidra.Fixtures.Api.Bad.Role do
   end
 
   attributes do
-    uuid_primary_key(:id)
+    uuid_primary_key :id
     attribute(:name, :string, public?: true)
   end
 
@@ -139,11 +139,11 @@ defmodule Hidra.Fixtures.Api.Bad.Role do
   end
 
   actions do
-    defaults([:destroy, create: [:name], update: [:name]])
+    defaults [:destroy, create: [:name], update: [:name]]
 
     read :read do
       primary?(true)
-      prepare(build(sort: [name: :asc]))
+      prepare build(sort: [name: :asc])
     end
 
     read(:list)
@@ -157,11 +157,11 @@ defmodule Hidra.Fixtures.Api.Bad.User do
     data_layer: Ash.DataLayer.Ets
 
   ets do
-    private?(true)
+    private? true
   end
 
   attributes do
-    uuid_primary_key(:id)
+    uuid_primary_key :id
     attribute(:email, :string, public?: true)
     attribute(:hashed_password, :string, public?: true)
     attribute(:invite_token, :string, public?: true)
@@ -172,7 +172,32 @@ defmodule Hidra.Fixtures.Api.Bad.User do
   end
 
   actions do
-    defaults([:read])
+    defaults [:read]
+  end
+end
+
+defmodule Hidra.Fixtures.Api.Bad.Session do
+  @moduledoc false
+  # Read primário simples, mas uma preparation global vale para ele também.
+  use Ash.Resource,
+    domain: Hidra.Fixtures.Api.Bad,
+    data_layer: Ash.DataLayer.Ets,
+    primary_read_warning?: false
+
+  ets do
+    private? true
+  end
+
+  attributes do
+    uuid_primary_key :id
+  end
+
+  preparations do
+    prepare build(sort: [id: :asc])
+  end
+
+  actions do
+    defaults [:read]
   end
 end
 
@@ -181,8 +206,12 @@ defmodule Hidra.Fixtures.Api.Bad do
   use Ash.Domain, extensions: [AshJsonApi.Domain], validate_config_inclusion?: false
 
   resources do
-    resource(Hidra.Fixtures.Api.Bad.Role)
-    resource(Hidra.Fixtures.Api.Bad.User)
+    resource Hidra.Fixtures.Api.Bad.Role do
+      define :get_role, action: :read, get_by: [:id], default_options: [authorize?: false]
+    end
+
+    resource Hidra.Fixtures.Api.Bad.User
+    resource Hidra.Fixtures.Api.Bad.Session
   end
 
   json_api do

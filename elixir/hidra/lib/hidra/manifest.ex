@@ -169,7 +169,11 @@ defmodule Hidra.Manifest do
           into: MapSet.new(),
           do: p
 
-    %{unused_permissions: Enum.reject(catalog(), &MapSet.member?(used, &1))}
+    # As reservadas são usadas pelo bypass gerado, não por uma linha `action`.
+    reserved = Hidra.Access.reserved_permissions()
+    unused = Enum.reject(catalog(), &(MapSet.member?(used, &1) or &1 in reserved))
+
+    %{unused_permissions: unused}
   end
 
   @doc "Permissões do catálogo configurado em `config :hidra, :permission_catalog`."

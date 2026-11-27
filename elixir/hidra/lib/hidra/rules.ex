@@ -25,7 +25,9 @@ defmodule Hidra.Rules do
           "facilita esquecer o actor.",
       fix:
         "Defina uma code interface no domain (`define :list_users, action: :read` em " <>
-          "`MeuApp.Accounts`) e chame `MeuApp.Accounts.list_users(actor: actor)`. Filtro e ordenação " <>
+          "`MeuApp.Accounts`) e chame `MeuApp.Accounts.list_users(actor: actor)`. Para buscar um " <>
+          "registro (no lugar de `Ash.get!`), `define :get_user, action: :read, get_by: [:id]` e " <>
+          "`MeuApp.Accounts.get_user!(id, actor: actor)`. Filtro e ordenação " <>
           "viram argumentos ou preparations da action. Formulários continuam usando " <>
           "`AshPhoenix.Form.for_create/3` e `for_update/3`.",
       bad: """
@@ -254,6 +256,25 @@ defmodule Hidra.Rules do
         prepare build(sort: [inserted_at: :desc])
         pagination offset?: true, default_limit: 25
       end
+      """
+    },
+    %Rule{
+      id: "api/no-authorize-false-default",
+      mechanism: "Verifier (Hidra.Domain.Verifiers.NoAuthorizeFalseDefault)",
+      origin: "`authorize?: false` escondido no default_options de uma code interface",
+      refs: ["ash/documentation/topics/resources/code-interfaces.md"],
+      message: "Code interface desliga a autorização em `default_options`.",
+      why:
+        "O `default_options` é mesclado a toda chamada da função gerada. Com `authorize?: false` " <>
+          "ali, a web pula as policies sem que isso apareça em lugar nenhum da chamada.",
+      fix:
+        "Tire `authorize?: false` do `default_options`. Operação de sistema roda com " <>
+          "`actor: Hidra.Access.system_actor()`, coberto pelo bypass das permissões reservadas.",
+      bad: """
+      define :get_user, action: :read, get_by: [:id], default_options: [authorize?: false]
+      """,
+      good: """
+      define :get_user, action: :read, get_by: [:id]
       """
     },
     %Rule{

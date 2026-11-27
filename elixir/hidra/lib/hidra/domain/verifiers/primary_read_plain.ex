@@ -4,6 +4,9 @@ defmodule Hidra.Domain.Verifiers.PrimaryReadPlain do
   preparation nem filtro. Ordenação no Ash é feita por preparation (`prepare build(sort: ...)`),
   então ela também fica de fora.
 
+  Conta também as preparations globais (bloco `preparations`), que se aplicam a toda read,
+  inclusive a primária (`ash/documentation/topics/resources/preparations.md`).
+
   O Ash já avisa sobre preparations no read primário, mas o aviso pode ser desligado com
   `primary_read_warning?: false`. Esta regra vale mesmo assim e cobre também filtros.
 
@@ -26,7 +29,7 @@ defmodule Hidra.Domain.Verifiers.PrimaryReadPlain do
 
   defp errors(dsl, resource) do
     with %{} = action <- Info.primary_action(resource, :read),
-         [_ | _] = problems <- problems(action) do
+         [_ | _] = problems <- problems(resource, action) do
       [
         Verifier.error(
           "api/primary-read-plain",
@@ -42,9 +45,10 @@ defmodule Hidra.Domain.Verifiers.PrimaryReadPlain do
     end
   end
 
-  defp problems(action) do
+  defp problems(resource, action) do
     [
       action.preparations != [] && "preparation",
+      Info.preparations(resource, :read) != [] && "preparation global (bloco `preparations`)",
       (action.filter != nil or action.filters != []) && "filtro"
     ]
     |> Enum.filter(& &1)

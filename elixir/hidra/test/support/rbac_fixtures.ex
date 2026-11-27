@@ -1,12 +1,13 @@
-# Fixtures do RBAC: o catálogo de permissões e um resource de usuário com o bloco
-# `permissions`, como o `hidra.install` vai gerar.
+# Fixtures do RBAC e das contas, como o `hidra.install` vai gerar: o catálogo de permissões, o
+# papel, um `User` com o bloco `account` e um perfil por realm (ADR 0015).
 
 defmodule Hidra.Fixtures.Rbac.Permission do
   @moduledoc false
-  use Ash.Type.Enum, values: [:users_read, :users_manage, :roles_manage]
+  use Ash.Type.Enum,
+    values: [:users_read, :users_manage, :roles_manage, :internal_owner, :system]
 end
 
-defmodule Hidra.Fixtures.Rbac.User do
+defmodule Hidra.Fixtures.Rbac.Role do
   @moduledoc false
   use Ash.Resource,
     domain: Hidra.Fixtures.Rbac,
@@ -15,24 +16,147 @@ defmodule Hidra.Fixtures.Rbac.User do
     extensions: [Hidra.Dsl.Permissions]
 
   ets do
-    private?(true)
+    private? true
   end
 
   attributes do
-    uuid_primary_key(:id)
-    attribute(:email, :string, public?: true, allow_nil?: false)
+    uuid_primary_key :id
+    attribute :key, :atom, allow_nil?: false, public?: true
+    attribute :name, :string, public?: true
+    attribute :realm, :atom, allow_nil?: false, public?: true
+
+    attribute :permissions, {:array, Hidra.Fixtures.Rbac.Permission},
+      default: [],
+      public?: true
+
+    attribute :built_in?, :boolean, default: false, public?: true
   end
 
   actions do
-    defaults([:read, :destroy, create: [:email], update: [:email]])
-    read(:lookup_by_email)
+    defaults [:read]
+
+    create :create do
+      accept [:key, :name, :realm, :permissions, :built_in?]
+      validate Hidra.Account.Validations.NoEscalation
+    end
+
+    update :update do
+      accept [:name, :permissions]
+      validate Hidra.Account.Validations.NoEscalation
+    end
   end
 
   permissions do
-    realm(:internal)
-    action(:read, :users_read)
-    action([:create, :update, :destroy], :users_manage)
-    public([:lookup_by_email])
+    realm :internal
+    action [:read, :create, :update], :roles_manage
+  end
+end
+
+defmodule Hidra.Fixtures.Rbac.InternalProfile do
+  @moduledoc false
+  use Ash.Resource,
+    domain: Hidra.Fixtures.Rbac,
+    data_layer: Ash.DataLayer.Ets,
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [Hidra.Dsl.Permissions]
+
+  ets do
+    private? true
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :department, :string, public?: true
+  end
+
+  relationships do
+    belongs_to :user, Hidra.Fixtures.Rbac.User, public?: true
+  end
+
+  actions do
+    defaults [:read, create: [:department]]
+  end
+
+  permissions do
+    realm :internal
+    action :read, :users_read
+    action :create, :users_manage
+  end
+end
+
+defmodule Hidra.Fixtures.Rbac.ClientProfile do
+  @moduledoc false
+  use Ash.Resource,
+    domain: Hidra.Fixtures.Rbac,
+    data_layer: Ash.DataLayer.Ets,
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [Hidra.Dsl.Permissions]
+
+  ets do
+    private? true
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :document, :string, public?: true
+  end
+
+  relationships do
+    belongs_to :user, Hidra.Fixtures.Rbac.User, public?: true
+  end
+
+  actions do
+    defaults [:read, create: [:document]]
+  end
+
+  permissions do
+    realm :client
+    action :read, :users_read
+    action :create, :users_manage
+  end
+end
+
+defmodule Hidra.Fixtures.Rbac.User do
+  @moduledoc false
+  use Ash.Resource,
+    domain: Hidra.Fixtures.Rbac,
+    data_layer: Ash.DataLayer.Ets,
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [Hidra.Dsl.Account, Hidra.Dsl.Permissions]
+
+  ets do
+    private? true
+  end
+
+  account do
+    role_resource Hidra.Fixtures.Rbac.Role
+    default_role :member
+    profile :internal, Hidra.Fixtures.Rbac.InternalProfile
+    profile :client, Hidra.Fixtures.Rbac.ClientProfile
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :email, :string, public?: true, allow_nil?: false
+  end
+
+  actions do
+    defaults [:read, :destroy, update: [:email]]
+    read :lookup_by_email
+
+    create :create do
+      primary? true
+      accept [:email, :realm]
+      argument :profile, :map
+      change Hidra.Account.Changes.ManageProfile
+    end
+  end
+
+  permissions do
+    realm :internal
+    action :read, :users_read
+    action [:create, :update, :destroy, :assign_role], :users_manage
+    public [:lookup_by_email]
   end
 end
 
@@ -41,6 +165,9 @@ defmodule Hidra.Fixtures.Rbac do
   use Ash.Domain, validate_config_inclusion?: false
 
   resources do
-    resource(Hidra.Fixtures.Rbac.User)
+    resource Hidra.Fixtures.Rbac.Role
+    resource Hidra.Fixtures.Rbac.InternalProfile
+    resource Hidra.Fixtures.Rbac.ClientProfile
+    resource Hidra.Fixtures.Rbac.User
   end
 end

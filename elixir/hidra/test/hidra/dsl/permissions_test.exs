@@ -6,11 +6,22 @@ defmodule Hidra.Dsl.PermissionsTest do
   alias Hidra.Dsl.Permissions.Info
   alias Hidra.Fixtures.Rbac.User
 
+  # ETS privado por processo: cada teste semeia o papel padrão das contas.
+  setup do
+    Hidra.Fixtures.Rbac.Role
+    |> Ash.Changeset.for_create(:create, %{key: :member, realm: :internal, built_in?: true},
+      actor: Hidra.Access.system_actor()
+    )
+    |> Ash.create!()
+
+    :ok
+  end
+
   defp actor(permissions), do: %{id: Ash.UUID.generate(), role: %{permissions: permissions}}
 
   defp create(actor, email) do
     User
-    |> Ash.Changeset.for_create(:create, %{email: email}, actor: actor)
+    |> Ash.Changeset.for_create(:create, %{email: email, realm: :internal}, actor: actor)
     |> Ash.create()
   end
 
@@ -21,6 +32,12 @@ defmodule Hidra.Dsl.PermissionsTest do
       assert "hidra: permissão users_read" in descriptions
       assert "hidra: permissão users_manage" in descriptions
       assert "hidra: pública" in descriptions
+    end
+
+    test "o bypass das permissões reservadas vem antes das outras policies" do
+      [first | _] = Ash.Policy.Info.policies(User)
+      assert first.bypass?
+      assert first.description == "hidra: permissões reservadas"
     end
 
     test "Info diz a permissão de cada action" do
@@ -40,6 +57,11 @@ defmodule Hidra.Dsl.PermissionsTest do
     test "a negação diz qual permissão faltou" do
       {:error, error} = create(actor([:users_read]), "e@x.com")
       assert Exception.message(error) =~ "requer a permissão users_manage"
+    end
+
+    test "permissão reservada passa sem a permissão da action" do
+      assert {:ok, _} = create(actor([:internal_owner]), "owner@x.com")
+      assert {:ok, _} = create(Hidra.Access.system_actor(), "system@x.com")
     end
 
     test "ator sem papel carregado não passa" do
@@ -155,6 +177,40 @@ defmodule Hidra.Dsl.PermissionsTest do
       assert Enum.any?(messages, &(&1 =~ "[rbac/realm-matches] o realm :staff"))
       assert Enum.any?(messages, &(&1 =~ "[rbac/authorizer-present]"))
       assert Enum.count(messages, &(&1 =~ "[rbac/no-role-check]")) == 2
+    end
+
+    test "no-role-check cobre os atributos de papel configurados, como admin?" do
+      errors =
+        Spark.Test.dsl_errors do
+          defmodule AdminFlag do
+            @moduledoc false
+            use Ash.Resource,
+              data_layer: Ash.DataLayer.Ets,
+              authorizers: [Ash.Policy.Authorizer],
+              extensions: [Hidra.Dsl.Permissions]
+
+            attributes do
+              uuid_primary_key(:id)
+            end
+
+            actions do
+              defaults([:read])
+            end
+
+            permissions do
+              realm(:internal)
+              action(:read, :users_read)
+            end
+
+            policies do
+              policy action(:read) do
+                authorize_if(actor_attribute_equals(:admin?, true))
+              end
+            end
+          end
+        end
+
+      assert Enum.any?(messages(errors), &(&1 =~ "[rbac/no-role-check]"))
     end
   end
 

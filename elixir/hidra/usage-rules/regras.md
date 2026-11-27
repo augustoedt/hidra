@@ -76,3 +76,15 @@ end
 - Na web, para esconder um botão: o helper gerado pelo Ash para o `define`,
   `MeuApp.Accounts.can_update_user?(current_scope, user)`. Ele roda as policies de verdade; quem
   autoriza continua sendo a policy.
+
+## Contas (`Hidra.Dsl.Account`)
+
+Um `User` para autenticar e um perfil por realm com os campos próprios (ADR 0015).
+
+- Criar conta: a action de criação recebe `realm` e `profile` (mapa) e usa
+  `change Hidra.Account.Changes.ManageProfile`; o perfil do realm é criado junto.
+- Ler o perfil: `load: [:profile]` devolve `%Ash.Union{type: realm, value: perfil}`.
+- Trocar papel: só pela action `assign_role` (`role_id`). Ela recusa papel de outro realm e papel
+  com permissão que quem atribui não tem.
+- Suspender: `status: :suspended`. A conta perde todo acesso; não crie policy própria para isso.
+- Seed, jobs e carga do papel: `actor: Hidra.Access.system_actor()`, nunca `authorize?: false`.

@@ -1,0 +1,156 @@
+defmodule Hidra.Dsl.AccountTest do
+  use ExUnit.Case, async: true
+
+  alias Ash.Resource.Info, as: ResourceInfo
+  alias Hidra.Fixtures.Rbac.{InternalProfile, Role, User}
+
+  @system Hidra.Access.system_actor()
+
+  # ETS privado por processo: cada teste cria os próprios papéis.
+  setup do
+    member = role!(%{key: :member, realm: :internal, permissions: [:users_read], built_in?: true})
+    manager = role!(%{key: :manager, realm: :internal, permissions: [:users_read, :users_manage]})
+    client = role!(%{key: :client, realm: :client, permissions: []})
+    %{member: member, manager: manager, client: client}
+  end
+
+  defp role!(attrs) do
+    Role |> Ash.Changeset.for_create(:create, attrs, actor: @system) |> Ash.create!()
+  end
+
+  defp actor(permissions), do: %{id: Ash.UUID.generate(), role: %{permissions: permissions}}
+
+  defp user!(attrs, actor \\ @system) do
+    User |> Ash.Changeset.for_create(:create, attrs, actor: actor) |> Ash.create!()
+  end
+
+  defp assign(user, role, actor) do
+    user
+    |> Ash.Changeset.for_update(:assign_role, %{role_id: role.id}, actor: actor)
+    |> Ash.update()
+  end
+
+  describe "transformer" do
+    test "acrescenta realm, papel, perfis, cálculo profile e assign_role" do
+      assert %{constraints: constraints} = ResourceInfo.attribute(User, :realm)
+      assert constraints[:one_of] == [:internal, :client]
+      assert %{destination: Role} = ResourceInfo.relationship(User, :role)
+
+      assert %{destination: InternalProfile} =
+               ResourceInfo.relationship(User, :internal_profile)
+
+      assert ResourceInfo.calculation(User, :profile)
+      assert %{type: :update} = ResourceInfo.action(User, :assign_role)
+    end
+  end
+
+  describe "criação" do
+    test "dá o papel padrão do realm", %{member: member} do
+      user = user!(%{email: "a@x.com", realm: :internal})
+      assert user.role_id == member.id
+    end
+
+    test "cria o perfil do realm junto e o cálculo profile o devolve" do
+      user = user!(%{email: "b@x.com", realm: :internal, profile: %{department: "TI"}})
+      user = Ash.load!(user, :profile, actor: @system)
+
+      assert %Ash.Union{type: :internal, value: %InternalProfile{department: "TI"}} = user.profile
+    end
+
+    test "sem o papel padrão no banco, explica o que fazer" do
+      error =
+        assert_raise Ash.Error.Invalid, fn ->
+          user!(%{email: "c@x.com", realm: :client})
+        end
+
+      assert Exception.message(error) =~ "rode o seed dos papéis"
+    end
+  end
+
+  describe "assign_role" do
+    test "quem tem as permissões do papel atribui", %{manager: manager} do
+      user = user!(%{email: "d@x.com", realm: :internal})
+      assert {:ok, user} = assign(user, manager, actor([:users_read, :users_manage]))
+      assert user.role_id == manager.id
+    end
+
+    test "não atribui papel com permissão que quem atribui não tem", %{manager: manager} do
+      user = user!(%{email: "e@x.com", realm: :internal})
+
+      # tem users_manage para chamar a action, mas não users_read, que o papel concede
+      assert {:error, error} = assign(user, manager, actor([:users_manage]))
+      assert Exception.message(error) =~ "não tem as permissões users_read"
+    end
+
+    test "não atribui papel de outro realm", %{client: client} do
+      user = user!(%{email: "f@x.com", realm: :internal})
+      assert {:error, error} = assign(user, client, actor([:internal_owner]))
+      assert Exception.message(error) =~ "é do realm client, e a conta é do realm internal"
+    end
+
+    test "quem tem permissão reservada atribui qualquer papel do realm", %{manager: manager} do
+      user = user!(%{email: "g@x.com", realm: :internal})
+      assert {:ok, _} = assign(user, manager, actor([:internal_owner]))
+    end
+  end
+
+  describe "conta suspensa" do
+    test "perde todo acesso, inclusive o de permissão reservada", %{manager: manager} do
+      suspended = %{
+        id: Ash.UUID.generate(),
+        status: :suspended,
+        role: %{permissions: [:internal_owner, :users_manage]}
+      }
+
+      refute Hidra.Access.can?(suspended, :users_manage)
+      refute Hidra.Access.can?(suspended, :internal_owner)
+
+      user = user!(%{email: "s@x.com", realm: :internal})
+      assert {:error, %Ash.Error.Forbidden{} = error} = assign(user, manager, suspended)
+      assert Exception.message(error) =~ "conta suspended: sem acesso"
+    end
+
+    test "o User nasce ativo" do
+      assert user!(%{email: "t@x.com", realm: :internal}).status == :active
+    end
+  end
+
+  describe "load_role e can?" do
+    test "carrega o papel e can? passa a responder pelo papel", %{manager: manager} do
+      user = user!(%{email: "h@x.com", realm: :internal})
+      {:ok, user} = assign(user, manager, @system)
+
+      {:ok, user} = Hidra.Access.load_role(user)
+      assert Hidra.Access.can?(user, :users_manage)
+      refute Hidra.Access.can?(user, :roles_manage)
+    end
+  end
+
+  describe "NoEscalation na edição de papéis" do
+    test "permissão reservada não vai para papel editável" do
+      assert {:error, error} =
+               Role
+               |> Ash.Changeset.for_create(
+                 :create,
+                 %{key: :x, realm: :internal, permissions: [:internal_owner]},
+                 actor: @system
+               )
+               |> Ash.create()
+
+      assert Exception.message(error) =~ "permissão reservada não vai para papel editável"
+    end
+
+    test "quem edita não concede permissão que não tem", %{member: member} do
+      assert {:error, error} =
+               member
+               |> Ash.Changeset.for_update(
+                 :update,
+                 %{permissions: [:roles_manage, :users_manage]},
+                 actor: actor([:roles_manage])
+               )
+               |> Ash.update()
+
+      assert Exception.message(error) =~ "quem edita não tem as permissões users_manage"
+    end
+  end
+end

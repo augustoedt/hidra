@@ -23,6 +23,7 @@ defmodule Hidra.Domain do
       Hidra.Domain.Verifiers.NoAggregatesInBulkRoutes,
       Hidra.Domain.Verifiers.AuthorizerRequired,
       Hidra.Domain.Verifiers.PrimaryReadPlain,
-      Hidra.Domain.Verifiers.ExplicitPublicFields
+      Hidra.Domain.Verifiers.ExplicitPublicFields,
+      Hidra.Domain.Verifiers.NoAuthorizeFalseDefault
     ]
 end

@@ -19,7 +19,8 @@ defmodule Hidra.DomainTest do
     Verifiers.NoAggregatesInBulkRoutes,
     Verifiers.AuthorizerRequired,
     Verifiers.PrimaryReadPlain,
-    Verifiers.ExplicitPublicFields
+    Verifiers.ExplicitPublicFields,
+    Verifiers.NoAuthorizeFalseDefault
   ]
 
   test "a extensão registra os seis verifiers" do
@@ -71,8 +72,28 @@ defmodule Hidra.DomainTest do
 
   describe "api/primary-read-plain" do
     test "acusa read primário com preparation mesmo com o aviso do Ash desligado" do
-      assert [message] = messages(Verifiers.PrimaryReadPlain, Bad)
-      assert message =~ "o read primário :read de Hidra.Fixtures.Api.Bad.Role tem preparation"
+      messages = messages(Verifiers.PrimaryReadPlain, Bad)
+
+      assert Enum.any?(
+               messages,
+               &(&1 =~ "o read primário :read de Hidra.Fixtures.Api.Bad.Role tem preparation")
+             )
+    end
+
+    test "acusa preparation global, que também vale para o read primário" do
+      messages = messages(Verifiers.PrimaryReadPlain, Bad)
+      assert Enum.any?(messages, &(&1 =~ "Bad.Session tem preparation global"))
+    end
+  end
+
+  describe "api/no-authorize-false-default" do
+    test "acusa define com authorize?: false em default_options" do
+      assert [message] = messages(Verifiers.NoAuthorizeFalseDefault, Bad)
+
+      assert message =~
+               "o define :get_role de Hidra.Fixtures.Api.Bad.Role tem `authorize?: false`"
+
+      assert message =~ "system_actor"
     end
   end
 

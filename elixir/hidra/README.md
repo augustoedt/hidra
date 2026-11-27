@@ -20,6 +20,8 @@ use Ash.Domain, otp_app: :meu_app, extensions: [AshJsonApi.Domain, AshPhoenix, H
 use Boundary, deps: [], exports: []
 ```
 
+A DSL do Hidra fica sem parênteses com `import_deps: [:hidra]` no `.formatter.exs`.
+
 A fronteira completa (módulo raiz e web) está em
 [05](../../docs/spec/05-lint-e-check.md#fronteiras-boundary). A dependência vale para todos os
 ambientes porque `Hidra.Domain` aparece no `use Ash.Domain`. Com Ash 3.38, o projeto precisa de
