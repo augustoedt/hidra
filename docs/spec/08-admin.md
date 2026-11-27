@@ -41,7 +41,9 @@ declara a permissão que o exibe; o gerador acrescenta o item ao criar a tela.
 | `destroy` | Confirmação em `AlertDialog`, mensagem do erro do Ash quando bloqueado | action `destroy` |
 
 As páginas usam a code interface do domain, nunca `Ash.*` direto, e cada botão aparece só se o
-ator tem a permissão da action, lida do bloco `permissions` ([02](02-rbac.md)).
+helper `can_<define>?(current_scope, registro)` gerado pelo Ash devolve `true` (modo `liveview`); no
+modo `api`, o `can()` lê as permissões da sessão. Em qualquer caso, quem autoriza é a policy gerada
+pelo bloco `permissions` ([02](02-rbac.md)).
 
 ### Telas que já vêm prontas
 
@@ -62,7 +64,9 @@ mix hidra.gen.admin Accounts.User --pages index,show,form --yes
 - Falha com a mensagem da regra correspondente se o resource não tem bloco `permissions`, não tem
   read paginada ou não está exposto (no modo `api`, sem rota JSON:API).
 - Gera também o teste: no modo `liveview`, teste de LiveView com um ator sem permissão (não vê o
-  botão, recebe 403 na rota) e outro com permissão; no modo `api`, teste Playwright do mesmo par.
+  botão, recebe 403 na rota protegida por `require_permission`, e a leitura de um registro pela code
+  interface devolve `NotFound`, não `Forbidden`, como o Ash faz para não revelar que o registro
+  existe) e outro com permissão; no modo `api`, teste Playwright do mesmo par.
 - Idempotente: rodar de novo não sobrescreve uma página já editada. O diff aparece em `--dry-run`.
 
 ## Personalizar o template

@@ -40,7 +40,9 @@ policies do
 end
 ```
 
-**O transformer gera**, para cada linha `action` (e `authorize_if always()` para as `public`):
+**O transformer gera**, para cada linha `action` (e `authorize_if always()` para as `public`), com
+`error_message "requer a permissão <p>"`, para o erro dizer ao front e ao agente qual permissão
+faltou (guia Policies, seção Custom error messages; a mensagem só nomeia a permissão):
 
 ```elixir
 policy action(:read) do
@@ -57,6 +59,7 @@ end
 | `NoRoleCheck` | uma policy compara um atributo de papel do ator, por `actor_attribute_equals` ou `^actor(...)`. A lista vem de `config :hidra, :role_attributes`, com padrão `[:role, :admin?, :is_admin, :superuser?]` (a fase 3 amplia a regra, que hoje olha só `:role`) |
 | `RealmMatches` | o realm do bloco não existe na configuração do projeto |
 | `AuthorizerPresent` | o resource tem o bloco mas não usa `Ash.Policy.Authorizer` |
+| `AuthorizeAlways` (no `Hidra.Domain`) | o domain não declara `authorization do authorize :always end` ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)) |
 
 Os ids das regras são `rbac/known-permission`, `rbac/every-action-covered`, `rbac/no-role-check`,
 `rbac/realm-matches` e `rbac/authorizer-present` (`mix hidra.explain <id>`).
@@ -76,6 +79,10 @@ O catálogo é configurado uma vez: `config :hidra, permission_catalog: MeuApp.A
 Com isso, o teste de cobertura do catálogo vira um verifier: permissão que ninguém usa gera
 aviso, e permissão desconhecida gera erro.
 
+As changes e validations geradas pela extensão (papel padrão, realm, `NoEscalation`) são módulos
+com `atomic/3`, para as actions continuarem atômicas e rodarem em lote (seed, importação). Change
+anônima nunca é atômica (guia Changes).
+
 No `User`, a extensão `Hidra.Dsl.Account` adiciona `realm`, `role_id`, o relacionamento com `Role`,
 a validação de realm e a change de papel padrão na criação. A partir dos perfis declarados
 (`account do profile :internal, InternalProfile end`), gera um `has_one` por perfil, o cálculo
@@ -85,13 +92,15 @@ a validação de realm e a change de papel padrão na criação. A partir dos pe
 
 | Peça | Comportamento |
 |---|---|
-| `can?(actor, permission)` | Lê o papel já carregado no ator. Nunca consulta o banco. Ator sem papel carregado → `false`. |
+| `can?(actor, permission)` | Lê o papel já carregado no ator. Nunca consulta o banco. Ator sem papel carregado → `false`. Usado pelo `Checks.Can` e para montar a lista de permissões da sessão. |
+| Botões na web em Elixir | Os helpers que o Ash gera para cada `define`: `MeuApp.Accounts.can_update_user?(current_scope, user)`. Rodam as policies de verdade, inclusive escopo e checagens por registro, e aceitam o scope. A web não decide botão por `can?/2` de permissão solta (guia Code Interface, seção Authorization Functions). |
 | `Checks.Can` | `Ash.Policy.SimpleCheck`. Com o `access_type :filter` padrão, uma leitura sem permissão devolve lista vazia e uma escrita é negada (seção Access Type do guia de policies). A lista vazia exige `config :ash, policies: [no_filter_static_forbidden_reads?: false]`; sem ela, o Ash mantém o comportamento antigo e devolve `Forbidden`. O `hidra.install` gera essa linha. |
 | `load_role/1` | Carrega o papel uma vez por fronteira de autorização. |
 | `MeuApp.Scope` | Struct gerado com `current_user` (papel carregado) e, com tenancy, `current_tenant`; implementa `Ash.Scope.ToOpts`. A web chama as code interfaces com `scope:` ([ADR 0014](../decisions/0014-ash-scope-no-lugar-de-helper-proprio.md)). |
 | `Hidra.Access.Plug` | Chama `load_role` em toda requisição HTTP (browser e API) e deixa o scope em `current_scope`. |
+| Ator de sistema | `Hidra.Access.system_actor/0`, com a permissão reservada `:system`. Seed, carga do papel da sessão e jobs rodam com ele, porque todo domain tem `authorize :always` e nada no projeto usa `authorize?: false` ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)). |
 | `on_mount :load_role` | Carrega no mount e recarrega a cada `handle_event`, atualizando `current_scope`. A revogação vale no próximo evento. |
-| Bypass da permissão reservada | Policy gerada no domain: `bypass {Hidra.Access.Checks.Can, permission: :internal_owner}`. O super usuário é quem tem a permissão reservada, nunca quem tem um papel com certo nome. É a forma que o guia "Authorize Access to Resources" recomenda para super usuários (bypass no domain). |
+| Bypass da permissão reservada | Policy gerada no domain, cobrindo as permissões reservadas `internal_owner` e `system` ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)): `bypass {Hidra.Access.Checks.Can, permission: :internal_owner}`. O super usuário é quem tem a permissão reservada, nunca quem tem um papel com certo nome. É a forma que o guia "Authorize Access to Resources" recomenda para super usuários (bypass no domain). |
 | `on_mount {:require_permission, p}` | Protege um live_session pela permissão, nunca pelo tipo de conta. |
 | `Validations.NoEscalation` | Ninguém concede, a um papel, uma permissão que não tem. Permissões reservadas não vão para papéis editáveis. |
 | `Validations.RoleNotInUse` | Papel atribuído a alguém não pode ser excluído. Conta sem autorização (`authorize?: false`). |
@@ -111,7 +120,7 @@ mostrar com `can()`, e o backend continua sendo quem autoriza ([04](04-front-sve
 
 ## Gerado uma vez pelo `hidra.install`
 
-- `Permission` com `roles_manage` e as permissões reservadas do realm (`internal_owner`).
+- `Permission` com `roles_manage` e as permissões reservadas (`internal_owner`, `system`).
 - `Role` com as actions `list_for_management`, `create` (a chave é gerada por change, não aceita de quem chama),
   `update` (nome e permissões numa action só), `destroy`.
 - Seed dos papéis built-in.

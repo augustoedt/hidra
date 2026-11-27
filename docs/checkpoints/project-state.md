@@ -5,7 +5,7 @@
 
 ## Onde estamos
 
-- A especificação está em `docs/spec/` (00 a 10), com quinze ADRs, o [roadmap](../plans/roadmap.md) e o
+- A especificação está em `docs/spec/` (00 a 10), com dezesseis ADRs, o [roadmap](../plans/roadmap.md) e o
   [mapa da documentação do Ash](../referencias/ash.md).
 - **As fases 1 e 2 estão implementadas** em `elixir/hidra`. O repositório é público em
   `github.com/augustoedt/hidra` (branch `main`).
@@ -20,6 +20,9 @@
   - Testes: 69, incluindo dois módulos de integração (`mix test --include integration`, cerca de 5 min);
     o pacote passa no próprio `hidra.check`.
   - Instalação: dependência git para todos os ambientes, mais Boundary ([README do pacote](../../elixir/hidra/README.md)).
+- Decisão de 2026-11-27 (guias Actors & Authorization e Policies): todo domain com `authorize :always` e ator de sistema ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)); `error_message` nas policies geradas; armadilha do cálculo `profile` no ADR 0015; testes do admin esperam `NotFound` em leitura.
+- Decisão de 2026-11-27 (guias Generic Actions, Multi-Step e Reactor): módulo de integração = resource de generic actions com `permissions`, Reactor e AshOban, gerado por `hidra.gen.integration` ([10](../spec/10-modulos.md#módulos-de-integração-formato)); "qual ferramenta usar" no `usage-rules.md`; `tenant/manual-needs-adr` como opção da fase 2b.
+- Decisão de 2026-11-27 (guias Code Interface, Preparations e Changes): botões da web em Elixir pelos helpers `can_*?` do Ash; regra nova `api/no-authorize-false-default`; `api/primary-read-plain` passa a contar preparations globais; changes do Hidra como módulos atômicos ([02](../spec/02-rbac.md), [03](../spec/03-api.md)).
 - Decisão de 2026-11-27: contas com um `User` único e um perfil por realm; `--users` vira `--realms` ([ADR 0015](../decisions/0015-usuario-unico-com-perfil-por-realm.md)).
 - Decisão de 2026-11-27: `Ash.Scope` no lugar do helper próprio de tenant; bypass pela permissão reservada; `no-role-check` cobrindo atributos de papel; ordem dos plugs e `global? true` com policy na tenancy ([ADR 0014](../decisions/0014-ash-scope-no-lugar-de-helper-proprio.md)).
 - Decisões de 2026-11-26:

@@ -33,6 +33,24 @@ Todos os comandos rodam sem prompt. Código de saída `0` significa sem achados;
 - Contornar um achado mudando o código só para enganar o check (por exemplo, `apply(Ash, :read!, …)`).
   Corrija a causa descrita em `why`.
 
+## Qual ferramenta do Ash usar
+
+Resumo da tabela "Choosing the Right Tool" do guia Multi-Step Actions do Ash
+(`deps/ash/documentation/topics/advanced/multi-step-actions.md`):
+
+| Preciso de… | Use |
+|---|---|
+| Alterar dados num create, update ou destroy | change (módulo, com `atomic/3` quando der) |
+| Alterar a query de uma read | preparation |
+| Criar ou alterar registros relacionados que vêm na entrada | `manage_relationship` |
+| Efeito colateral antes ou depois da action | hook (`before_action`, `after_action`, `after_transaction`) |
+| Outros resources reagirem sem a action saber deles | signals |
+| Vários passos dependentes ou serviços externos com desfazer | Reactor numa generic action |
+| Operação que não é create/read/update/destroy | generic action (`action :nome, :tipo`) |
+| Trabalho durável (fila, agendamento) | AshOban |
+
+Nunca uma transação montada à mão (`Ash.transaction`), nem lógica de negócio na web.
+
 ## Regras atuais
 
 Detalhes, exemplos e o caso certo de cada regra em [usage-rules/regras.md](usage-rules/regras.md)

@@ -49,6 +49,7 @@ action a um resource existente sem duplicar nem quebrar o arquivo.
 | `hidra.gen.admin Accounts.User` | edição Igniter ou add-on `sv` | telas do admin ([08](08-admin.md)) |
 | `hidra.gen.page Accounts.User --pages index,show,form` | add-on `@hidra/sv` | páginas SvelteKit com `+page.server.ts`, form action validada pelo schema Zod gerado, `can()` nos botões |
 | `hidra.gen.web` | `sv create` + add-on `@hidra/sv` | `web/` num projeto criado com `--front none` |
+| `hidra.gen.integration Integracoes.Nome --actions a,b` | `ash.gen.resource` | resource sem data layer com generic actions, bloco `permissions`, `define` no domain e teste ([10](10-modulos.md#módulos-de-integração-formato)) |
 | `hidra.gen.<módulo>` | instalador da extensão adotada | módulo de [10](10-modulos.md) (por exemplo `hidra.gen.attachment Accounts.User avatar`) |
 
 O catálogo cresce por demanda: um padrão que aparece duas vezes em projetos vira gerador.

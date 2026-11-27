@@ -69,7 +69,12 @@ ADR se o avaliador usa o `ash_grant` por baixo ([10](../spec/10-modulos.md#permi
 Etapas: (1) `Hidra.Dsl.Permissions`, `Hidra.Access.can?/2` e `Checks.Can`; (2) `Hidra.Manifest` e
 `mix hidra.info` sobre o `Ash.Info.Manifest`; (3) `Hidra.Dsl.Account` (papel, realm, perfis por realm, `assign_role`
 com `NoEscalation`), `MeuApp.Scope` sobre o `Ash.Scope` ([ADR 0014](../decisions/0014-ash-scope-no-lugar-de-helper-proprio.md)),
-o bypass da permissão reservada e a `rbac/no-role-check` com a lista de atributos de papel; (4) `Hidra.Resource` pelo `mix ash.gen.base_resource`; (5) `mix hidra.install
+o bypass da permissão reservada, a `rbac/no-role-check` com a lista de atributos de papel, a regra
+`api/no-authorize-false-default`, a `api/primary-read-plain` contando as preparations globais e o
+`get_by` no "Como corrigir" do `ash/no-ash-in-web`; changes e validations do Hidra como módulos
+com `atomic/3`; `authorize :always` em todo domain, com o ator de sistema e a regra
+`rbac/authorize-always` ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)); `error_message` nas policies geradas pelo
+bloco `permissions` (etapa 1 revisada); (4) `Hidra.Resource` pelo `mix ash.gen.base_resource`; (5) `mix hidra.install
 --realms` sobre o instalador do AshAuthentication.
 
 Validação: um projeto gerado no teste declara permissões pelo bloco `permissions`, e os testes de
@@ -104,8 +109,10 @@ passa a rodar a cada release. O resultado fica registrado no checkpoint.
 
 ## Fase 5b — Módulos de integração
 
-Entrega: o formato genérico de módulo de integração, em que qualquer lógica entra como extensão
-Ash com instalador e gerador ([ADR 0012](../decisions/0012-modulos-como-extensoes-ash.md)). O
+Entrega: o formato genérico de módulo de integração, em que qualquer lógica entra como resource de
+generic actions com o bloco `permissions`, Reactor para passos com desfazer e AshOban para
+trabalho durável, mais o gerador `hidra.gen.integration` ([10](../spec/10-modulos.md#módulos-de-integração-formato),
+[ADR 0012](../decisions/0012-modulos-como-extensoes-ash.md)). O
 primeiro exemplo é `--with storage` e `hidra.gen.attachment` sobre o `ash_storage`; os demais
 módulos de [10](../spec/10-modulos.md) entram por demanda.
 

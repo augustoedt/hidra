@@ -73,5 +73,6 @@ end
 - Permissão nova: `mix hidra.gen.permission` antes de usar (`rbac/known-permission`).
 - Policy escrita à mão é só para escopo (de quais registros). Nunca `actor_attribute_equals(:role, ...)`
   nem `^actor(:role)` (`rbac/no-role-check`).
-- Na web, para esconder um botão: `Hidra.Access.can?(current_user, :users_manage)`. Quem autoriza
-  continua sendo a policy.
+- Na web, para esconder um botão: o helper gerado pelo Ash para o `define`,
+  `MeuApp.Accounts.can_update_user?(current_scope, user)`. Ele roda as policies de verdade; quem
+  autoriza continua sendo a policy.

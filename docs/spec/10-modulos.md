@@ -24,6 +24,28 @@ matriz do pacote `hidra`.
 | IA | `ash_ai` | Opcional (`--with ai`) | — |
 | Cliente TypeScript | `ash_typescript` | A avaliar na fase 5 | Ver abaixo |
 
+## Módulos de integração: formato
+
+Um módulo de integração (fase 5b) é a forma de incorporar qualquer lógica ao projeto, inclusive
+chamadas a serviços externos. Ele usa só peças do Ash (guias Generic Actions, Multi-Step Actions e
+Reactor):
+
+- **Um resource sem data layer, só com generic actions.** Cada operação é uma `action :nome,
+  :tipo_de_retorno` com argumentos tipados. O resource tem o bloco `permissions`, então cada
+  operação exige uma permissão ou é `public`, e a regra `rbac/every-action-covered` vale igual.
+- **Code interface no domain**, para a web chamar `MeuApp.Integracoes.enviar_x(..., scope: scope)`,
+  e rota JSON:API quando o front precisa da operação.
+- **`transaction? true`** quando a operação altera mais de um resource do projeto.
+- **Reactor dentro da generic action** (`run reactor(MeuApp.Integracoes.Reactors.X)`) quando a
+  operação tem vários passos e precisa desfazer o que já fez em serviços externos se um passo falhar.
+- **AshOban** quando o trabalho precisa ser durável (fila, retentativa, agendamento).
+- Erro do serviço externo vira erro de validação legível (`api/provider-errors-as-validation`,
+  [03](03-api.md)).
+
+O gerador `hidra.gen.integration Integracoes.Nome --actions a,b` cria o resource, as generic
+actions vazias, o bloco `permissions`, o `define` no domain e o teste. O projeto escreve só o
+corpo de cada `run`.
+
 ## Permissões: por que uma extensão própria
 
 | Opção | Modelo | Por que não basta sozinha |

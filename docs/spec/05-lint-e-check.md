@@ -44,7 +44,7 @@ pela extensão `AshPhoenix` no domain. Em projeto com domains Ash, falta do comp
 
 | ID | Regra | Mecanismo | Motivo |
 |---|---|---|---|
-| `ash/no-ash-in-web` | LiveView e controller não chamam `Ash.*` nem montam `Ash.Query`/`Ash.Changeset` | Credo + Boundary | Telas consultando resources direto, sem policy de domain |
+| `ash/no-ash-in-web` | LiveView e controller não chamam `Ash.*` nem montam `Ash.Query`/`Ash.Changeset`. Para `Ash.get!`, o "Como corrigir" aponta `define :get_user, action: :read, get_by: [:id]` (ajuste de texto previsto na fase 3) | Credo + Boundary | Telas consultando resources direto, sem policy de domain |
 | `ash/no-authorize-false-in-web` | `authorize?: false` proibido em `*_web/` | Credo | Padrão |
 | `ash/no-role-check-in-policy` | Policy não compara papel | Verifier (`NoRoleCheck`) | Comparar papel (`^actor(:role) == :admin`) ignora o catálogo de permissões |
 | `ash/no-transaction-in-product` | `Ash.transaction` proibido fora de `lib/*/changes/`; o erro sugere uma action com `after_action` | Credo | Transação montada na mão deixa dados pela metade quando um passo falha |

@@ -24,7 +24,7 @@ citá-las no `@moduledoc` ou no campo da regra.
 |---|---|---|
 | Geradores ([09](../spec/09-geradores.md)) | Development → Generators, Project Structure; Writing Extensions; Advanced → Code Generation (`Ash.Info.Manifest`, `mix ash.manifest.dump`) | Igniter (readme, writing generators); `sv` (CLI, community add-ons) |
 | Resources e domains | Resources → Domains, Attributes, Relationships, Identities, Code Interfaces, Calculations, Aggregates, Embedded Resources; DSL Ash.Resource e Ash.Domain | ash_postgres (migrations, check constraints, foreign keys, custom indexes) |
-| Actions | Actions → todas (read, create, update, destroy, generic, manual); Advanced → Multi-step Actions, Reactor | — |
+| Actions e módulos de integração ([10](../spec/10-modulos.md#módulos-de-integração-formato)) | Actions → todas (read, create, update, destroy, generic, manual); Advanced → Multi-step Actions, Reactor | ash_oban, reactor |
 | Changes, validations, preparations | Resources → Changes, Validations, Preparations | — |
 | Autorização e RBAC ([02](../spec/02-rbac.md)) | Security → Actors & Authorization, Policies, Sensitive Data; how-to Authorize Access to Resources; DSL Ash.Policy.Authorizer; Advanced → Writing Extensions, Code Generation | ash_authentication, ash_authentication_phoenix |
 | Regras de lint ([05](../spec/05-lint-e-check.md)) | Development → Error Handling, Testing; Design Principles; Advanced → Writing Extensions | Credo (escrita de checks); Spark (`Spark.Dsl.Verifier`, `Spark.Test`); Boundary (README, `Boundary`) |

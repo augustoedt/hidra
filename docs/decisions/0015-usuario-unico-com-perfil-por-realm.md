@@ -42,6 +42,11 @@ era usado na prática para separar administradores de usuários comuns.
 
 ## Consequências
 
+- Armadilha: as dependências de um cálculo não passam por autorização (guia Policies, seção
+  References to related data & fields). O perfil carregado pelo cálculo `profile` não passa pelas
+  policies do perfil. Hoje isso é coerente, porque ler o perfil exige o mesmo que ler o usuário.
+  Se um campo do perfil precisar de restrição própria, ela tem de estar no `User` ou num field
+  policy, nunca só nas policies do perfil.
 - Login, tokens, sessão e `Hidra.Access` lidam com um resource só, qualquer que seja o tipo de conta.
 - Um tipo de conta novo é um realm e um perfil novos, sem nova autenticação.
 - O RBAC não muda: o papel continua na conta, e o realm continua separando papéis.

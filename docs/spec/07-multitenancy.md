@@ -73,6 +73,7 @@ de tenant, fica para depois e vai exigir um ADR, porque muda a regra "o tenant v
 | `tenant/no-tenant-from-params` | A web passa o tenant só pelo `scope:` (`current_scope`), nunca por `tenant:` montado de `params` ou header | Credo | Tenant vindo do cliente (header ou parâmetro) permite acessar outro tenant |
 | `tenant/global-needs-policy` | Resource com `multitenancy global? true` tem policy que restringe a leitura sem tenant | Verifier | Com `global? true` a consulta sem tenant é permitida, e o guia de multitenancy avisa que a autorização precisa cobrir esse caso (o `Role` usa `global? true`) |
 | `tenant/generic-action-policy` | Generic action em resource de tenant tem policy própria | Verifier | O catch-all por filter check quebra em generic action |
+| `tenant/manual-needs-adr` | Action com `manual` ou `modify_query` em resource de tenant cita um ADR | Verifier | O guia Manual Actions chama as duas de saída de emergência: a implementação manual pode ignorar o filtro de tenant. Opcional, decidido ao implementar a fase 2b |
 | `tenant/isolation-tested` | Todo resource de tenant tem o teste de isolamento gerado | Check (`hidra.check`) | Sem teste gerado, o isolamento entre tenants nunca é testado |
 
 ## Uso por IA
