@@ -55,20 +55,22 @@ Entrega: `Hidra.Resource, tenant: ...`, `Hidra.Tenancy.Plug`, `on_mount :load_te
 de isolamento e os verifiers `tenant/*` de [07](../spec/07-multitenancy.md).
 
 Validação: um projeto multitenant gerado no teste passa limpo, cada regra `tenant/*` tem caso
-proibido, e o teste de isolamento gerado passa.
+proibido, e o teste de isolamento gerado passa. Inclui a ordem dos plugs (tenant antes do AshAuthentication) e a
+regra `tenant/global-needs-policy`.
 
 ## Fase 3 — Usuários e permissões (próxima)
 
-Entrega: a criação de usuários do framework. `mix hidra.install --users split|unified` gera as
-contas sobre o AshAuthentication (resources de usuário por realm, `Role`, catálogo de
+Entrega: a criação de usuários do framework. `mix hidra.install --realms internal,client` gera as
+contas sobre o AshAuthentication (um `User` e um perfil por realm, [ADR 0015](../decisions/0015-usuario-unico-com-perfil-por-realm.md), `Role`, catálogo de
 permissões, seed dos papéis built-in), mais `Hidra.Dsl.Permissions`, `Hidra.Dsl.Account` e o
 runtime `Hidra.Access` ([02](../spec/02-rbac.md)). Antes, decidir por
 ADR se o avaliador usa o `ash_grant` por baixo ([10](../spec/10-modulos.md#permissões-por-que-uma-extensão-própria)).
 
 Etapas: (1) `Hidra.Dsl.Permissions`, `Hidra.Access.can?/2` e `Checks.Can`; (2) `Hidra.Manifest` e
-`mix hidra.info` sobre o `Ash.Info.Manifest`; (3) `Hidra.Dsl.Account` (papel, realm, `assign_role`
-com `NoEscalation`); (4) `Hidra.Resource` pelo `mix ash.gen.base_resource`; (5) `mix hidra.install
---users split|unified` sobre o instalador do AshAuthentication.
+`mix hidra.info` sobre o `Ash.Info.Manifest`; (3) `Hidra.Dsl.Account` (papel, realm, perfis por realm, `assign_role`
+com `NoEscalation`), `MeuApp.Scope` sobre o `Ash.Scope` ([ADR 0014](../decisions/0014-ash-scope-no-lugar-de-helper-proprio.md)),
+o bypass da permissão reservada e a `rbac/no-role-check` com a lista de atributos de papel; (4) `Hidra.Resource` pelo `mix ash.gen.base_resource`; (5) `mix hidra.install
+--realms` sobre o instalador do AshAuthentication.
 
 Validação: um projeto gerado no teste declara permissões pelo bloco `permissions`, e os testes de
 acesso (cobertura, escalada, revogação) passam.
@@ -83,7 +85,7 @@ Entrega: `hidra.install`, `hidra.gen.domain`, `hidra.gen.resource`, `hidra.gen.p
 archive `hidra_new` com as flags de [01](../spec/01-cli-e-templates.md). Todos os geradores seguem o
 contrato de [09](../spec/09-geradores.md), com `hidra.gen --list` e `hidra.plan`.
 
-Validação: `mix hidra.new` gera as quatro combinações de `--admin` e `--users`, e cada uma passa no `hidra.check`.
+Validação: `mix hidra.new` gera os dois modos de `--admin` com um e com dois realms, e cada projeto passa no `hidra.check`.
 
 ## Fase 5 — Front
 

@@ -1,0 +1,55 @@
+# ADR 0015 — Um usuário para autenticar, um perfil por realm para os dados próprios
+
+- **Data:** 2026-11-27
+- **Status:** aceita (especificação)
+
+## Contexto
+
+A spec oferecia duas formas de contas, pela flag `--users`:
+
+- `split`: um resource por tipo de conta (por exemplo, admin e usuário comum). Cada tipo tem os
+  próprios campos, mas também a própria autenticação, os próprios tokens e as próprias telas de
+  login, repetidos.
+- `unified`: um `User` com `realm`. Autenticação única, mas todos os tipos com os mesmos campos.
+
+A questão em aberto era se o `unified` atendia os casos. O guia "Define Polymorphic
+Relationships" do Ash mostra o padrão que resolve as duas pontas: um resource base com o que é
+comum e um resource específico por tipo, ligados por um cálculo `Ash.Type.Union`. O padrão já
+era usado na prática para separar administradores de usuários comuns.
+
+## Decisão
+
+- Há um modelo só de contas. A flag `--users split|unified` sai, e entra `--realms`.
+- `MeuApp.Accounts.User` é o único resource de autenticação (AshAuthentication, tokens), com
+  `realm`, `role_id` e os campos comuns (email, nome, status).
+- Cada realm tem um perfil próprio com os campos daquele tipo de conta, por exemplo
+  `MeuApp.Accounts.InternalProfile` e `MeuApp.Accounts.ClientProfile`, cada um com
+  `belongs_to :user` e identity única em `user_id`.
+- `Hidra.Dsl.Account` gera a parte repetitiva a partir do que o resource declara:
+
+  ```elixir
+  account do
+    profile :internal, MeuApp.Accounts.InternalProfile
+    profile :client, MeuApp.Accounts.ClientProfile
+  end
+  ```
+
+  Com isso, gera um `has_one` por perfil, o cálculo `profile` (union) que devolve o perfil do
+  realm da conta e a validação de que o perfil criado é o do realm do usuário.
+- A criação de conta cria o usuário e o perfil na mesma action (`manage_relationship`).
+- `--realms` lista os realms gerados (padrão `internal,client`). Cada realm tem o próprio perfil e
+  os próprios papéis.
+
+## Consequências
+
+- Login, tokens, sessão e `Hidra.Access` lidam com um resource só, qualquer que seja o tipo de conta.
+- Um tipo de conta novo é um realm e um perfil novos, sem nova autenticação.
+- O RBAC não muda: o papel continua na conta, e o realm continua separando papéis.
+- Com tenancy (fase 2b), o realm de plataforma não tem tenant e os realms de tenant têm
+  `tenant_id` obrigatório no `User` ([07](../spec/07-multitenancy.md#contas-e-tenancy)).
+
+## Como verificar
+
+- O teste do `hidra.install --realms internal,client` gera um `User`, os dois perfis e o cálculo
+  `profile`, e cria uma conta de cada realm com o perfil certo.
+- Criar uma conta com o perfil de outro realm falha na validação.

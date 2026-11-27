@@ -55,6 +55,8 @@ ADRs: uma decisão por arquivo, com contexto, consequências e como verificar.
 - [0011](decisions/0011-documentacao-do-ash-como-fonte.md): toda peça cita a documentação do Ash na versão fixada.
 - [0012](decisions/0012-modulos-como-extensoes-ash.md): módulos são extensões Ash, de preferência as existentes.
 - [0013](decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md): regras de API na extensão `Hidra.Domain`; fronteira da web pelo Boundary.
+- [0014](decisions/0014-ash-scope-no-lugar-de-helper-proprio.md): `Ash.Scope` no lugar de um helper próprio para ator e tenant.
+- [0015](decisions/0015-usuario-unico-com-perfil-por-realm.md): um `User` para autenticar e um perfil por realm; `--users` vira `--realms`.
 
 ## `referencias/`
 

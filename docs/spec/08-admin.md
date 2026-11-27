@@ -49,7 +49,7 @@ ator tem a permissão da action, lida do bloco `permissions` ([02](02-rbac.md)).
 - papéis: lista, criação, edição de permissões agrupadas por área, exclusão bloqueada quando o
   papel está em uso;
 - contas do realm, com atribuição de papel;
-- com tenancy e `--users split`: tenants, no admin da plataforma.
+- com tenancy: tenants, no admin da plataforma.
 
 ## Gerador
 

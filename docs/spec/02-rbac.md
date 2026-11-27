@@ -11,7 +11,7 @@ ecossistema comparadas em [10](10-modulos.md#permissões-por-que-uma-extensão-p
 | **Papel** | resource `MeuApp.Access.Role` no banco: `key`, `name`, `realm`, `permissions`, `built_in?` | Gerador; os papéis built-in vêm de seed idempotente (upsert pela `key`) |
 | **Atribuição** | `belongs_to :role` na conta (um papel por conta) | Extensão (atributo e relacionamento) |
 | **Escopo** | atributo da conta (`tenant_id`, `assigned_organization_ids`) e policy própria | Projeto |
-| **Realm** | `:internal`, `:client`… Um papel só pode ser atribuído a uma conta do mesmo realm | Flag `--users` |
+| **Realm** | `:internal`, `:client`… Um papel só pode ser atribuído a uma conta do mesmo realm. Cada realm tem um perfil próprio | Flag `--realms` ([ADR 0015](../decisions/0015-usuario-unico-com-perfil-por-realm.md)) |
 
 Com `--tenancy attribute`, o tenant é o escopo principal, e os papéis editáveis passam a ser por
 tenant ([07](07-multitenancy.md#rbac-com-tenancy)).
@@ -54,7 +54,7 @@ end
 |---|---|
 | `KnownPermission` | a permissão não está no catálogo configurado |
 | `EveryActionCovered` | uma action não está em `action` nem em `public` |
-| `NoRoleCheck` | uma policy usa `actor_attribute_equals(:role, …)` ou `^actor(:role)` |
+| `NoRoleCheck` | uma policy compara um atributo de papel do ator, por `actor_attribute_equals` ou `^actor(...)`. A lista vem de `config :hidra, :role_attributes`, com padrão `[:role, :admin?, :is_admin, :superuser?]` (a fase 3 amplia a regra, que hoje olha só `:role`) |
 | `RealmMatches` | o realm do bloco não existe na configuração do projeto |
 | `AuthorizerPresent` | o resource tem o bloco mas não usa `Ash.Policy.Authorizer` |
 
@@ -76,8 +76,10 @@ O catálogo é configurado uma vez: `config :hidra, permission_catalog: MeuApp.A
 Com isso, o teste de cobertura do catálogo vira um verifier: permissão que ninguém usa gera
 aviso, e permissão desconhecida gera erro.
 
-Nas contas, a extensão `Hidra.Dsl.Account` adiciona `role_id`, o relacionamento com `Role`,
-a validação de realm e a change de papel padrão na criação.
+No `User`, a extensão `Hidra.Dsl.Account` adiciona `realm`, `role_id`, o relacionamento com `Role`,
+a validação de realm e a change de papel padrão na criação. A partir dos perfis declarados
+(`account do profile :internal, InternalProfile end`), gera um `has_one` por perfil, o cálculo
+`profile` (`Ash.Type.Union`) e a validação de que o perfil é o do realm da conta ([ADR 0015](../decisions/0015-usuario-unico-com-perfil-por-realm.md)).
 
 ## Runtime `Hidra.Access`
 
@@ -86,8 +88,10 @@ a validação de realm e a change de papel padrão na criação.
 | `can?(actor, permission)` | Lê o papel já carregado no ator. Nunca consulta o banco. Ator sem papel carregado → `false`. |
 | `Checks.Can` | `Ash.Policy.SimpleCheck`. Com o `access_type :filter` padrão, uma leitura sem permissão devolve lista vazia e uma escrita é negada (seção Access Type do guia de policies). A lista vazia exige `config :ash, policies: [no_filter_static_forbidden_reads?: false]`; sem ela, o Ash mantém o comportamento antigo e devolve `Forbidden`. O `hidra.install` gera essa linha. |
 | `load_role/1` | Carrega o papel uma vez por fronteira de autorização. |
-| `Hidra.Access.Plug` | Chama `load_role` em toda requisição HTTP (browser e API). |
-| `on_mount :load_role` | Carrega no mount e recarrega a cada `handle_event`. A revogação vale no próximo evento. |
+| `MeuApp.Scope` | Struct gerado com `current_user` (papel carregado) e, com tenancy, `current_tenant`; implementa `Ash.Scope.ToOpts`. A web chama as code interfaces com `scope:` ([ADR 0014](../decisions/0014-ash-scope-no-lugar-de-helper-proprio.md)). |
+| `Hidra.Access.Plug` | Chama `load_role` em toda requisição HTTP (browser e API) e deixa o scope em `current_scope`. |
+| `on_mount :load_role` | Carrega no mount e recarrega a cada `handle_event`, atualizando `current_scope`. A revogação vale no próximo evento. |
+| Bypass da permissão reservada | Policy gerada no domain: `bypass {Hidra.Access.Checks.Can, permission: :internal_owner}`. O super usuário é quem tem a permissão reservada, nunca quem tem um papel com certo nome. É a forma que o guia "Authorize Access to Resources" recomenda para super usuários (bypass no domain). |
 | `on_mount {:require_permission, p}` | Protege um live_session pela permissão, nunca pelo tipo de conta. |
 | `Validations.NoEscalation` | Ninguém concede, a um papel, uma permissão que não tem. Permissões reservadas não vão para papéis editáveis. |
 | `Validations.RoleNotInUse` | Papel atribuído a alguém não pode ser excluído. Conta sem autorização (`authorize?: false`). |

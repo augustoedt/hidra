@@ -28,7 +28,7 @@ um tenant padrão para os dados que já existem.
 |---|---|
 | `MeuApp.Platform.Tenant` | Resource global com `name`, `slug` e `status` (`:active`, `:suspended`) |
 | `Hidra.Resource, tenant: true` | Liga `multitenancy strategy :attribute, attribute :tenant_id` e o `belongs_to :tenant` |
-| `Hidra.Tenancy.Plug` | Define o tenant da requisição **a partir do ator**, nunca de parâmetro ou header livre |
+| `Hidra.Tenancy.Plug` | Define o tenant da requisição **a partir do ator**, nunca de parâmetro ou header livre, e o coloca no `current_scope` ([ADR 0014](../decisions/0014-ash-scope-no-lugar-de-helper-proprio.md)). Com contas de tenant, roda **antes** dos plugs do AshAuthentication: sem o tenant, o login não acha o usuário nem o token (guia de multitenancy do Ash) |
 | `on_mount :load_tenant` | O mesmo para LiveView, recarregado a cada evento junto com o papel |
 | Policy de isolamento | Gerada pela extensão: o ator só alcança registros do próprio tenant |
 | Teste de isolamento | Por resource: um ator do tenant A não lê, não altera e não exclui dados do tenant B |
@@ -45,10 +45,9 @@ use Hidra.Resource, domain: MeuApp.Platform, tenant: {:global, "ADR-0003"} # glo
 
 ## Contas e tenancy
 
-| `--users` | Com `--tenancy attribute` |
-|---|---|
-| `split` | Uma conta de plataforma global (`Platform.Admin`) e uma conta de tenant (`Accounts.User`, com `tenant_id`) |
-| `unified` | Um `User` com realm `:platform` (sem tenant) ou `:tenant` (com tenant obrigatório) |
+Há um `User` só ([ADR 0015](../decisions/0015-usuario-unico-com-perfil-por-realm.md)). Com `--tenancy attribute`, o realm de
+plataforma não tem tenant, e os realms de tenant exigem `tenant_id` no `User`. O perfil de cada
+realm guarda os campos próprios daquele tipo de conta.
 
 Na v1, cada conta de tenant pertence a um tenant só. Uma conta em vários tenants, com seletor
 de tenant, fica para depois e vai exigir um ADR, porque muda a regra "o tenant vem do ator".
@@ -71,7 +70,8 @@ de tenant, fica para depois e vai exigir um ADR, porque muda a regra "o tenant v
 | `tenant/bypass-needs-policy` | Action com `multitenancy :bypass` tem policy própria e justificativa | Verifier | Busca fora do tenant (por exemplo, achar o tenant pelo email no login) precisa de autorização explícita |
 | `tenant/identity-scoped` | Identity com `all_tenants?: true` precisa citar um ADR | Verifier | Unicidade global (como email de login) é decisão de produto, não padrão |
 | `tenant/oban-lists-tenants` | Trigger e scheduled action do AshOban em resource de tenant declaram `list_tenants` | Verifier | Job agendado sem tenant roda vazio ou falha |
-| `tenant/no-tenant-from-params` | `tenant:` na web vem só de `Hidra.Tenancy.current(conn_ou_socket)`, nunca de `params` | Credo | Tenant vindo do cliente (header ou parâmetro) permite acessar outro tenant |
+| `tenant/no-tenant-from-params` | A web passa o tenant só pelo `scope:` (`current_scope`), nunca por `tenant:` montado de `params` ou header | Credo | Tenant vindo do cliente (header ou parâmetro) permite acessar outro tenant |
+| `tenant/global-needs-policy` | Resource com `multitenancy global? true` tem policy que restringe a leitura sem tenant | Verifier | Com `global? true` a consulta sem tenant é permitida, e o guia de multitenancy avisa que a autorização precisa cobrir esse caso (o `Role` usa `global? true`) |
 | `tenant/generic-action-policy` | Generic action em resource de tenant tem policy própria | Verifier | O catch-all por filter check quebra em generic action |
 | `tenant/isolation-tested` | Todo resource de tenant tem o teste de isolamento gerado | Check (`hidra.check`) | Sem teste gerado, o isolamento entre tenants nunca é testado |
 

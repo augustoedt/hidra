@@ -4,7 +4,7 @@
 
 ```bash
 mix archive.install git https://…/hidra.git sparse elixir/hidra_new   # uma vez
-mix hidra.new meu_app --admin liveview --users split --front svelte
+mix hidra.new meu_app --admin liveview --realms internal,client --front svelte
 ```
 
 O app gerado é **sempre um monorepo**: um repositório com o backend em `api/` e o front em `web/`
@@ -32,7 +32,7 @@ responder prompts do `sv` e do Igniter.
 | Flag | Valores | Padrão | Efeito |
 |---|---|---|---|
 | `--admin` | `liveview`, `api` | `liveview` | Escolhe o template do admin ([08](08-admin.md)). `liveview`: shell e páginas em Phoenix LiveView. `api`: sem LiveView de produto; o mesmo shell e as mesmas páginas no SvelteKit, em `web/src/routes/(app)/admin/`. |
-| `--users` | `split`, `unified` | `split` | `split`: um resource por tipo de conta (ex.: `InternalUser` e `ClientUser`), cada um com seu realm de papéis. `unified`: um `User` com atributo `realm` e uma única tabela de papéis. |
+| `--realms` | lista de átomos | `internal,client` | Tipos de conta. Gera um `User` único para autenticação e um perfil por realm com os campos próprios (`InternalProfile`, `ClientProfile`), cada realm com os próprios papéis ([ADR 0015](../decisions/0015-usuario-unico-com-perfil-por-realm.md)). |
 | `--tenancy` | `none`, `attribute` | `none` | `attribute`: multitenancy por `tenant_id`, com o resource `Tenant`, plug de tenant, testes de isolamento e as regras `tenant/*` ligadas ([07](07-multitenancy.md)). |
 | `--front` | `svelte`, `none` | `svelte` | `svelte`: gera `web/` no monorepo. `none`: só `api/`; o front pode ser acrescentado depois com `mix hidra.gen.web`. |
 | `--with` | lista: `oban`, `state_machine`, `events`, `ai`, `storage`, `live_debugger` | `oban,live_debugger` | Módulos opcionais ([10](10-modulos.md)). Hoje a skill instala todas sempre. |
@@ -45,7 +45,7 @@ responder prompts do `sv` e do Igniter.
 As versões ficam fixadas no pacote `hidra` (uma matriz por versão do framework) e são
 atualizadas por release, nunca resolvidas na hora da geração.
 
-## Árvore gerada (`--admin liveview --users split --front svelte`)
+## Árvore gerada (`--admin liveview --realms internal,client --front svelte`)
 
 ```
 meu_app/                           raiz do monorepo, um repositório git
@@ -69,8 +69,9 @@ api/
 │   │   ├── permission.ex          catálogo (Ash.Type.Enum), do projeto
 │   │   └── role.ex                resource Role, do projeto
 │   ├── accounts.ex                domain com code interfaces
-│   ├── accounts/internal_user.ex
-│   └── accounts/client_user.ex
+│   ├── accounts/user.ex          autenticação, realm, papel, campos comuns
+│   ├── accounts/internal_profile.ex
+│   └── accounts/client_profile.ex
 ├── lib/meu_app_web/
 │   ├── live/admin/                shell, dashboard vazio, papéis e contas (template de 08-admin.md)
 │   ├── controllers/session_controller.ex   GET/POST/DELETE /api/session para o BFF

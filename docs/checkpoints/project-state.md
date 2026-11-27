@@ -5,7 +5,7 @@
 
 ## Onde estamos
 
-- A especificação está em `docs/spec/` (00 a 10), com treze ADRs, o [roadmap](../plans/roadmap.md) e o
+- A especificação está em `docs/spec/` (00 a 10), com quinze ADRs, o [roadmap](../plans/roadmap.md) e o
   [mapa da documentação do Ash](../referencias/ash.md).
 - **As fases 1 e 2 estão implementadas** em `elixir/hidra`. O repositório é público em
   `github.com/augustoedt/hidra` (branch `main`).
@@ -20,6 +20,8 @@
   - Testes: 69, incluindo dois módulos de integração (`mix test --include integration`, cerca de 5 min);
     o pacote passa no próprio `hidra.check`.
   - Instalação: dependência git para todos os ambientes, mais Boundary ([README do pacote](../../elixir/hidra/README.md)).
+- Decisão de 2026-11-27: contas com um `User` único e um perfil por realm; `--users` vira `--realms` ([ADR 0015](../decisions/0015-usuario-unico-com-perfil-por-realm.md)).
+- Decisão de 2026-11-27: `Ash.Scope` no lugar do helper próprio de tenant; bypass pela permissão reservada; `no-role-check` cobrindo atributos de papel; ordem dos plugs e `global? true` com policy na tenancy ([ADR 0014](../decisions/0014-ash-scope-no-lugar-de-helper-proprio.md)).
 - Decisões de 2026-11-26:
   - regras de API numa extensão de domain e fronteira da web pelo Boundary; `hidra` em todos os ambientes ([ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md));
   - geradores primeiro: o modelo escolhe geradores (catálogo e `hidra.plan`), os geradores escrevem o padrão ([ADR 0010](../decisions/0010-geradores-primeiro.md), [09](../spec/09-geradores.md));
@@ -45,18 +47,17 @@ policies, `Info` e os verifiers `rbac/*`, mais `Hidra.Access.can?/2` e `Checks.C
 ## Próximo passo
 
 1. Fase 3, etapa 2: `Hidra.Manifest` e `mix hidra.info` sobre o `Ash.Info.Manifest`, com `custom.hidra` em cada action.
-2. Etapas 3 a 5: `Hidra.Dsl.Account`, `Hidra.Resource` e `mix hidra.install --users`.
+2. Etapas 3 a 5: `Hidra.Dsl.Account` (com perfis por realm), `Hidra.Resource` e `mix hidra.install --realms`.
 3. Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
 
 ## Questões em aberto
 
 1. **Versões mínimas:** a fase 1 exige Elixir 1.18, por causa do módulo `JSON` nativo. Faltam
    definir as versões de Phoenix, Ash, SvelteKit e `sv`.
-2. **`--users unified`:** confirmar que um único `User` com `realm` atende os casos previstos.
-3. **Opções do `sv add` sem prompt:** a documentação de add-ons da comunidade não mostra como passar
+2. **Opções do `sv add` sem prompt:** a documentação de add-ons da comunidade não mostra como passar
    opções na linha de comando; confirmar na fase 5 ([09](../spec/09-geradores.md#add-ons-do-sv)).
-4. **hey-api ou `ash_typescript`:** decidir na fase 5, depois de testar o `ash_typescript` em BFF.
-5. **`ash_grant` no RBAC:** decidir na fase 3.
+3. **hey-api ou `ash_typescript`:** decidir na fase 5, depois de testar o `ash_typescript` em BFF.
+4. **`ash_grant` no RBAC:** decidir na fase 3.
 
 ## Armadilhas conhecidas
 
