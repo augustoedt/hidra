@@ -69,7 +69,11 @@ Estado em 2026-11-27: `Hidra.Dsl.Permissions` (seção, transformer com bypass r
 `load_role/1`, `missing_permissions/2`), `Checks.Can` e `Hidra.Dsl.Account` implementados e
 testados com `User`, `Role` e perfis em ETS (`test/hidra/dsl/`). A action `assign_role` lê o papel
 num `before_action` (só ao executar, não a cada montagem do formulário) e é `require_atomic? false`.
-`MeuApp.Scope`, o plug e os `on_mount` entram com o instalador (etapa 5).
+`MeuApp.Scope`, o plug e os `on_mount` entram com o instalador (etapa 5). `Hidra.Resource` (etapa 4)
+liga o authorizer e o bloco `permissions` em todo resource; a regra `rbac/resource-authorized`
+(no `Hidra.Domain`) acusa resource do domain sem `Ash.Policy.Authorizer`, porque resource sem
+authorizer aceita qualquer chamada. A auditoria com AshPaperTrail entra com o instalador, que
+instala a dependência.
 
 O transformer roda antes dos transformers do `Ash.Policy.Authorizer` (`AddMissingFieldPolicies`,
 `CacheFieldPolicies`), para que as policies geradas entrem no cache de expressões do persister

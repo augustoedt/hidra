@@ -3,10 +3,10 @@
 ## Resumo
 
 - **Status:** fase 2 implementada em 2026-11-26.
-- **Fase atual:** 3, em andamento (permissões, manifest e contas prontos; faltam base resource e instalador).
+- **Fase atual:** 3, em andamento (permissões, manifest, contas e base resource prontos; falta o instalador).
 - **Ordem de execução:** 1, 2, **3 (usuários e permissões)**, 4, 5, 2b, 5b, 6. Criação de
   usuários vem primeiro; tenancy e módulos de integração vêm depois.
-- **Próximo passo:** etapa 4, `Hidra.Resource` pelo `mix ash.gen.base_resource`.
+- **Próximo passo:** etapa 5, `mix hidra.install --realms`.
 - **Gate:** cada fase só começa com a anterior validada pelos testes de integração do pacote
   (projetos gerados no próprio teste).
 - **Proibido sem aprovação:** publicar pacotes.
@@ -86,7 +86,9 @@ policies geradas. Etapa 2 concluída: `Hidra.Manifest` (custom.hidra em resource
 `unused_permissions`) e `mix hidra.info` em texto e JSON. Etapa 3 concluída: `Hidra.Dsl.Account`
 (realm, status, papel, perfis, cálculo `profile`, `assign_role`, papel padrão), `NoEscalation`,
 ator de sistema, bypass reservado, conta suspensa sem acesso e os ajustes de regra registrados. O
-`authorize :always` foi revisto (ADR 0016) e o `MeuApp.Scope` passou para a etapa 5.
+`authorize :always` foi revisto (ADR 0016) e o `MeuApp.Scope` passou para a etapa 5. Etapa 4
+concluída: `Hidra.Resource` no pacote (registrado em `base_resources` pelo instalador) e a regra
+`rbac/resource-authorized`; a auditoria com AshPaperTrail passou para a etapa 5.
 
 ## Fase 4 — Instalador e geradores
 

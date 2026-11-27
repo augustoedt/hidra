@@ -49,7 +49,7 @@ Repositório e distribuição decididos no [ADR 0009](../decisions/0009-reposito
 ```
 hidra/                        (este repositório, monorepo)
 ├── elixir/hidra              biblioteca Elixir (dependência via git)
-│   ├── Hidra.Resource            base resource: authorizer, paper_trail e permissions já ligados
+│   ├── Hidra.Resource            base resource: authorizer e permissions já ligados (auditoria e tenant nas fases seguintes)
 │   ├── Hidra.Access              can?/2, Checks.Can, load_role, on_mount, validações
 │   ├── Hidra.Dsl.Permissions     extensão Spark (transformer + verifiers)
 │   ├── Hidra.Domain              extensão de domain com os verifiers das regras de API

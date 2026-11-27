@@ -17,7 +17,7 @@
     (`boundary/forbidden-reference`, `check/boundary-config`) e `refs` em cada regra
     ([ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md)).
   - O catálogo único fica em `Hidra.Rules`; regras para agentes em `usage-rules.md` e `usage-rules/regras.md`.
-  - Testes: 95, incluindo dois módulos de integração (`mix test --include integration`, cerca de 5 min);
+  - Testes: 99, incluindo dois módulos de integração (`mix test --include integration`, cerca de 5 min);
     o pacote passa no próprio `hidra.check`.
   - Instalação: dependência git para todos os ambientes, mais Boundary ([README do pacote](../../elixir/hidra/README.md)).
 - Decisão de 2026-11-27 (guias Actors & Authorization e Policies), revista no mesmo dia: o `authorize :always` saiu, ficaram o ator de sistema e o bypass ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)); `error_message` nas policies geradas; armadilha do cálculo `profile` no ADR 0015; testes do admin esperam `NotFound` em leitura.
@@ -43,14 +43,13 @@
 
 ## Em andamento
 
-Fase 3 (usuários e permissões), etapas 1 a 3 concluídas: `Hidra.Dsl.Permissions` com transformer de
+Fase 3 (usuários e permissões), etapas 1 a 4 concluídas: `Hidra.Dsl.Permissions` com transformer de
 policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.can?/2` e `Checks.Can`
-([02](../spec/02-rbac.md)); `Hidra.Manifest` e `mix hidra.info` ([06](../spec/06-uso-por-ia.md)); `Hidra.Dsl.Account` com perfis por realm, ator de sistema, bypass reservado e conta suspensa sem acesso. As etapas seguintes estão no [roadmap](../plans/roadmap.md#fase-3--usuários-e-permissões-próxima).
+([02](../spec/02-rbac.md)); `Hidra.Manifest` e `mix hidra.info` ([06](../spec/06-uso-por-ia.md)); `Hidra.Dsl.Account` com perfis por realm, ator de sistema, bypass reservado e conta suspensa sem acesso; `Hidra.Resource` e a regra `rbac/resource-authorized`. As etapas seguintes estão no [roadmap](../plans/roadmap.md#fase-3--usuários-e-permissões-próxima).
 
 ## Próximo passo
 
-1. Fase 3, etapa 4: `Hidra.Resource` pelo `mix ash.gen.base_resource`.
-2. Etapa 5: `mix hidra.install --realms`, com `MeuApp.Scope`, plug e `on_mount` (ADR 0014), e a conferência do AshAuthentication.
+1. Fase 3, etapa 5: `mix hidra.install --realms`, com `MeuApp.Scope`, plug e `on_mount` (ADR 0014), `base_resources: [Hidra.Resource]`, auditoria com AshPaperTrail e a conferência do AshAuthentication.
 3. Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
 
 ## Questões em aberto

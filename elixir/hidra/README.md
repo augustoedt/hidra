@@ -15,6 +15,14 @@ compilers: [:boundary] ++ Mix.compilers()
 ```
 
 ```elixir
+# config/config.exs: as ferramentas do Ash tratam `use Hidra.Resource` como resource
+config :meu_app, base_resources: [Hidra.Resource]
+
+# cada resource
+use Hidra.Resource, domain: MeuApp.Accounts, data_layer: AshPostgres.DataLayer
+```
+
+```elixir
 # cada domain
 use Ash.Domain, otp_app: :meu_app, extensions: [AshJsonApi.Domain, AshPhoenix, Hidra.Domain]
 use Boundary, deps: [], exports: []

@@ -24,6 +24,7 @@ defmodule Hidra.Domain do
       Hidra.Domain.Verifiers.AuthorizerRequired,
       Hidra.Domain.Verifiers.PrimaryReadPlain,
       Hidra.Domain.Verifiers.ExplicitPublicFields,
-      Hidra.Domain.Verifiers.NoAuthorizeFalseDefault
+      Hidra.Domain.Verifiers.NoAuthorizeFalseDefault,
+      Hidra.Domain.Verifiers.ResourceAuthorized
     ]
 end

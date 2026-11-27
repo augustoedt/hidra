@@ -20,7 +20,8 @@ defmodule Hidra.DomainTest do
     Verifiers.AuthorizerRequired,
     Verifiers.PrimaryReadPlain,
     Verifiers.ExplicitPublicFields,
-    Verifiers.NoAuthorizeFalseDefault
+    Verifiers.NoAuthorizeFalseDefault,
+    Verifiers.ResourceAuthorized
   ]
 
   test "a extensão registra os seis verifiers" do
@@ -94,6 +95,19 @@ defmodule Hidra.DomainTest do
                "o define :get_role de Hidra.Fixtures.Api.Bad.Role tem `authorize?: false`"
 
       assert message =~ "system_actor"
+    end
+  end
+
+  describe "rbac/resource-authorized" do
+    test "acusa resource do domain sem authorizer" do
+      messages = messages(Verifiers.ResourceAuthorized, Bad)
+
+      assert Enum.any?(
+               messages,
+               &(&1 =~ "Hidra.Fixtures.Api.Bad.Session não usa Ash.Policy.Authorizer")
+             )
+
+      assert Enum.all?(messages, &(&1 =~ "use Hidra.Resource"))
     end
   end
 

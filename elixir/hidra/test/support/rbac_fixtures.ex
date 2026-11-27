@@ -171,3 +171,38 @@ defmodule Hidra.Fixtures.Rbac do
     resource Hidra.Fixtures.Rbac.User
   end
 end
+
+defmodule Hidra.Fixtures.Base.Note do
+  @moduledoc false
+  # Resource com `use Hidra.Resource`, sem authorizer nem extensão declarados.
+  use Hidra.Resource,
+    domain: Hidra.Fixtures.Base,
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [Hidra.Dsl.Permissions]
+
+  ets do
+    private? true
+  end
+
+  attributes do
+    uuid_primary_key :id
+  end
+
+  actions do
+    defaults [:read]
+  end
+
+  permissions do
+    realm :internal
+    action :read, :users_read
+  end
+end
+
+defmodule Hidra.Fixtures.Base do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource Hidra.Fixtures.Base.Note
+  end
+end

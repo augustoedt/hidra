@@ -434,6 +434,31 @@ defmodule Hidra.Rules do
       """
     },
     %Rule{
+      id: "rbac/resource-authorized",
+      mechanism: "Verifier (Hidra.Domain.Verifiers.ResourceAuthorized)",
+      origin: "Resource criado com `use Ash.Resource` puro fica aberto a qualquer chamada",
+      refs: ["ash/documentation/topics/security/actors-and-authorization.md"],
+      message: "Resource sem authorizer.",
+      why:
+        "Sem `Ash.Policy.Authorizer`, o Ash aceita qualquer chamada ao resource, de qualquer ator. " <>
+          "Com o authorizer, uma action sem policy é negada, então esquecer a permissão fecha em vez " <>
+          "de abrir.",
+      fix:
+        "Troque `use Ash.Resource` por `use Hidra.Resource`, que liga o authorizer e o bloco " <>
+          "`permissions`, e declare a permissão de cada action no bloco.",
+      bad: """
+      use Ash.Resource, domain: MeuApp.Accounts, data_layer: AshPostgres.DataLayer
+      """,
+      good: """
+      use Hidra.Resource, domain: MeuApp.Accounts, data_layer: AshPostgres.DataLayer
+
+      permissions do
+        realm :internal
+        action :read, :users_read
+      end
+      """
+    },
+    %Rule{
       id: "rbac/authorizer-present",
       mechanism: "Verifier (Hidra.Dsl.Permissions.Verifiers.AuthorizerPresent)",
       origin: "Bloco de permissões sem authorizer não protege nada",
