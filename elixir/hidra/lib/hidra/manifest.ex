@@ -105,6 +105,8 @@ defmodule Hidra.Manifest do
     case action.custom[:hidra] do
       %{public?: true} -> Map.put(base, "public", true)
       %{internal?: true} -> Map.put(base, "internal", true)
+      %{own?: true, permission: p} -> base |> Map.put("permission", p) |> Map.put("own", true)
+      %{own?: true} -> Map.put(base, "own", true)
       %{permission: p} -> Map.put(base, "permission", p)
       nil -> base
     end
@@ -200,9 +202,11 @@ defmodule Hidra.Manifest do
         case Info.permission_for(resource, action.name) do
           :public -> %{public?: true}
           :internal -> %{internal?: true}
+          :own -> %{own?: true}
           nil -> %{permission: nil}
           permission -> %{permission: permission}
         end
+        |> then(&if(Info.own_for(resource, action.name), do: Map.put(&1, :own?, true), else: &1))
 
       %{entrypoint | action: put_custom(action, custom)}
     else

@@ -17,7 +17,7 @@
     (`boundary/forbidden-reference`, `check/boundary-config`) e `refs` em cada regra
     ([ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md)).
   - O catálogo único fica em `Hidra.Rules`; regras para agentes em `usage-rules.md` e `usage-rules/regras.md`.
-  - Testes: 118, incluindo três módulos de integração (`mix test --include integration`, cerca de 5 min);
+  - Testes: 122, incluindo três módulos de integração (`mix test --include integration`, cerca de 5 min);
     o pacote passa no próprio `hidra.check`.
   - Instalação: dependência git para todos os ambientes, mais Boundary ([README do pacote](../../elixir/hidra/README.md)).
 - Decisão de 2026-11-27 (guias Actors & Authorization e Policies), revista no mesmo dia: o `authorize :always` saiu, ficaram o ator de sistema e o bypass ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)); `error_message` nas policies geradas; armadilha do cálculo `profile` no ADR 0015; testes do admin esperam `NotFound` em leitura.
@@ -43,14 +43,17 @@
 
 ## Em andamento
 
+Fase 4, parte 1 concluída: categoria `own` (o próprio ator) no bloco `permissions`, com as linhas
+juntadas por action em OU.
+
 Fase 3 (usuários e permissões) concluída: `Hidra.Dsl.Permissions` com transformer de
 policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.can?/2` e `Checks.Can`
 ([02](../spec/02-rbac.md)); `Hidra.Manifest` e `mix hidra.info` ([06](../spec/06-uso-por-ia.md)); `Hidra.Dsl.Account` com perfis por realm, ator de sistema, bypass reservado e conta suspensa sem acesso; `Hidra.Resource` e a regra `rbac/resource-authorized`; `mix hidra.install` (contas com senha e Google, papéis, scope, plug e `on_mount`), validado num projeto gerado. As etapas seguintes estão no [roadmap](../plans/roadmap.md#fase-3--usuários-e-permissões-próxima).
 
 ## Próximo passo
 
-1. Fase 4: `hidra.new` (monorepo, Boundary), geradores (`hidra.gen.*`, `hidra.plan`) e admin LiveView com a tela de papéis.
-2. Pendências herdadas da fase 3: auditoria com AshPaperTrail, categoria "o próprio ator" no bloco `permissions` (trocar a senha, editar o perfil).
+1. Fase 4, parte 2: geradores base, `hidra.gen --list` e `hidra.plan` ([09](../spec/09-geradores.md)).
+2. Depois: `hidra.openapi`, admin LiveView (com tela de papéis e auditoria com AshPaperTrail) e `hidra.new` com Boundary.
 3. Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
 
 ## Questões em aberto

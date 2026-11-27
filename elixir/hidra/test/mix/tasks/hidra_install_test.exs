@@ -68,6 +68,10 @@ defmodule Mix.Tasks.Hidra.InstallTest do
     end
 
     assert permissions =~ "internal"
+    assert permissions =~ ~r/own\(?\[:change_password\]/
+
+    profile = install() |> content("lib/test/accounts/client_profile.ex")
+    assert profile =~ ~r/own\(?\[:read, :update\], via: :user/
   end
 
   test "o auto-cadastro cria a conta no realm client, com perfil" do

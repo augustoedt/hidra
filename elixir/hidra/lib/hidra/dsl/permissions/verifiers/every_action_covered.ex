@@ -14,7 +14,7 @@ defmodule Hidra.Dsl.Permissions.Verifiers.EveryActionCovered do
   def verify(dsl) do
     module = Spark.Dsl.Verifier.get_persisted(dsl, :module)
     actions = dsl |> Ash.Resource.Info.actions() |> Enum.map(& &1.name)
-    declared = Info.declared_actions(dsl)
+    declared = dsl |> Info.declared_actions() |> Enum.uniq()
 
     [
       problem(

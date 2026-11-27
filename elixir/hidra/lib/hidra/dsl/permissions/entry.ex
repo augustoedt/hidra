@@ -22,3 +22,14 @@ defmodule Hidra.Dsl.Permissions.Internal do
 
   @type t :: %__MODULE__{actions: [atom()]}
 end
+
+defmodule Hidra.Dsl.Permissions.Own do
+  @moduledoc """
+  Linha `own <actions>` do bloco `permissions`: a action vale para o próprio ator. Sem `via`, o
+  registro é o próprio ator (`id == ^actor(:id)`, no resource de usuário); com `via: :user`, o
+  registro pertence ao ator por esse relacionamento.
+  """
+  defstruct [:actions, :via, :__spark_metadata__]
+
+  @type t :: %__MODULE__{actions: [atom()], via: atom() | nil}
+end

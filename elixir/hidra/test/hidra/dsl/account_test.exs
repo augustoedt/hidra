@@ -94,6 +94,54 @@ defmodule Hidra.Dsl.AccountTest do
     end
   end
 
+  describe "own (o próprio ator)" do
+    test "o usuário edita o próprio registro sem users_manage, e não o de outro" do
+      ana = user!(%{email: "ana@x.com", realm: :internal})
+      bia = user!(%{email: "bia@x.com", realm: :internal})
+      ana_actor = Map.put(ana, :role, %{permissions: []})
+
+      assert {:ok, %{email: "ana2@x.com"}} =
+               ana
+               |> Ash.Changeset.for_update(:update, %{email: "ana2@x.com"}, actor: ana_actor)
+               |> Ash.update()
+
+      assert {:error, %Ash.Error.Forbidden{}} =
+               bia
+               |> Ash.Changeset.for_update(:update, %{email: "x@x.com"}, actor: ana_actor)
+               |> Ash.update()
+    end
+
+    test "permissão ou próprio ator: quem tem users_manage edita qualquer um" do
+      bia = user!(%{email: "bia2@x.com", realm: :internal})
+
+      assert {:ok, _} =
+               bia
+               |> Ash.Changeset.for_update(:update, %{email: "y@x.com"},
+                 actor: actor([:users_manage])
+               )
+               |> Ash.update()
+    end
+
+    test "conta suspensa não age nem sobre o próprio registro" do
+      ana = user!(%{email: "ana3@x.com", realm: :internal})
+      suspended = ana |> Map.put(:status, :suspended) |> Map.put(:role, %{permissions: []})
+
+      assert {:error, %Ash.Error.Forbidden{}} =
+               ana
+               |> Ash.Changeset.for_update(:update, %{email: "z@x.com"}, actor: suspended)
+               |> Ash.update()
+    end
+
+    test "via :user, o dono lê só o próprio perfil" do
+      ana = user!(%{email: "ana4@x.com", realm: :internal, profile: %{department: "A"}})
+      _bia = user!(%{email: "bia4@x.com", realm: :internal, profile: %{department: "B"}})
+      ana_actor = Map.put(ana, :role, %{permissions: []})
+
+      assert {:ok, [%InternalProfile{department: "A"}]} =
+               Ash.read(InternalProfile, actor: ana_actor)
+    end
+  end
+
   describe "conta suspensa" do
     test "perde todo acesso, inclusive o de permissão reservada", %{manager: manager} do
       suspended = %{

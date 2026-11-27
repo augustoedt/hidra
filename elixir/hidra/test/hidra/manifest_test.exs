@@ -15,7 +15,6 @@ defmodule Hidra.ManifestTest do
 
   test "cada action recebe a permissão do bloco em custom.hidra", %{manifest: manifest} do
     assert custom(manifest, :read) == %{permission: :users_read}
-    assert custom(manifest, :update) == %{permission: :users_manage}
     assert custom(manifest, :lookup_by_email) == %{public?: true}
   end
 

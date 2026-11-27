@@ -40,6 +40,16 @@ policies do
 end
 ```
 
+Além de `action` (permissão), `public` (qualquer um) e `internal` (só por bypass), a categoria
+`own` diz que a action vale para o próprio ator: `own [:change_password]` no `User`
+(`id == ^actor(:id)`) e `own [:read, :update], via: :user` num perfil
+(`relates_to_actor_via(:user)`). Conta suspensa fica de fora também aqui
+(`forbid_unless Hidra.Access.Checks.Active`).
+
+O transformer junta as linhas por action: dentro de uma policy as checagens valem com OU (tem a
+permissão, ou é o próprio ator), porque policies diferentes valeriam com E. Uma action citada em
+`action :update, :users_manage` e em `own [:update]` aceita quem tem a permissão ou o dono.
+
 **O transformer gera**, para cada linha `action` (e `authorize_if always()` para as `public`), com
 `error_message` calculado por `Hidra.Access.Checks.Can.error_message/2`: "requer a permissão <p>"
 ou "conta suspended: sem acesso", para o front e o agente saberem a causa (guia Policies, seção
@@ -154,8 +164,7 @@ Implementado em 2026-11-27 (`mix hidra.install --realms internal,client --auth p
 Rodar de novo não muda nada. Ficam para depois: a tela de papéis ([08](08-admin.md), fase 4), a
 auditoria com AshPaperTrail (junto com a aba de histórico do admin) e o Boundary do projeto
 existente (o `hidra.new` da fase 4 gera; o `hidra.check` pede com `check/boundary-config`).
-Pendente: actions do próprio usuário (trocar a senha, editar o perfil) ainda não têm categoria; o
-`change_password` entra como `internal` até existir uma categoria "o próprio ator".
+Actions do próprio usuário usam `own`: o `change_password` e, nos perfis, `own [:read, :update], via: :user`.
 
 ## Erros comuns que o framework impede
 

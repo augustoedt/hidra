@@ -87,6 +87,7 @@ defmodule Hidra.Fixtures.Rbac.InternalProfile do
     realm :internal
     action :read, :users_read
     action :create, :users_manage
+    own([:read], via: :user)
   end
 end
 
@@ -163,8 +164,9 @@ defmodule Hidra.Fixtures.Rbac.User do
     realm :internal
     action :read, :users_read
     action [:create, :update, :destroy, :assign_role], :users_manage
+    own([:update])
     public [:lookup_by_email]
-    internal([:get_by_subject])
+    internal [:get_by_subject]
   end
 end
 

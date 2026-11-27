@@ -42,8 +42,11 @@ if Code.ensure_loaded?(Igniter) do
     # Actions que o AshAuthentication chama no fluxo de login: entram como `internal` (ADR 0017).
     @login_actions ~w(get_by_subject get_by_email register_with_password sign_in_with_password
                       sign_in_with_token request_password_reset_token reset_password_with_token
-                      change_password register_with_google confirm log_out_everywhere
+                      register_with_google confirm log_out_everywhere
                       sign_in_with_remember_me)a
+
+    # Actions que a própria conta faz sobre si mesma (bloco `permissions`, `own`).
+    @own_actions [:change_password]
 
     @impl Igniter.Mix.Task
     def info(_argv, _parent) do
@@ -493,6 +496,7 @@ if Code.ensure_loaded?(Igniter) do
             realm #{inspect(realm)}
             action :read, :users_read
             action [:create, :update], :users_manage
+            own [:read, :update], via: :user
           end
           """,
           ctx.accounts
@@ -531,6 +535,7 @@ if Code.ensure_loaded?(Igniter) do
 
     defp add_permissions_block(igniter, ctx) do
       actions = user_actions(igniter, ctx.user)
+      {own, actions} = Enum.split_with(actions, &(&1 in @own_actions))
       {internal, rest} = Enum.split_with(actions, &(&1 in @login_actions))
       {reads, writes} = Enum.split_with(rest, &(&1 == :read))
 
@@ -538,7 +543,8 @@ if Code.ensure_loaded?(Igniter) do
         ["realm :internal"] ++
           Enum.map(reads, &"action #{inspect(&1)}, :users_read") ++
           if(writes == [], do: [], else: ["action #{inspect(writes)}, :users_manage"]) ++
-          if(internal == [], do: [], else: ["internal #{inspect(internal)}"])
+          if(internal == [], do: [], else: ["internal #{inspect(internal)}"]) ++
+          if(own == [], do: [], else: ["own #{inspect(own)}"])
 
       add_block_once(igniter, ctx.user, :permissions, Enum.join(lines, "\n"))
     end

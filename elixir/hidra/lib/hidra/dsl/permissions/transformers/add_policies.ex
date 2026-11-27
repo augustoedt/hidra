@@ -1,6 +1,12 @@
 defmodule Hidra.Dsl.Permissions.Transformers.AddPolicies do
   @moduledoc """
-  Gera uma policy por linha do bloco `permissions`.
+  Gera as policies do bloco `permissions`.
+
+  Junta as linhas por action e gera uma policy para cada conjunto de checagens: dentro de uma
+  policy as checagens valem com OU (tem a permissão, ou é o próprio ator), e policies diferentes
+  valeriam com E. `public` vira `authorize_if always()`; `internal` não gera policy; `own` vira
+  `authorize_if expr(id == ^actor(:id))` ou `relates_to_actor_via(via)`, precedido de
+  `forbid_unless Hidra.Access.Checks.Active` para conta suspensa.
 
   Roda antes dos transformers do `Ash.Policy.Authorizer`, para as policies geradas entrarem nos
   caches de policy (`AddMissingFieldPolicies`, `CacheFieldPolicies` e o persister
@@ -10,8 +16,8 @@ defmodule Hidra.Dsl.Permissions.Transformers.AddPolicies do
 
   use Spark.Dsl.Transformer
 
-  alias Hidra.Access.Checks.Can
-  alias Hidra.Dsl.Permissions.{Action, Info, Internal, Public}
+  alias Hidra.Access.Checks.{Active, Can}
+  alias Hidra.Dsl.Permissions.{Action, Info, Internal, Own, Public}
   alias Spark.Dsl.Transformer
 
   @impl true
@@ -21,20 +27,32 @@ defmodule Hidra.Dsl.Permissions.Transformers.AddPolicies do
 
   @impl true
   def transform(dsl_state) do
+    groups = dsl_state |> Info.permissions() |> group()
+
     # `add_entity` insere no começo da lista. O bypass entra por último para ficar em primeiro:
     # um bypass só dispensa as policies que vêm depois dele.
-    entries =
-      dsl_state
-      |> Info.permissions()
-      |> Enum.reject(&match?(%Internal{}, &1))
-
-    Enum.reduce_while(entries ++ [:reserved_bypass], {:ok, dsl_state}, fn entry, {:ok, dsl} ->
-      case policy(entry) do
+    Enum.reduce_while(groups ++ [:reserved_bypass], {:ok, dsl_state}, fn group, {:ok, dsl} ->
+      case policy(group) do
         {:ok, policy} -> {:cont, {:ok, Transformer.add_entity(dsl, [:policies], policy)}}
         {:error, error} -> {:halt, {:error, error}}
       end
     end)
   end
+
+  # Uma checagem por linha que cita a action; actions com as mesmas checagens dividem a policy.
+  defp group(entries) do
+    entries
+    |> Enum.reject(&match?(%Internal{}, &1))
+    |> Enum.flat_map(fn entry -> Enum.map(entry.actions, &{&1, check(entry)}) end)
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Enum.group_by(fn {_action, checks} -> Enum.sort(Enum.uniq(checks)) end, &elem(&1, 0))
+    |> Enum.map(fn {checks, actions} -> {Enum.sort(actions), checks} end)
+    |> Enum.sort()
+  end
+
+  defp check(%Action{permission: permission}), do: {:permission, permission}
+  defp check(%Public{}), do: :public
+  defp check(%Own{via: via}), do: {:own, via}
 
   # Quem tem uma permissão reservada (super usuário ou ator de sistema) passa por todas as
   # policies do resource (ADR 0016).
@@ -53,30 +71,46 @@ defmodule Hidra.Dsl.Permissions.Transformers.AddPolicies do
     )
   end
 
-  defp policy(%Action{actions: actions, permission: permission}) do
-    build(actions, {Can, permission: permission}, "permissão #{permission}",
-      error_message: &Can.error_message/2
-    )
-  end
+  defp policy({actions, checks}) do
+    own? = Enum.any?(checks, &match?({:own, _}, &1))
+    guard = if own?, do: [{:forbid_unless, Active}], else: []
 
-  defp policy(%Public{actions: actions}) do
-    build(actions, {Ash.Policy.Check.Static, result: true}, "pública")
-  end
-
-  # A mensagem de erro só nomeia a permissão que faltou (guia Policies, seção Custom error
-  # messages), para o front e o agente saberem o que pedir.
-  defp build(actions, check, description, extra \\ []) do
-    with {:ok, check} <-
-           Transformer.build_entity(Ash.Policy.Authorizer, [:policies, :policy], :authorize_if,
-             check: check
-           ) do
-      Transformer.build_entity(
-        Ash.Policy.Authorizer,
-        [:policies],
-        :policy,
-        [condition: [{Ash.Policy.Check.Action, action: actions}]] ++
-          [policies: [check], description: "hidra: " <> description] ++ extra
+    with {:ok, built} <- build_checks(guard ++ Enum.map(checks, &{:authorize_if, &1})) do
+      Transformer.build_entity(Ash.Policy.Authorizer, [:policies], :policy,
+        condition: [{Ash.Policy.Check.Action, action: actions}],
+        policies: built,
+        description: "hidra: " <> Enum.map_join(checks, " ou ", &describe/1),
+        error_message: &Can.error_message/2
       )
     end
   end
+
+  defp build_checks(checks) do
+    Enum.reduce_while(checks, {:ok, []}, fn {type, check}, {:ok, acc} ->
+      case Transformer.build_entity(Ash.Policy.Authorizer, [:policies, :policy], type,
+             check: check_ref(check)
+           ) do
+        {:ok, built} -> {:cont, {:ok, acc ++ [built]}}
+        {:error, error} -> {:halt, {:error, error}}
+      end
+    end)
+  end
+
+  defp check_ref(Active), do: Active
+  defp check_ref({:permission, permission}), do: {Can, permission: permission}
+  defp check_ref(:public), do: {Ash.Policy.Check.Static, result: true}
+  defp check_ref({:own, nil}), do: {Ash.Policy.Check.Expression, expr: own_expr()}
+
+  defp check_ref({:own, via}),
+    do: {Ash.Policy.Check.RelatesToActorVia, relationship_path: [via]}
+
+  defp own_expr do
+    require Ash.Expr
+    Ash.Expr.expr(id == ^Ash.Expr.actor(:id))
+  end
+
+  defp describe({:permission, permission}), do: "permissão #{permission}"
+  defp describe(:public), do: "pública"
+  defp describe({:own, nil}), do: "próprio ator"
+  defp describe({:own, via}), do: "do próprio ator (via #{via})"
 end

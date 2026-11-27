@@ -5,6 +5,8 @@ locals_without_parens = [
   action: 2,
   public: 1,
   internal: 1,
+  own: 1,
+  own: 2,
   role_resource: 1,
   default_role: 1,
   profile: 2

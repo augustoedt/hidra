@@ -71,6 +71,9 @@ end
 
 - Action nova: acrescente ao bloco na mesma mudança (`rbac/every-action-covered`).
 - Permissão nova: `mix hidra.gen.permission` antes de usar (`rbac/known-permission`).
+- O próprio usuário (trocar a senha, editar o próprio perfil): `own [:action]` no `User`, ou
+  `own [:read, :update], via: :user` num resource da conta. Com permissão e `own` na mesma action,
+  vale um ou outro.
 - Policy escrita à mão é só para escopo (de quais registros). Nunca `actor_attribute_equals(:role, ...)`
   nem `^actor(:role)` (`rbac/no-role-check`).
 - Na web, para esconder um botão: o helper gerado pelo Ash para o `define`,

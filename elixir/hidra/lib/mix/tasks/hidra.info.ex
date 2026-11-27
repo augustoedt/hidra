@@ -92,6 +92,8 @@ defmodule Mix.Tasks.Hidra.Info do
     Enum.join(lines ++ unused, "\n")
   end
 
+  defp describe(%{own?: true, permission: p}), do: "permissão #{p} ou próprio ator"
+  defp describe(%{own?: true}), do: "só o próprio ator"
   defp describe(%{permission: nil}), do: "sem permissão declarada"
   defp describe(%{permission: p}), do: "permissão #{p}"
   defp describe(%{public?: true}), do: "pública"

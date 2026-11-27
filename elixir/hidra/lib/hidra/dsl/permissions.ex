@@ -79,13 +79,30 @@ defmodule Hidra.Dsl.Permissions do
     examples: ["internal [:get_by_subject, :sign_in_with_password, :register_with_password]"]
   }
 
+  @own %Spark.Dsl.Entity{
+    name: :own,
+    describe:
+      "Actions que valem para o próprio ator: o próprio usuário, ou registros dele por `via`.",
+    args: [:actions],
+    target: Hidra.Dsl.Permissions.Own,
+    schema: [
+      actions: [
+        type: {:wrap_list, :atom},
+        required: true,
+        doc: "Nome ou lista de nomes de action."
+      ],
+      via: [type: :atom, doc: "Relacionamento do registro até o ator (ex.: `:user` num perfil)."]
+    ],
+    examples: ["own [:change_password]", "own [:read, :update], via: :user"]
+  }
+
   @permissions %Spark.Dsl.Section{
     name: :permissions,
     describe: "Permissão exigida por cada action do resource.",
     schema: [
       realm: [type: :atom, required: true, doc: "Realm das contas que usam este resource."]
     ],
-    entities: [@action, @public, @internal]
+    entities: [@action, @public, @internal, @own]
   }
 
   use Spark.Dsl.Extension,

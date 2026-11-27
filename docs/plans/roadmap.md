@@ -3,10 +3,10 @@
 ## Resumo
 
 - **Status:** fase 2 implementada em 2026-11-26.
-- **Fase atual:** 3 concluída em 2026-11-27; próxima, a 4.
+- **Fase atual:** 4, em andamento.
 - **Ordem de execução:** 1, 2, **3 (usuários e permissões)**, 4, 5, 2b, 5b, 6. Criação de
   usuários vem primeiro; tenancy e módulos de integração vêm depois.
-- **Próximo passo:** fase 4 (`hidra.new`, geradores e admin LiveView com a tela de papéis).
+- **Próximo passo:** fase 4, parte 2: geradores base, `hidra.gen --list` e `hidra.plan`.
 - **Gate:** cada fase só começa com a anterior validada pelos testes de integração do pacote
   (projetos gerados no próprio teste).
 - **Proibido sem aprovação:** publicar pacotes.
@@ -103,6 +103,10 @@ archive `hidra_new` com as flags de [01](../spec/01-cli-e-templates.md). Todos o
 contrato de [09](../spec/09-geradores.md), com `hidra.gen --list` e `hidra.plan`.
 
 Validação: `mix hidra.new` gera os dois modos de `--admin` com um e com dois realms, e cada projeto passa no `hidra.check`.
+
+Partes: (1) categoria `own` no bloco `permissions`; (2) geradores base, `hidra.gen --list` e
+`hidra.plan`; (3) `hidra.openapi`; (4) admin LiveView, tela de papéis e auditoria com AshPaperTrail;
+(5) `hidra.new` e Boundary. Andamento (2026-11-27): parte 1 concluída.
 
 ## Fase 5 — Front
 
