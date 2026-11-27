@@ -91,7 +91,7 @@ concluída: `Hidra.Resource` no pacote (registrado em `base_resources` pelo inst
 `rbac/resource-authorized`; a auditoria com AshPaperTrail passou para a etapa 5. Etapa 5 concluída: `mix hidra.install`
 (Access, Scope, contas pelo AshAuthentication com senha e Google, perfis por realm, plug e
 `on_mount`), idempotente e validado num projeto gerado de verdade (seed, cadastro, login e
-permissões). Ficaram para a fase 4: auditoria com AshPaperTrail (junto com a aba de histórico do
+permissões), com os testes de acesso gerados no projeto passando e `RoleNotInUse` na exclusão de papéis. Ficaram para a fase 4: auditoria com AshPaperTrail (junto com a aba de histórico do
 admin), a tela de papéis, o Boundary e a categoria "o próprio ator" (trocar a senha, editar o
 perfil).
 

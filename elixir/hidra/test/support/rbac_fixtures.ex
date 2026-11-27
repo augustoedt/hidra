@@ -44,11 +44,17 @@ defmodule Hidra.Fixtures.Rbac.Role do
       accept [:name, :permissions]
       validate Hidra.Account.Validations.NoEscalation
     end
+
+    destroy :destroy do
+      primary? true
+      require_atomic? false
+      validate {Hidra.Account.Validations.RoleNotInUse, users: Hidra.Fixtures.Rbac.User}
+    end
   end
 
   permissions do
     realm :internal
-    action [:read, :create, :update], :roles_manage
+    action [:read, :create, :update, :destroy], :roles_manage
   end
 end
 

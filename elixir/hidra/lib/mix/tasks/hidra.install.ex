@@ -99,6 +99,7 @@ if Code.ensure_loaded?(Igniter) do
       |> create_scope(ctx)
       |> install_accounts(ctx, auth)
       |> wire_router(ctx)
+      |> create_access_test(ctx, "password" in auth)
       |> Igniter.add_notice("""
       Hidra: contas e RBAC instalados. Próximos passos:
         1. mix ash.codegen add_hidra_accounts && mix ash.migrate
@@ -154,6 +155,8 @@ if Code.ensure_loaded?(Igniter) do
         [:default_string_length_count],
         :codepoints
       )
+      # Senha e token não aparecem em mensagens de erro (guia Backwards Compatibility Config).
+      |> Config.configure_new("config.exs", :ash, [:redact_sensitive_values_in_errors?], true)
       |> Formatter.import_dep(:hidra)
       |> credo_config()
     end
@@ -242,14 +245,20 @@ if Code.ensure_loaded?(Igniter) do
         end
 
         update :update do
-          accept [:name, :permissions]
+          accept [:name, :permissions]#{non_atomic(ctx)}
           validate Hidra.Account.Validations.NoEscalation
+        end
+
+        destroy :destroy do
+          primary? true
+          require_atomic? false
+          validate {Hidra.Account.Validations.RoleNotInUse, users: #{inspect(ctx.user)}}
         end
       end
 
       permissions do
         realm :internal
-        action [:read, :create, :update], :roles_manage
+        action [:read, :create, :update, :destroy], :roles_manage
       end
       """
     end
@@ -473,7 +482,11 @@ if Code.ensure_loaded?(Igniter) do
           end
 
           actions do
-            defaults [:read, create: [], update: []]
+            defaults [:read, create: []]
+
+            update :update do
+              accept []#{non_atomic(ctx)}
+            end
           end
 
           permissions do
@@ -576,6 +589,121 @@ if Code.ensure_loaded?(Igniter) do
       confirm ++ log_out ++ remember
     end
 
+    # -- testes do projeto --------------------------------------------------------------------
+
+    # Testes de acesso que a spec 02 promete (cobertura, escalada, revogação, papel em uso), no
+    # projeto, para o agente partir de testes que já passam. Contas entram por `Ash.Seed`, sem
+    # action e sem `authorize?: false` (guia Test Resources).
+    defp create_access_test(igniter, ctx, password?) do
+      path = "test/#{ctx.app}/access_test.exs"
+      data_case = Module.concat(Igniter.Project.Module.module_name_prefix(igniter), DataCase)
+      {data_case?, igniter} = Igniter.Project.Module.module_exists(igniter, data_case)
+
+      Igniter.create_new_file(igniter, path, access_test(ctx, data_case, data_case?, password?),
+        on_exists: :skip
+      )
+    end
+
+    defp access_test(ctx, data_case, data_case?, password?) do
+      role = inspect(Module.concat(ctx.access, Role))
+      seeds = inspect(Module.concat(ctx.access, Seeds))
+      user = inspect(ctx.user)
+
+      use_case =
+        if data_case?,
+          do: "use #{inspect(data_case)}, async: true",
+          else: "use ExUnit.Case, async: false"
+
+      password = if password?, do: ", hashed_password: \"seed\"", else: ""
+
+      """
+      defmodule #{inspect(ctx.access)}Test do
+        @moduledoc false
+        #{use_case}
+
+        require Ash.Query
+
+        alias Hidra.Access
+
+        @system Access.system_actor()
+
+        setup do
+          :ok = #{seeds}.run()
+          :ok
+        end
+
+        defp role!(attrs) do
+          #{role}
+          |> Ash.Changeset.for_create(:create, Map.put_new(attrs, :realm, :internal), actor: @system)
+          |> Ash.create!()
+        end
+
+        defp role(key) do
+          #{role}
+          |> Ash.Query.filter(key == ^key and realm == :internal)
+          |> Ash.read_one!(actor: @system)
+        end
+
+        defp user!(email, role) do
+          Ash.Seed.seed!(#{user}, %{email: email, realm: :internal, role_id: role.id#{password}})
+        end
+
+        defp actor(permissions), do: %{id: Ash.UUID.generate(), role: %{permissions: permissions}}
+
+        test "cobertura: toda permissão do catálogo é usada por alguma action" do
+          {:ok, manifest} = Hidra.Manifest.generate(#{inspect(ctx.app)})
+          assert Hidra.Manifest.problems(manifest).unused_permissions == []
+        end
+
+        test "escalada: quem atribui não concede papel com permissão que não tem" do
+          user = user!("escalada@exemplo.com", role(:member))
+
+          assert {:error, _} =
+                   user
+                   |> Ash.Changeset.for_update(:assign_role, %{role_id: role(:owner).id},
+                     actor: actor([:users_manage])
+                   )
+                   |> Ash.update()
+        end
+
+        test "escalada: permissão reservada não vai para papel editável" do
+          assert {:error, _} =
+                   #{role}
+                   |> Ash.Changeset.for_create(
+                     :create,
+                     %{key: :fake_owner, realm: :internal, permissions: [:internal_owner]},
+                     actor: @system
+                   )
+                   |> Ash.create()
+        end
+
+        test "revogação: tirar a permissão do papel vale no próximo load_role" do
+          editor = role!(%{key: :editor, permissions: [:users_read]})
+          user = user!("revogacao@exemplo.com", editor)
+
+          {:ok, loaded} = Access.load_role(user)
+          assert Access.can?(loaded, :users_read)
+
+          editor
+          |> Ash.Changeset.for_update(:update, %{permissions: []}, actor: @system)
+          |> Ash.update!()
+
+          {:ok, reloaded} = Access.load_role(user)
+          refute Access.can?(reloaded, :users_read)
+        end
+
+        test "papel em uso não pode ser excluído; sem contas, pode" do
+          in_use = role!(%{key: :in_use, permissions: []})
+          user!("emuso@exemplo.com", in_use)
+          assert {:error, _} = Ash.destroy(in_use, actor: @system)
+
+          spare = role!(%{key: :spare, permissions: []})
+          assert :ok = Ash.destroy(spare, actor: @system)
+        end
+      end
+      """
+    end
+
     # -- web --------------------------------------------------------------------------------
 
     # Liga o `Hidra.Access.Plug` nas pipelines `:browser` e `:api` do router, sem prompt: com mais
@@ -642,6 +770,11 @@ if Code.ensure_loaded?(Igniter) do
 
     defp pre_check(%{postgres?: true}), do: ""
     defp pre_check(_), do: ", pre_check?: true"
+
+    # Sem Postgres (ETS), a identity usa `pre_check?`, que acrescenta um hook `before_action`, e o
+    # update deixa de poder ser atômico.
+    defp non_atomic(%{postgres?: true}), do: ""
+    defp non_atomic(_), do: "\n      require_atomic? false"
 
     defp unless_exists(igniter, module, fun) do
       {exists?, igniter} = Igniter.Project.Module.module_exists(igniter, module)

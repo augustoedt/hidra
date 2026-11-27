@@ -126,6 +126,24 @@ defmodule Hidra.Dsl.AccountTest do
     end
   end
 
+  describe "RoleNotInUse" do
+    test "papel atribuído a uma conta não é excluído; sem contas, é", %{manager: manager} do
+      user = user!(%{email: "r@x.com", realm: :internal})
+      {:ok, _} = assign(user, manager, @system)
+
+      assert {:error, error} = Ash.destroy(manager, actor: @system)
+      assert Exception.message(error) =~ "papel em uso"
+
+      spare = role!(%{key: :spare, realm: :internal, permissions: []})
+      assert :ok = Ash.destroy(spare, actor: @system)
+    end
+
+    test "papel built-in não é excluído", %{member: member} do
+      assert {:error, error} = Ash.destroy(member, actor: @system)
+      assert Exception.message(error) =~ "papel built-in não pode ser excluído"
+    end
+  end
+
   describe "NoEscalation na edição de papéis" do
     test "permissão reservada não vai para papel editável" do
       assert {:error, error} =

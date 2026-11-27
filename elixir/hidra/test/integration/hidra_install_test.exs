@@ -67,6 +67,7 @@ defmodule Hidra.Integration.HidraInstallTest do
       "config/dev.exs" => "import Config\n",
       "config/test.exs" => "import Config\n",
       "config/prod.exs" => "import Config\n",
+      "test/test_helper.exs" => "ExUnit.start()\n",
       "lib/demo.ex" => ~s|defmodule Demo do\n  @moduledoc "Demo."\nend\n|,
       "lib/demo/application.ex" => """
       defmodule Demo.Application do
@@ -103,6 +104,21 @@ defmodule Hidra.Integration.HidraInstallTest do
     assert snapshot() == before
   end
 
+  test "os testes de acesso gerados no projeto passam" do
+    for file <- ["lib/demo/accounts/user.ex", "lib/demo/accounts/token.ex"], do: use_ets(file)
+    assert File.exists?(Path.join(@root, "test/demo/access_test.exs"))
+
+    {out, status} =
+      System.cmd("mix", ["test", "test/demo/access_test.exs"],
+        cd: @root,
+        stderr_to_stdout: true,
+        env: [{"MIX_ENV", "test"}]
+      )
+
+    assert status == 0, out
+    assert out =~ "5 tests, 0 failures"
+  end
+
   test "fluxo real: seed, cadastro por senha, login e permissões" do
     for file <- ["lib/demo/accounts/user.ex", "lib/demo/accounts/token.ex"], do: use_ets(file)
     write("flow.exs", @flow)
@@ -133,7 +149,7 @@ defmodule Hidra.Integration.HidraInstallTest do
   end
 
   defp snapshot do
-    Path.wildcard(Path.join(@root, "{lib,config}/**/*.{ex,exs}"))
+    Path.wildcard(Path.join(@root, "{lib,config,test}/**/*.{ex,exs}"))
     |> Enum.reject(&String.ends_with?(&1, ["user.ex", "token.ex"]))
     |> Map.new(&{&1, File.read!(&1)})
   end

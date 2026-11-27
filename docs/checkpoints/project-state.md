@@ -17,7 +17,7 @@
     (`boundary/forbidden-reference`, `check/boundary-config`) e `refs` em cada regra
     ([ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md)).
   - O catálogo único fica em `Hidra.Rules`; regras para agentes em `usage-rules.md` e `usage-rules/regras.md`.
-  - Testes: 115, incluindo três módulos de integração (`mix test --include integration`, cerca de 5 min);
+  - Testes: 118, incluindo três módulos de integração (`mix test --include integration`, cerca de 5 min);
     o pacote passa no próprio `hidra.check`.
   - Instalação: dependência git para todos os ambientes, mais Boundary ([README do pacote](../../elixir/hidra/README.md)).
 - Decisão de 2026-11-27 (guias Actors & Authorization e Policies), revista no mesmo dia: o `authorize :always` saiu, ficaram o ator de sistema e o bypass ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)); `error_message` nas policies geradas; armadilha do cálculo `profile` no ADR 0015; testes do admin esperam `NotFound` em leitura.
@@ -63,6 +63,11 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 4. **`ash_grant` no RBAC:** decidir na fase 3.
 
 ## Armadilhas conhecidas
+
+- O Igniter reorganiza arquivos de teste pelo nome do módulo: `MeuApp.AccessTest` vai para
+  `test/meu_app/access_test.exs`, mas `MeuApp.Access.Test` vai para `test/meu_app/access/_test.exs`.
+- Com ETS, identity com `pre_check?` acrescenta um hook `before_action` e o update deixa de ser
+  atômico: o gerador marca `require_atomic? false` só quando não há Postgres.
 
 - O `defaults` do `Igniter.Mix.Task.Info` não preenche opção `:csv`; ausente, ela chega como `[]`.
 - O `ash_authentication.install` não é idempotente (repete add-ons): o `hidra.install` só o compõe

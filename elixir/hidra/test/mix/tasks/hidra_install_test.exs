@@ -43,6 +43,13 @@ defmodule Mix.Tasks.Hidra.InstallTest do
     assert config =~ "realms: [:internal, :client]"
     assert config =~ "base_resources: [Hidra.Resource]"
     assert config =~ "no_filter_static_forbidden_reads?: false"
+    assert config =~ "redact_sensitive_values_in_errors?: true"
+
+    test_file = content(igniter, "test/test/access_test.exs")
+
+    for name <- ~w(cobertura escalada revogação em\ uso) do
+      assert test_file =~ name
+    end
   end
 
   test "o User ganha account, permissions e as actions de login como internal" do
@@ -140,11 +147,19 @@ defmodule Mix.Tasks.Hidra.InstallTest do
     assert issue =~ "EEF-CVE-2026-117656"
   end
 
-  test "rodar de novo não muda nada" do
-    igniter = install() |> apply_igniter!()
+  # O arquivo de teste gerado é conferido no teste de integração, em disco de verdade: no modo de
+  # teste, o Igniter não relê esse arquivo depois do `apply_igniter!`.
+  test "rodar de novo não muda lib/ nem config/" do
+    first = install()
+    paths = first |> created_paths() |> Enum.filter(&String.starts_with?(&1, ["lib/", "config/"]))
 
-    igniter
+    first
+    |> apply_igniter!()
     |> Igniter.compose_task("hidra.install", ["--yes"])
-    |> assert_unchanged()
+    |> assert_unchanged(paths)
+  end
+
+  defp created_paths(igniter) do
+    igniter.rewrite |> Rewrite.sources() |> Enum.map(& &1.path)
   end
 end

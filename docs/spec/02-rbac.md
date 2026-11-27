@@ -111,7 +111,7 @@ a validação de realm e a change de papel padrão na criação. A partir dos pe
 | Bypass da permissão reservada | Primeira policy de cada resource do bloco `permissions`, gerada pelo transformer, cobrindo as permissões reservadas `internal_owner` e `system` ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)): `bypass {Hidra.Access.Checks.Can, permission: :internal_owner}`. O super usuário é quem tem a permissão reservada, nunca quem tem um papel com certo nome. É a forma que o guia "Authorize Access to Resources" recomenda para super usuários (bypass no domain). |
 | `on_mount {:require_permission, p}` | Protege um live_session pela permissão, nunca pelo tipo de conta. |
 | `Validations.NoEscalation` | Ninguém concede, a um papel, uma permissão que não tem. Permissões reservadas não vão para papéis editáveis. |
-| `Validations.RoleNotInUse` | Papel atribuído a alguém não pode ser excluído. Conta sem autorização (`authorize?: false`). |
+| `Validations.RoleNotInUse` | Papel atribuído a alguém, ou built-in, não pode ser excluído. Conta as contas com o ator de sistema (`users:` aponta o resource de contas); a action de exclusão é `require_atomic? false`. |
 | Auditoria | `Role` e a action de atribuição com AshPaperTrail, ligados pelo `Hidra.Resource`. |
 
 ## Leitura pelo manifest
@@ -131,10 +131,14 @@ mostrar com `can()`, e o backend continua sendo quem autoriza ([04](04-front-sve
 Implementado em 2026-11-27 (`mix hidra.install --realms internal,client --auth password,google --yes`):
 
 - config: `:hidra` (catálogo e realms), `base_resources: [Hidra.Resource]`, as configs do Ash que o
-  RBAC exige e o `.credo.exs` com o plugin do Hidra;
+  RBAC exige, `redact_sensitive_values_in_errors?: true` (senha e token fora das mensagens de erro)
+  e o `.credo.exs` com o plugin do Hidra;
 - domain `Access` com `Hidra.Domain`: `Permission` (com `users_read`, `users_manage`, `roles_manage`
-  e as reservadas `internal_owner` e `system`), `Role` (com `NoEscalation` e identity
-  `[:key, :realm]`) e `Seeds` (idempotente: `owner` interno e `member` por realm);
+  e as reservadas `internal_owner` e `system`), `Role` (com `NoEscalation`, `RoleNotInUse` na
+  exclusão e identity `[:key, :realm]`) e `Seeds` (idempotente: `owner` interno e `member` por realm);
+- `test/<app>/access_test.exs`: cobertura do catálogo, escalada (atribuir papel e conceder
+  permissão reservada), revogação no próximo `load_role` e papel em uso. Contas entram por
+  `Ash.Seed`, sem `authorize?: false` (guia Test Resources);
 - `MeuApp.Scope` (`Ash.Scope.ToOpts`);
 - contas pelo instalador do AshAuthentication (só roda se o `User` não existe, porque ele não é
   idempotente); no `User`, `Hidra.Dsl.Account` e `Hidra.Dsl.Permissions`, com as actions de login
