@@ -1,0 +1,57 @@
+# Regras do Hidra
+
+Cada regra tem o texto completo em `mix hidra.explain <regra>`, que é a fonte autoritativa
+(o catálogo fica em `Hidra.Rules`). Este arquivo resume o que o agente mais erra.
+
+## `ash/no-ash-in-web`
+
+Arquivos em `lib/<app>_web/` não chamam `Ash`, `Ash.Query`, `Ash.Changeset` nem `Ash.ActionInput`.
+
+- Certo: `MeuApp.Accounts.list_users!(actor: actor)`, com `define :list_users, action: :read`
+  no domain.
+- Filtro e ordenação vão para argumentos ou preparations da action, não para `Ash.Query` na tela.
+- Continua permitido: `AshPhoenix.Form` sobre um form vindo do domain, `Ash.PlugHelpers`, structs
+  de erro (`%Ash.Error.Forbidden{}`) e `Ash.Resource.Info`.
+- Formulário: `MeuApp.Accounts.form_to_create_user(actor: actor)` (extensão `AshPhoenix` no domain),
+  não `AshPhoenix.Form.for_create(MeuApp.Accounts.User, ...)`: o Boundary proíbe a referência ao resource.
+
+## `ash/no-authorize-false-in-web`
+
+A web não passa `authorize?: false`, nem em keyword list nem com `Keyword.put`.
+
+- Certo: passar `actor:` e deixar a policy decidir.
+- Operação de sistema de verdade (ex.: recarregar o usuário da sessão): crie uma action no
+  domain com policy própria e chame a code interface dela.
+
+## `docs/no-silent-disable`
+
+Todo `# credo:disable-*` cita um ADR na mesma linha:
+
+```elixir
+# credo:disable-for-next-line Credo.Check.Refactor.Nesting ADR-0004
+```
+
+Sem ADR, corrija o código.
+
+## Achados `credo/*`
+
+São checks nativos do Credo ligados no `.credo.exs`. O `doc` do achado traz o
+`mix credo explain arquivo:linha` com a explicação.
+
+## Regras da API (`api/*`)
+
+Rodam na compilação, pela extensão `Hidra.Domain` de cada domain. O aviso aparece no `mix compile`
+e o `hidra.check` o devolve com o arquivo da rota ou do resource.
+
+- `api/routes-in-domain`: rotas em `json_api do routes do base_route ... end end` do domain.
+- `api/index-paginated`: a read da rota `index` declara `pagination offset?: true, keyset?: true, default_limit: 25`.
+- `api/no-aggregates-in-bulk-routes`: `patch` e `delete` declaram `default_fields` sem aggregates
+  quando o resource tem `default_fields` com aggregates.
+- `api/authorizer-required`: resource exposto usa `Ash.Policy.Authorizer` e tem policies.
+- `api/primary-read-plain`: read primário sem `prepare` nem `filter`; ordenação numa read própria.
+- `api/explicit-public-fields`: senha, hash, token e segredo nunca `public? true`.
+
+## `boundary/forbidden-reference`
+
+A web (`MeuAppWeb`) depende só do módulo raiz do app, que exporta os domains. Chame a code
+interface; não use `%MeuApp.Accounts.User{}` nem `MeuApp.Repo` na web.

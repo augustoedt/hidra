@@ -1,0 +1,82 @@
+# Checkpoint — estado do Hidra
+
+> **Atualizado em 2026-11-26.** Snapshot autoritativo. Ao retomar, comece por aqui e pelo
+> [índice](../README.md).
+
+## Onde estamos
+
+- A especificação está em `docs/spec/` (00 a 10), com treze ADRs, o [roadmap](../plans/roadmap.md) e o
+  [mapa da documentação do Ash](../referencias/ash.md).
+- **As fases 1 e 2 estão implementadas** em `elixir/hidra`. O repositório é público em
+  `github.com/augustoedt/hidra` (branch `main`).
+  - Comandos: `mix hidra.check` (texto ou `--format json`, `--changed`, `--base`, `--only`, `--skip`),
+    `mix hidra.explain <regra> | --list` e o hook `mix hidra.hook claude`.
+  - Fase 1: Credo checks `ash/no-ash-in-web`, `ash/no-authorize-false-in-web` e
+    `docs/no-silent-disable`, mais as `check/*` de cada etapa.
+  - Fase 2: extensão `Hidra.Domain` com os seis verifiers `api/*`, Boundary
+    (`boundary/forbidden-reference`, `check/boundary-config`) e `refs` em cada regra
+    ([ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md)).
+  - O catálogo único fica em `Hidra.Rules`; regras para agentes em `usage-rules.md` e `usage-rules/regras.md`.
+  - Testes: 61, incluindo dois módulos de integração (`mix test --include integration`, cerca de 5 min);
+    o pacote passa no próprio `hidra.check`.
+  - Instalação: dependência git para todos os ambientes, mais Boundary ([README do pacote](../../elixir/hidra/README.md)).
+- Decisões de 2026-11-26:
+  - regras de API numa extensão de domain e fronteira da web pelo Boundary; `hidra` em todos os ambientes ([ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md));
+  - geradores primeiro: o modelo escolhe geradores (catálogo e `hidra.plan`), os geradores escrevem o padrão ([ADR 0010](../decisions/0010-geradores-primeiro.md), [09](../spec/09-geradores.md));
+  - a documentação do Ash na versão fixada é a fonte de cada peça, citada no código ([ADR 0011](../decisions/0011-documentacao-do-ash-como-fonte.md));
+  - módulos são extensões Ash, adotando as existentes (S3 pelo `ash_storage`) ([ADR 0012](../decisions/0012-modulos-como-extensoes-ash.md), [10](../spec/10-modulos.md)).
+- Decisões de 2026-11-25:
+  - repositório e distribuição: o Hidra mora num monorepo (`elixir/`, `ts/`) e é distribuído via git com `sparse`
+    ([ADR 0009](../decisions/0009-repositorio-monorepo-e-distribuicao-via-git.md));
+  - app gerado: sempre um monorepo `api/` + `web/` ([ADR 0007](../decisions/0007-app-gerado-sempre-em-monorepo.md));
+  - admin: os dois modos saem de templates gerados por `mix hidra.gen.admin` ([ADR 0008](../decisions/0008-admin-por-templates.md));
+  - front: TypeScript estrito ([04](../spec/04-front-sveltekit.md#typescript));
+  - multitenancy: opcional, por atributo ([ADR 0006](../decisions/0006-multitenancy-opcional-por-atributo.md));
+  - IA como usuário principal ([ADR 0005](../decisions/0005-ia-como-usuario-principal.md)).
+- O repositório é público: não citar projetos de terceiros, arquivos, caminhos locais nem conceitos de negócio de outros sistemas. Exemplos ficam no escopo do framework: usuários, papéis e permissões (`MeuApp.Accounts.User`, `MeuApp.Accounts.Role`).
+- Nome: **Hidra**. Módulos `Hidra.*`, app `:hidra`, tasks `mix hidra.*`, pacotes `@hidra/*`. Nada é publicado no Hex nem no npm.
+
+## Em andamento
+
+Fase 2 concluída.
+
+## Próximo passo
+
+1. Fase 3: criação de usuários e permissões ([roadmap](../plans/roadmap.md), [02](../spec/02-rbac.md)). Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
+
+## Questões em aberto
+
+1. **Versões mínimas:** a fase 1 exige Elixir 1.18, por causa do módulo `JSON` nativo. Faltam
+   definir as versões de Phoenix, Ash, SvelteKit e `sv`.
+2. **`--users unified`:** confirmar que um único `User` com `realm` atende os casos previstos.
+3. **Opções do `sv add` sem prompt:** a documentação de add-ons da comunidade não mostra como passar
+   opções na linha de comando; confirmar na fase 5 ([09](../spec/09-geradores.md#add-ons-do-sv)).
+4. **hey-api ou `ash_typescript`:** decidir na fase 5, depois de testar o `ash_typescript` em BFF.
+5. **`ash_grant` no RBAC:** decidir na fase 3.
+
+## Armadilhas conhecidas
+
+- Erro de verifier do Spark vira **aviso** de compilação (o Spark o captura no `@after_verify`);
+  só falha com `--warnings-as-errors`. Nos testes, chamar `verify/1` sobre `spark_dsl_config/0`
+  de fixtures sem a extensão, em vez de definir módulos com erro.
+- O Ash 3.38 exige `config :ash, default_string_length_count` e policies exigem um SAT solver
+  (`picosat_elixir` ou `simple_sat`); o `hidra.new` precisa gerar os dois.
+- O AshJsonApi 1.8 aceita `paginate?` na rota `index`, mas não o guarda na rota.
+- Sem `default_fields`, o AshJsonApi responde só com atributos públicos; aggregates aparecem nas
+  rotas em lote quando vêm do `default_fields` do resource.
+- Depois de uma compilação abortada antes do Boundary rodar, a incremental seguinte pode não
+  reemitir os avisos dele. Em caso de dúvida, `mix compile --force`.
+- Dependência opcional referenciada no código gera aviso "undefined" ao compilar o `hidra` sem ela;
+  usar `@compile {:no_warn_undefined, [...]}` no módulo.
+
+- O Credo só analisa arquivos dentro do diretório de trabalho: passar a raiz de outro projeto,
+  nunca `lib/` direto (analisa 0 arquivos sem avisar).
+- `# credo:disable-for-this-file` esconde até os achados dos checks do Hidra. Por isso o
+  `hidra.check` roda `docs/no-silent-disable` fora do Credo.
+- Varrer comentários por linha confunde texto em strings e heredocs com comentário; usar
+  `Code.string_to_quoted_with_comments/2`.
+- No Elixir 1.18, `mix format --check-formatted` imprime o caminho absoluto com cor ANSI e um diff, não
+  a lista `* arquivo`. O parser remove o ANSI e torna o caminho relativo.
+- A biblioteca `ash_rbac` serve só como referência de transformer Spark ([ADR 0003](../decisions/0003-papeis-editaveis-e-catalogo-fixo.md)).
+- Os nomes dos arquivos gerados pelo hey-api mudam entre versões; confirmar na versão fixada.
+- A ordem dos transformers Spark quebra em updates do Ash; cada transformer precisa de teste próprio.

@@ -1,0 +1,42 @@
+# 03 — Regras da API
+
+A API pública é sempre **AshJsonApi** (JSON:API). Controllers próprios só existem para o que
+não é recurso: sessão (`/api/session`), webhooks, health check.
+
+## Regras
+
+As regras com mecanismo Verifier ficam na extensão `Hidra.Domain`, ligada em cada domain
+([ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md)):
+
+```elixir
+use Ash.Domain, otp_app: :meu_app, extensions: [AshJsonApi.Domain, Hidra.Domain]
+```
+
+| ID | Regra | Mecanismo | Motivo |
+|---|---|---|---|
+| `api/authorizer-required` | Todo resource com rota JSON:API usa `Ash.Policy.Authorizer` e tem policies (no resource ou no domain). A cobertura de cada action exposta por uma permissão entra na fase 3 | Verifier | Rota sem policy expõe dados sem checagem |
+| `api/routes-in-domain` | As rotas ficam no `json_api do routes` do domain, nunca no resource | Verifier | Recomendação do AshJsonApi: o domain é a superfície da API |
+| `api/index-paginated` | Rota `index` aponta para uma read action com `pagination`. A opção `paginate?` da rota não conta: o AshJsonApi 1.8 a aceita mas não a guarda | Verifier | Listagem sem paginação devolve a tabela inteira |
+| `api/no-aggregates-in-bulk-routes` | Rotas `delete` e `patch` não devolvem aggregates: os campos da resposta (os `default_fields` da rota, senão os do resource, senão os atributos públicos) não incluem aggregate | Verifier | O AshJsonApi roda essas rotas em lote e não carrega aggregates (500 `does not allow subqueries in from`) |
+| `api/explicit-public-fields` | Atributo com nome de segredo (senha, hash, token, chave, sufixos `_token`, `_secret`, `_password`) não é `public? true`. `config :hidra, :secret_fields` acrescenta nomes; não há lista de exceções | Verifier | Campo secreto marcado `public? true` aparece na API |
+| `api/primary-read-plain` | O read primário não tem preparation (onde a ordenação mora) nem filtro; listagens ordenadas usam uma action própria. Vale mesmo com `primary_read_warning?: false` | Verifier | O Ash usa o read primário em relacionamentos e policies |
+| `api/provider-errors-as-validation` | Erro de serviço externo vira erro de validação (400 legível), nunca erro desconhecido (500) | Desenho: helper `Hidra.Errors.external/2` usado pelos geradores de integração | Sem isso, a falha do provedor aparece como "Something went wrong" |
+| `api/contract-versioned` | `priv/openapi.json` está atualizado | CI ([abaixo](#contrato-versionado)) | Padrão |
+
+## Contrato versionado
+
+1. `mix hidra.openapi` gera `api/priv/openapi.json` a partir do `AshJsonApi.OpenApi`, sem precisar do servidor rodando.
+2. O arquivo é commitado.
+3. `mix hidra.check` regenera o arquivo e falha se o `git diff` mostrar diferença.
+4. O front lê esse arquivo pelo caminho relativo no monorepo (`../api/priv/openapi.json`, em `web/hidra.config.ts`), não pela URL do servidor,
+   e regenera o SDK com `bun run api:gen`. O check do front também falha se o SDK estiver desatualizado.
+
+Como back e front estão no mesmo repositório, a mudança de contrato, o SDK regenerado e o ajuste
+nas páginas entram no mesmo commit. Um PR que muda a API sem ajustar o front não passa no check.
+
+## Convenções
+
+- Nome de rota em kebab-case no plural, igual ao `type` do JSON:API.
+- Filtros e ordenação expostos por allowlist na action (`derive_filter?`/`derive_sort?` desligados por padrão no `Hidra.Resource`).
+- Erros traduzidos pelo domínio gettext `errors` (pt_BR), com `mix ash.gen.gettext` no fluxo de upgrade.
+- Autenticação da API por bearer token do AshAuthentication. Quem guarda e envia o token é o BFF, nunca o browser.

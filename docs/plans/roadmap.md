@@ -1,0 +1,108 @@
+# Roadmap
+
+## Resumo
+
+- **Status:** fase 2 implementada em 2026-11-26.
+- **Fase atual:** entre a 2 e a 3.
+- **Ordem de execução:** 1, 2, **3 (usuários e permissões)**, 4, 5, 2b, 5b, 6. Criação de
+  usuários vem primeiro; tenancy e módulos de integração vêm depois.
+- **Próximo passo:** iniciar a fase 3.
+- **Gate:** cada fase só começa com a anterior validada pelos testes de integração do pacote
+  (projetos gerados no próprio teste).
+- **Proibido sem aprovação:** publicar pacotes.
+
+Detalhes abaixo, só para quem vai executar o roadmap.
+
+---
+
+## Fase 1 — `hidra.check` e os primeiros checks
+
+Entrega: pacote `hidra` com `mix hidra.check` (texto e `--format json`, `--changed`),
+`mix hidra.explain`, o primeiro `usage-rules.md` e três Credo checks (`ash/no-ash-in-web`,
+`ash/no-authorize-false-in-web`, `docs/no-silent-disable`), no formato de mensagem de 4 partes.
+
+Validação: teste de integração que gera um projeto, planta uma violação de cada regra e roda o
+`hidra.check` e o hook. Valor sozinha: sim, qualquer projeto Phoenix/Ash ganha checagem imediata.
+
+Resultado (2026-11-25): entregue em `elixir/hidra`, com o hook `mix hidra.hook claude`. Foram
+38 testes de unidade e 5 de integração; os de integração geram um projeto, rodam `hidra.check` e
+o hook de verdade e confirmam que tudo funciona com stdin fechado. O pacote passa no próprio
+`hidra.check`.
+
+## Fase 2 — Boundary e verifiers de API
+
+Entrega: Boundary configurado (web → domains) e os verifiers `api/*` de [03](../spec/03-api.md),
+incluindo `api/no-aggregates-in-bulk-routes`.
+
+Validação: um projeto gerado no teste de integração compila limpo com os verifiers ligados; um
+caso proibido de cada regra tem teste.
+Inclui o campo da página do Ash citada em `Hidra.Rule`, com teste de que nenhuma regra fica sem ele
+([ADR 0011](../decisions/0011-documentacao-do-ash-como-fonte.md)).
+
+Resultado (2026-11-26): extensão `Hidra.Domain` com seis verifiers (`api/routes-in-domain`,
+`api/index-paginated`, `api/no-aggregates-in-bulk-routes`, `api/authorizer-required`,
+`api/primary-read-plain`, `api/explicit-public-fields`), desenho do Boundary com a regra
+`boundary/forbidden-reference` e a exigência `check/boundary-config`, e o campo `refs` em
+`Hidra.Rule` ([ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md)).
+`api/contract-versioned` e `api/provider-errors-as-validation` ficam para a fase 4, junto com
+`hidra.openapi` e os geradores de integração. Validação: `test/integration/hidra_check_ash_test.exs`
+gera um projeto com Ash, AshJsonApi e Boundary, passa limpo e transforma uma rota sem paginação e
+um `%Resource{}` na web em achados com arquivo e linha.
+
+## Fase 2b — Tenancy (depois da fase 5)
+
+Entrega: `Hidra.Resource, tenant: ...`, `Hidra.Tenancy.Plug`, `on_mount :load_tenant`, a policy
+de isolamento e os verifiers `tenant/*` de [07](../spec/07-multitenancy.md).
+
+Validação: um projeto multitenant gerado no teste passa limpo, cada regra `tenant/*` tem caso
+proibido, e o teste de isolamento gerado passa.
+
+## Fase 3 — Usuários e permissões (próxima)
+
+Entrega: a criação de usuários do framework. `mix hidra.install --users split|unified` gera as
+contas sobre o AshAuthentication (resources de usuário por realm, `Role`, catálogo de
+permissões, seed dos papéis built-in), mais `Hidra.Dsl.Permissions`, `Hidra.Dsl.Account` e o
+runtime `Hidra.Access` ([02](../spec/02-rbac.md)). Antes, decidir por
+ADR se o avaliador usa o `ash_grant` por baixo ([10](../spec/10-modulos.md#permissões-por-que-uma-extensão-própria)).
+
+Validação: um projeto gerado no teste declara permissões pelo bloco `permissions`, e os testes de
+acesso (cobertura, escalada, revogação) passam.
+
+## Fase 4 — Instalador e geradores
+
+Entrega: `hidra.install`, `hidra.gen.domain`, `hidra.gen.resource`, `hidra.gen.permission`,
+`hidra.openapi`, o template do admin LiveView com `hidra.gen.admin` ([08](../spec/08-admin.md)) e o
+archive `hidra_new` com as flags de [01](../spec/01-cli-e-templates.md). Todos os geradores seguem o
+contrato de [09](../spec/09-geradores.md), com `hidra.gen --list` e `hidra.plan`.
+
+Validação: `mix hidra.new` gera as quatro combinações de `--admin` e `--users`, e cada uma passa no `hidra.check`.
+
+## Fase 5 — Front
+
+Entrega: template SvelteKit em TypeScript estrito, o template do admin no modo `api`
+(`hidra.gen.admin` gerando páginas Svelte), pacote `ts/sveltekit` (`can()`, sessão, cliente por
+requisição), `ts/sv` (add-ons `@hidra/sv`, `hidra.gen.page`) e `ts/eslint-plugin`, todos em TypeScript.
+Antes, decidir por ADR entre hey-api e `ash_typescript` ([10](../spec/10-modulos.md#cliente-typescript-hey-api-ou-ashtypescript)).
+
+Validação: um projeto gerado faz login, mostra a área segura e lista um recurso pelo SDK
+validado com Zod. As regras do front ligadas passam no front gerado.
+
+## Avaliação por agente (a partir da fase 4)
+
+Com `hidra.new` funcionando, o conjunto de tarefas de [06](../spec/06-uso-por-ia.md#como-medir)
+passa a rodar a cada release. O resultado fica registrado no checkpoint.
+
+## Fase 5b — Módulos de integração
+
+Entrega: o formato genérico de módulo de integração, em que qualquer lógica entra como extensão
+Ash com instalador e gerador ([ADR 0012](../decisions/0012-modulos-como-extensoes-ash.md)). O
+primeiro exemplo é `--with storage` e `hidra.gen.attachment` sobre o `ash_storage`; os demais
+módulos de [10](../spec/10-modulos.md) entram por demanda.
+
+Validação: um projeto gerado anexa, baixa e remove um arquivo com o serviço `Test`, e com `Disk` em dev.
+
+## Fase 6 — Skills reduzidas
+
+Entrega: `scaffold-phoenix-ash` e `scaffold-sveltekit` reescritas para chamar `mix hidra.new`,
+com as correções conhecidas (caminho de skills errado no script do compose; nomes
+de arquivo do hey-api desatualizados). A `phoenix-ash-admin-ui` passa a chamar `hidra.gen.admin`.

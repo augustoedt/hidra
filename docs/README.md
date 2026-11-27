@@ -1,0 +1,71 @@
+# Documentação do Hidra
+
+## Como navegar
+
+`README.md` → [checkpoint](checkpoints/project-state.md) → [especificação](spec/00-visao-geral.md)
+→ ADRs e roadmap.
+
+## Antes de… → leia
+
+| Antes de… | Leia |
+|---|---|
+| Começar a implementar qualquer parte | [Roadmap](plans/roadmap.md), [checkpoint](checkpoints/project-state.md) e as páginas do Ash da área no [mapa](referencias/ash.md) |
+| Criar ou mudar um gerador | [Geradores](spec/09-geradores.md), [ADR 0010](decisions/0010-geradores-primeiro.md) |
+| Adotar uma extensão ou criar um módulo | [Módulos](spec/10-modulos.md), [ADR 0012](decisions/0012-modulos-como-extensoes-ash.md) |
+| Mexer na CLI ou nos templates | [CLI e templates](spec/01-cli-e-templates.md), [ADR 0001](decisions/0001-igniter-para-arquivos-spark-para-regras.md) |
+| Mexer em autorização | [RBAC](spec/02-rbac.md), [ADR 0003](decisions/0003-papeis-editaveis-e-catalogo-fixo.md) |
+| Criar ou mudar regra de API | [Regras da API](spec/03-api.md), [ADR 0013](decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md) |
+| Mexer em tenant ou criar resource num projeto com tenancy | [Multitenancy](spec/07-multitenancy.md), [ADR 0006](decisions/0006-multitenancy-opcional-por-atributo.md) |
+| Mexer no template do admin ou criar telas de admin | [Admin](spec/08-admin.md), [ADR 0008](decisions/0008-admin-por-templates.md) |
+| Mexer no template do front | [Front SvelteKit](spec/04-front-sveltekit.md), [ADR 0004](decisions/0004-front-fala-com-o-backend-so-pelo-servidor.md) |
+| Criar um comando ou mudar a saída de um | [Uso por IA](spec/06-uso-por-ia.md), [ADR 0005](decisions/0005-ia-como-usuario-principal.md) |
+| Rodar os testes ou o `hidra.check` do pacote | [README do pacote](../elixir/hidra/README.md) |
+| Criar uma regra de lint | [Lint e `hidra.check`](spec/05-lint-e-check.md), [ADR 0002](decisions/0002-documentacao-no-codigo-e-regras-no-lugar-de-comentarios.md) |
+
+## `spec/`
+
+Especificação do framework, um arquivo por área. É o contrato do que vai ser construído.
+
+- [00 — Visão geral](spec/00-visao-geral.md): objetivo, princípios, componentes, o que fica de fora.
+- [01 — CLI e templates](spec/01-cli-e-templates.md): comandos, flags, árvore gerada.
+- [02 — RBAC](spec/02-rbac.md): extensão Spark, gerador e runtime de permissões.
+- [03 — Regras da API](spec/03-api.md): padrão AshJsonApi e contrato OpenAPI.
+- [04 — Front SvelteKit](spec/04-front-sveltekit.md): BFF, SDK hey-api/Zod, login e área segura.
+- [05 — Lint e `hidra.check`](spec/05-lint-e-check.md): catálogo de regras e formato das mensagens.
+- [06 — Uso por IA](spec/06-uso-por-ia.md): o que torna o framework fácil para agentes; saída JSON, comandos, avaliação.
+- [07 — Multitenancy](spec/07-multitenancy.md): modo com ou sem tenant, isolamento, papéis por tenant, regras `tenant/*`.
+- [08 — Admin](spec/08-admin.md): templates do admin (LiveView ou SvelteKit), shell, páginas, `hidra.gen.admin`, regras `admin/*`.
+- [09 — Geradores](spec/09-geradores.md): contrato, catálogo, plano (`hidra.plan`) e add-ons do `sv`.
+- [10 — Módulos](spec/10-modulos.md): extensões do ecossistema adotadas (S3, histórico, jobs…) e as próprias.
+
+## `decisions/`
+
+ADRs: uma decisão por arquivo, com contexto, consequências e como verificar.
+
+- [0001](decisions/0001-igniter-para-arquivos-spark-para-regras.md): Igniter gera arquivos do projeto; Spark gera regras repetitivas.
+- [0002](decisions/0002-documentacao-no-codigo-e-regras-no-lugar-de-comentarios.md): documentação em `@moduledoc`; comentário de "por quê" vira teste ou regra.
+- [0003](decisions/0003-papeis-editaveis-e-catalogo-fixo.md): papéis editáveis no banco, catálogo de permissões fixo no código.
+- [0004](decisions/0004-front-fala-com-o-backend-so-pelo-servidor.md): o front fala com o backend só pelo servidor (BFF).
+- [0005](decisions/0005-ia-como-usuario-principal.md): o agente de IA é usuário principal do framework.
+- [0006](decisions/0006-multitenancy-opcional-por-atributo.md): multitenancy opcional, sempre por atributo.
+- [0007](decisions/0007-app-gerado-sempre-em-monorepo.md): o app gerado é sempre um monorepo `api/` + `web/`.
+- [0008](decisions/0008-admin-por-templates.md): o admin é construído a partir de templates, nos dois modos.
+- [0009](decisions/0009-repositorio-monorepo-e-distribuicao-via-git.md): o Hidra mora num monorepo (`elixir/`, `ts/`) e é distribuído via git.
+- [0010](decisions/0010-geradores-primeiro.md): código padronizável sai de gerador; o modelo escolhe geradores.
+- [0011](decisions/0011-documentacao-do-ash-como-fonte.md): toda peça cita a documentação do Ash na versão fixada.
+- [0012](decisions/0012-modulos-como-extensoes-ash.md): módulos são extensões Ash, de preferência as existentes.
+- [0013](decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md): regras de API na extensão `Hidra.Domain`; fronteira da web pelo Boundary.
+
+## `referencias/`
+
+Mapas de documentação externa: onde consultar e quais páginas cada área do Hidra exige.
+
+- [ash.md](referencias/ash.md): como consultar a documentação do Ash na versão fixada e as páginas por área.
+
+## `plans/`
+
+- [Roadmap](plans/roadmap.md): fases de construção, cada uma entregando valor sozinha.
+
+## `checkpoints/`
+
+- [project-state.md](checkpoints/project-state.md): estado atual, próximo passo e questões em aberto.

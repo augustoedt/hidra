@@ -1,0 +1,127 @@
+# 05 — Lint e `hidra.check`
+
+## Onde cada regra mora
+
+| Mecanismo | Quando roda | Use para |
+|---|---|---|
+| **Desenho da API ou da estrutura** | Sempre | Tornar o erro impossível. É a primeira opção. |
+| **Verifier Spark** | Compilação | Regras sobre a DSL do Ash: policies, actions, json_api |
+| **Boundary** | Compilação | Quem pode depender de quem entre módulos |
+| **Credo check** | `hidra.check`, editor | Regras sobre código Elixir comum |
+| **ESLint** | `hidra.check`, editor | Regras do front |
+| **Teste gerado** | `mix test` | O que depende de runtime (revogação, escalada) |
+
+## Fronteiras (Boundary)
+
+Decidido por [ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md).
+
+```elixir
+# mix.exs
+compilers: [:boundary] ++ Mix.compilers()
+
+defmodule MeuApp do
+  use Boundary, deps: [], exports: [Accounts]           # os domains
+end
+
+defmodule MeuApp.Accounts do
+  use Ash.Domain, otp_app: :meu_app, extensions: [AshJsonApi.Domain, AshPhoenix, Hidra.Domain]
+  use Boundary, deps: [], exports: []                    # resources ficam internos
+end
+
+defmodule MeuAppWeb do
+  use Boundary, deps: [MeuApp], exports: [Endpoint]
+end
+```
+
+A web chama a code interface dos domains. Referenciar um resource (até um `%User{}`) ou o
+`Repo` na web é aviso do Boundary, que o `hidra.check` transforma em
+`boundary/forbidden-reference`. Formulários usam `MeuApp.Accounts.form_to_create_user/1`, gerado
+pela extensão `AshPhoenix` no domain. Em projeto com domains Ash, falta do compilador `:boundary`
+é `check/boundary-config`. O `hidra.gen.domain` (fase 4) registra o domain na fronteira.
+`Ash.Query` na web continua coberto pelo Credo (`ash/no-ash-in-web`).
+
+## Catálogo inicial (backend)
+
+| ID | Regra | Mecanismo | Motivo |
+|---|---|---|---|
+| `ash/no-ash-in-web` | LiveView e controller não chamam `Ash.*` nem montam `Ash.Query`/`Ash.Changeset` | Credo + Boundary | Telas consultando resources direto, sem policy de domain |
+| `ash/no-authorize-false-in-web` | `authorize?: false` proibido em `*_web/` | Credo | Padrão |
+| `ash/no-role-check-in-policy` | Policy não compara papel | Verifier (`NoRoleCheck`) | Comparar papel (`^actor(:role) == :admin`) ignora o catálogo de permissões |
+| `ash/no-transaction-in-product` | `Ash.transaction` proibido fora de `lib/*/changes/`; o erro sugere uma action com `after_action` | Credo | Transação montada na mão deixa dados pela metade quando um passo falha |
+| `api/*` | Regras da API | Verifier (`Hidra.Domain`) | Ver [03](03-api.md#regras) |
+| `boundary/forbidden-reference` | A web referencia só os domains, nunca resources, `Repo` ou módulos internos | Boundary | Telas presas à estrutura interna do domain |
+| `ash/generic-action-needs-policy` | Generic action tem policy própria quando o resource usa um filter check como catch-all | Verifier | Filter check não se aplica a generic action e a chamada quebra |
+| `web/no-id-generation` | `Ecto.UUID.generate`/`Ash.UUID.generate` proibidos na web | Credo | Identificador gerado na tela, fora da action |
+| `web/date-format` | `Calendar.strftime` proibido na web; use `DateFormat` | Credo | Datas exibidas em UTC em vez do fuso do usuário |
+| `docs/no-silent-disable` | `# credo:disable` sem `ADR-NNNN` na mesma linha | Credo + varredura própria do `hidra.check` | [ADR 0002](../decisions/0002-documentacao-no-codigo-e-regras-no-lugar-de-comentarios.md) |
+| `docs/todo-needs-issue` | `# TODO` sem link para issue ou `docs/issues/` | Credo | ADR 0002 |
+| `docs/moduledoc-required` | Todo módulo em `lib/` tem `@moduledoc` (pode ser `false` em módulos internos) | Credo (check nativo, ligado) | ADR 0002 |
+
+Regras do front: [04](04-front-sveltekit.md#regras-do-front). Regras da API: [03](03-api.md#regras).
+Regras de tenant (só com tenancy ligada): [07](07-multitenancy.md#regras-ligadas-só-com-tenancy-attribute).
+Regras do admin (`admin/*`): [08](08-admin.md#regras).
+
+## Formato da mensagem
+
+Toda regra emite as quatro partes:
+
+```
+[ash/no-ash-in-web] lib/meu_app_web/live/admin/access_live.ex:753
+LiveViews não chamam Ash direto.
+Por quê: policies, tenant e actor ficam no domain; chamada direta pula a code interface.
+Como corrigir: defina `define :list_roles, action: :list_for_management` em MeuApp.Accounts
+e chame `Accounts.list_roles(actor: actor)`.
+Ver: mix hidra.explain ash/no-ash-in-web
+```
+
+O "Ver" aponta para um comando local, não para uma URL: o agente lê a explicação sem acesso
+à internet. Com `--format json`, as quatro partes viram as chaves `message`, `why`, `fix` e `doc`
+([06](06-uso-por-ia.md#formato-json-do-hidracheck)).
+
+A parte "Como corrigir" diz qual é o código certo, não só o que é proibido. É ela que faz o
+agente resolver a causa em vez de contornar a regra.
+
+## `mix hidra.check`
+
+Roda a partir da raiz do monorepo ou de `api/` (o resultado é o mesmo), nesta ordem, e para no primeiro erro:
+
+1. `mix format --check-formatted`
+2. `mix compile --warnings-as-errors` (inclui verifiers e Boundary)
+3. `mix credo --strict`
+4. `mix ash.codegen --check`
+5. `mix hidra.openapi --check`
+6. `mix test`
+7. Se o monorepo tiver `web/`: `bun run lint`, `bun run check`, `bun run api:gen --check`, `bun run test`, rodados dentro de `web/`
+
+O `mix precommit` dos projetos passa a ser um alias para `mix hidra.check`.
+
+Estado em 2026-11-26 (fase 2, `Hidra.Check`):
+
+- etapas 1, 2, 3, 4 e 6 implementadas; `openapi` e `web` aparecem como `skipped` até as fases 4 e 5;
+- o projeto é tratado como projeto Ash quando algum app tem `:ash_domains` em `config/config.exs`;
+  só então rodam `codegen` e a exigência do Boundary (`check/boundary-config`);
+- na etapa `compile`, aviso de verifier com `[regra]` no texto vira achado daquela regra, e aviso
+  do Boundary vira `boundary/forbidden-reference`, ambos com arquivo e linha;
+- roda de `api/` (ou de qualquer projeto Mix). Rodar da raiz do monorepo depende do archive
+  `hidra_new`, da fase 4;
+- cada etapa que falha vira achados com regra própria (`check/format`, `check/compile`,
+  `check/credo`, `check/credo-config`, `check/boundary-config`, `check/codegen`, `check/test`), todas com
+  texto no `hidra.explain`;
+- `docs/no-silent-disable` roda antes do Credo, lendo os comentários pelo parser do Elixir,
+  porque um `# credo:disable-for-this-file` esconderia o achado dentro do próprio Credo;
+- sem o plugin `Hidra.Credo` no `.credo.exs`, a etapa falha com `check/credo-config` em vez
+  de passar sem verificar nada.
+
+## Como uma regra nova entra
+
+1. Uma correção acontece (revisão, bug, agente fora do padrão).
+2. Pergunta: o desenho pode tornar isso impossível? Se sim, muda o desenho e para aqui.
+3. Senão, escolhe o mecanismo pela tabela do topo.
+4. A regra entra com:
+   - testes do caso proibido e do caso permitido;
+   - mensagem nas quatro partes;
+   - linha neste catálogo com a correção que a originou;
+   - texto do `mix hidra.explain` e atualização do `usage-rules.md`.
+5. Release do framework; os projetos atualizam com `mix hidra.upgrade`.
+
+Regras só entram por esse caminho. Uma regra sem a correção que a originou é suspeita de ser gosto pessoal.

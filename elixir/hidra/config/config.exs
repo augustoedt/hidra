@@ -1,0 +1,7 @@
+import Config
+
+# Só os testes do pacote definem resources (test/support). O Ash 3.38 exige a escolha da
+# contagem de tamanho de string; o `hidra.new` gera a mesma linha nos projetos.
+if config_env() == :test do
+  config :ash, default_string_length_count: :codepoints
+end

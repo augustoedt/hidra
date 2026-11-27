@@ -1,0 +1,39 @@
+defmodule Hidra.MixProject do
+  use Mix.Project
+
+  @version "0.1.0"
+
+  def project do
+    [
+      app: :hidra,
+      version: @version,
+      elixir: "~> 1.18",
+      start_permanent: Mix.env() == :prod,
+      elixirc_paths: elixirc_paths(Mix.env()),
+      deps: deps(),
+      description: "Regras, geradores e verificação para apps Phoenix + Ash + SvelteKit.",
+      package: package()
+    ]
+  end
+
+  def application do
+    [extra_applications: [:logger]]
+  end
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_env), do: ["lib"]
+
+  defp deps do
+    [
+      {:credo, "~> 1.7", runtime: false},
+      {:ash, "~> 3.33"},
+      {:ash_json_api, "~> 1.7", optional: true},
+      {:boundary, "~> 0.12", optional: true, runtime: false},
+      {:simple_sat, "~> 0.1", only: :test}
+    ]
+  end
+
+  defp package do
+    [files: ~w(lib usage-rules.md usage-rules mix.exs README.md .formatter.exs)]
+  end
+end

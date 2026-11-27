@@ -1,0 +1,46 @@
+# hidra (Elixir)
+
+Biblioteca do Hidra para projetos Phoenix + Ash: checks Credo, a extensão `Hidra.Domain`
+(verifiers das regras de API), `mix hidra.check`, `mix hidra.explain` e o hook de agente. A especificação está em [`../../docs`](../../docs/README.md).
+
+## Instalação
+
+```elixir
+# mix.exs
+{:hidra, git: "https://github.com/augustoedt/hidra.git", sparse: "elixir/hidra"},
+{:boundary, "~> 0.12", runtime: false}
+
+# project/0
+compilers: [:boundary] ++ Mix.compilers()
+```
+
+```elixir
+# cada domain
+use Ash.Domain, otp_app: :meu_app, extensions: [AshJsonApi.Domain, AshPhoenix, Hidra.Domain]
+use Boundary, deps: [], exports: []
+```
+
+A fronteira completa (módulo raiz e web) está em
+[05](../../docs/spec/05-lint-e-check.md#fronteiras-boundary). A dependência vale para todos os
+ambientes porque `Hidra.Domain` aparece no `use Ash.Domain`. Com Ash 3.38, o projeto precisa de
+`config :ash, default_string_length_count: :codepoints`, e policies precisam de um SAT solver
+(`picosat_elixir` ou `simple_sat`).
+
+```elixir
+# .credo.exs
+%{configs: [%{name: "default", plugins: [{Hidra.Credo, []}]}]}
+```
+
+## Comandos
+
+- `mix hidra.check [--changed] [--format json] [--only a,b] [--skip a,b]`
+- `mix hidra.explain <regra> | --list`
+- `mix hidra.hook claude`: hook `PostToolUse` do Claude Code (`mix help hidra.hook`)
+
+## Desenvolvimento
+
+```bash
+mix test                          # unidade
+mix test --include integration    # gera projetos (um com Ash, AshJsonApi e Boundary) e roda hidra.check e o hook
+mix hidra.check                   # o pacote passa nas próprias regras
+```

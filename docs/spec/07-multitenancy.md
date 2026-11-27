@@ -1,0 +1,83 @@
+# 07 — Multitenancy
+
+Decidido por [ADR 0006](../decisions/0006-multitenancy-opcional-por-atributo.md).
+
+## Modos
+
+| `--tenancy` | O que gera | Quando usar |
+|---|---|---|
+| `none` (padrão) | Nada de tenant. As regras de tenant ficam desligadas. | Sistema de uma organização só. |
+| `attribute` | Resource `Tenant`, `tenant_id` nos resources de tenant, plug de tenant, policies e testes de isolamento | SaaS com vários clientes no mesmo banco. |
+
+A estratégia `:context` do Ash (um schema Postgres por tenant) fica fora da v1. Ela entra só
+se um projeto precisar de isolamento físico, com um ADR próprio.
+
+O modo é gravado na configuração e é ele que liga ou desliga as regras:
+
+```elixir
+config :hidra, tenancy: :attribute, tenant_resource: MeuApp.Platform.Tenant
+```
+
+Trocar de `none` para `attribute` depois de o projeto existir é suportado:
+`mix hidra.install --tenancy attribute` mostra o diff e gera a migração. A migração precisa de
+um tenant padrão para os dados que já existem.
+
+## O que o modo `attribute` gera
+
+| Peça | Comportamento |
+|---|---|
+| `MeuApp.Platform.Tenant` | Resource global com `name`, `slug` e `status` (`:active`, `:suspended`) |
+| `Hidra.Resource, tenant: true` | Liga `multitenancy strategy :attribute, attribute :tenant_id` e o `belongs_to :tenant` |
+| `Hidra.Tenancy.Plug` | Define o tenant da requisição **a partir do ator**, nunca de parâmetro ou header livre |
+| `on_mount :load_tenant` | O mesmo para LiveView, recarregado a cada evento junto com o papel |
+| Policy de isolamento | Gerada pela extensão: o ator só alcança registros do próprio tenant |
+| Teste de isolamento | Por resource: um ator do tenant A não lê, não altera e não exclui dados do tenant B |
+| Sessão | `GET /api/session` devolve o tenant ativo (id, nome, status) |
+
+## Resources de tenant e resources globais
+
+Todo resource declara a que lado pertence. Não existe padrão implícito:
+
+```elixir
+use Hidra.Resource, domain: MeuApp.Accounts, tenant: true                  # dado de tenant
+use Hidra.Resource, domain: MeuApp.Platform, tenant: {:global, "ADR-0003"} # global, com motivo
+```
+
+## Contas e tenancy
+
+| `--users` | Com `--tenancy attribute` |
+|---|---|
+| `split` | Uma conta de plataforma global (`Platform.Admin`) e uma conta de tenant (`Accounts.User`, com `tenant_id`) |
+| `unified` | Um `User` com realm `:platform` (sem tenant) ou `:tenant` (com tenant obrigatório) |
+
+Na v1, cada conta de tenant pertence a um tenant só. Uma conta em vários tenants, com seletor
+de tenant, fica para depois e vai exigir um ADR, porque muda a regra "o tenant vem do ator".
+
+## RBAC com tenancy
+
+- Os papéis built-in são globais (`tenant_id` nulo), compartilhados por todos os tenants e não editáveis.
+- Os papéis editáveis pertencem a um tenant: cada cliente cria os próprios papéis sem enxergar os de outro.
+- O `Role` usa multitenancy por atributo com `global? true`. A leitura vê os papéis do tenant mais os built-in.
+- A atribuição de papel verifica se o papel é built-in ou é do mesmo tenant da conta.
+- A permissão e o tenant continuam dimensões separadas: a policy de permissão vem do bloco
+  `permissions`, e a de isolamento vem da tenancy ([02](02-rbac.md)).
+
+## Regras (ligadas só com `tenancy: :attribute`)
+
+| ID | Regra | Mecanismo | Motivo |
+|---|---|---|---|
+| `tenant/declared` | Todo resource declara `tenant: true` ou `tenant: {:global, motivo}` | Verifier | Padrão |
+| `tenant/global-needs-reason` | `{:global, motivo}` precisa citar um ADR | Verifier | Padrão |
+| `tenant/bypass-needs-policy` | Action com `multitenancy :bypass` tem policy própria e justificativa | Verifier | Busca fora do tenant (por exemplo, achar o tenant pelo email no login) precisa de autorização explícita |
+| `tenant/identity-scoped` | Identity com `all_tenants?: true` precisa citar um ADR | Verifier | Unicidade global (como email de login) é decisão de produto, não padrão |
+| `tenant/oban-lists-tenants` | Trigger e scheduled action do AshOban em resource de tenant declaram `list_tenants` | Verifier | Job agendado sem tenant roda vazio ou falha |
+| `tenant/no-tenant-from-params` | `tenant:` na web vem só de `Hidra.Tenancy.current(conn_ou_socket)`, nunca de `params` | Credo | Tenant vindo do cliente (header ou parâmetro) permite acessar outro tenant |
+| `tenant/generic-action-policy` | Generic action em resource de tenant tem policy própria | Verifier | O catch-all por filter check quebra em generic action |
+| `tenant/isolation-tested` | Todo resource de tenant tem o teste de isolamento gerado | Check (`hidra.check`) | Sem teste gerado, o isolamento entre tenants nunca é testado |
+
+## Uso por IA
+
+- `mix hidra.info --format json` informa o modo de tenancy e, para cada resource, se ele é de tenant ou global.
+- `mix hidra.gen.resource` pergunta pela flag, não por prompt: `--tenant` ou `--global "ADR-0003"`.
+  Sem nenhuma das duas, com tenancy ligada, o gerador falha com a mensagem do `tenant/declared`.
+- Com `tenancy: :none`, as regras `tenant/*` não rodam e a flag `--tenant` dá erro explicando que o projeto não tem tenancy.
