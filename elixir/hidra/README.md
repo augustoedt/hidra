@@ -37,6 +37,7 @@ lista vazia), e policies precisam de um SAT solver
 
 - `mix hidra.check [--changed] [--format json] [--only a,b] [--skip a,b]`
 - `mix hidra.explain <regra> | --list`
+- `mix hidra.info [--format json] [--resource Nome] [--full]`: resumo do projeto (resources, actions e a permissão de cada uma); `--full` devolve o `Ash.Info.Manifest` completo
 - `mix hidra.hook claude`: hook `PostToolUse` do Claude Code (`mix help hidra.hook`)
 
 ## Desenvolvimento

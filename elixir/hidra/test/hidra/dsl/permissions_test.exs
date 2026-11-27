@@ -37,6 +37,11 @@ defmodule Hidra.Dsl.PermissionsTest do
       assert {:ok, _user} = create(actor([:users_manage]), "b@x.com")
     end
 
+    test "a negação diz qual permissão faltou" do
+      {:error, error} = create(actor([:users_read]), "e@x.com")
+      assert Exception.message(error) =~ "requer a permissão users_manage"
+    end
+
     test "ator sem papel carregado não passa" do
       assert {:error, %Ash.Error.Forbidden{}} = create(%{id: "x", role: nil}, "c@x.com")
     end

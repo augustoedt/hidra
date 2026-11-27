@@ -16,7 +16,7 @@ reúne o que o framework faz para o agente acertar de primeira e, quando errar, 
 | 6 | **O erro ensina a corrigir** | Toda regra traz "Como corrigir" com o código certo ([formato](05-lint-e-check.md#formato-da-mensagem)). |
 | 7 | **A documentação funciona offline** | `mix hidra.explain <regra>` imprime o texto completo da regra, com exemplos do caso errado e do certo. A mensagem de erro aponta para esse comando, não para uma URL. |
 | 8 | **Retorno rápido** | `mix hidra.check --changed` verifica só os arquivos alterados desde a branch base. As etapas rodam da mais barata para a mais cara. |
-| 9 | **O estado do projeto é consultável** | `mix hidra.info --format json` é o `Ash.Info.Manifest` do projeto (o mesmo do `mix ash.manifest.dump`) com `custom.hidra` em cada action: permissão, se é pública, realm, tenancy. O agente consulta isso antes de ler arquivos. |
+| 9 | **O estado do projeto é consultável** | `mix hidra.info --format json` é o `Ash.Info.Manifest` do projeto (o mesmo do `mix ash.manifest.dump`) com `custom.hidra` em cada action: permissão, se é pública, realm, tenancy. O agente consulta isso antes de ler arquivos. Implementado em 2026-11-27 (`Hidra.Manifest`, `mix hidra.info`). O `--format json` devolve um resumo compacto (realms, catálogo, `unused_permissions` e, por resource, campos, relacionamentos e actions com permissão), cerca de 45 vezes menor que o manifest completo, e aceita `--resource Nome`; o manifest completo fica em `--full`, para geradores. Rotas JSON:API e tenancy entram com as fases 4 e 2b. |
 | 10 | **Sem saída de emergência** | Desativar regra exige ADR ([ADR 0002](../decisions/0002-documentacao-no-codigo-e-regras-no-lugar-de-comentarios.md)). O agente não tem como "calar" o lint para terminar a tarefa. |
 | 11 | **Arquivos previsíveis** | Um módulo por arquivo, caminho derivado do nome, sempre o mesmo lugar para changes, validations e checks. O agente acha o código sem precisar buscar. |
 | 12 | **O teste já existe** | `hidra.gen.resource` e `hidra.gen.admin` geram o teste de acesso junto. O agente parte de um teste que falha em vez de inventar um. |
@@ -45,7 +45,7 @@ Esta tabela vai, igual, para o `usage-rules.md`, porque é a primeira coisa que 
 
 ```
 1. lê AGENTS.md (gerado pelo usage_rules, com o bloco do Hidra)
-2. mix hidra.info --format json            → entende o projeto
+2. mix hidra.info --format json            → entende o projeto (resumo compacto)
 3. mix hidra.gen --list --format json       → escolhe os geradores
 4. mix hidra.plan apply --dry-run e --yes    → cria a estrutura (ou mix hidra.gen.* um a um)
 5. edita só a lógica de negócio que a saída JSON listou

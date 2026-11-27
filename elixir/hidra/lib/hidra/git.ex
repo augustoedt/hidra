@@ -9,11 +9,18 @@ defmodule Hidra.Git do
 
   @doc """
   Arquivos existentes alterados em relação a `base` (padrão `main`). Sem a base, compara só com
-  o `HEAD`.
+  o `HEAD`. `root` é o diretório onde a existência dos arquivos é conferida (padrão: o atual);
+  os testes passam o diretório temporário em vez de mudar o diretório de trabalho da VM.
   """
-  @spec changed_files(String.t(), (String.t(), [String.t()] -> {String.t(), integer()})) ::
+  @spec changed_files(
+          String.t(),
+          (String.t(), [String.t()] -> {String.t(), integer()}),
+          String.t() | nil
+        ) ::
           {:ok, [String.t()]} | {:error, String.t()}
-  def changed_files(base \\ "main", git \\ &git/2) do
+  def changed_files(base \\ "main", git \\ &git/2, root \\ nil) do
+    root = root || File.cwd!()
+
     with {:ok, _} <- run(git, ["rev-parse", "--is-inside-work-tree"]) do
       since =
         case run(git, ["merge-base", "HEAD", base]) do
@@ -34,7 +41,7 @@ defmodule Hidra.Git do
           {:error, _} -> []
         end)
         |> Enum.uniq()
-        |> Enum.filter(&File.regular?/1)
+        |> Enum.filter(&File.regular?(Path.join(root, &1)))
         |> Enum.sort()
 
       {:ok, files}

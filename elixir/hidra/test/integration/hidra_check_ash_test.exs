@@ -139,6 +139,18 @@ defmodule Hidra.Integration.HidraCheckAshTest do
     assert %{"status" => "passed", "findings" => []} = json(out)
   end
 
+  test "hidra.info devolve o manifest do projeto em JSON" do
+    {out, 0} = mix(["hidra.info", "--format", "json"])
+    info = json(out)
+
+    [resource] = info["resources"]
+    assert Enum.any?(resource["actions"], &(&1["name"] == "list"))
+    assert %{"realms" => _, "permission_catalog" => _} = info
+
+    {out, 0} = mix(["hidra.info", "--format", "json", "--full"])
+    assert Enum.any?(json(out)["manifest"]["entrypoints"], &(&1["action"]["name"] == "list"))
+  end
+
   test "rota index sem paginação vira achado api/index-paginated no arquivo do domain" do
     plant(
       "lib/demo/accounts/user.ex",

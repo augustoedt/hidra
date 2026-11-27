@@ -31,22 +31,28 @@ defmodule Hidra.Dsl.Permissions.Transformers.AddPolicies do
   end
 
   defp policy(%Action{actions: actions, permission: permission}) do
-    build(actions, {Hidra.Access.Checks.Can, permission: permission}, "permissão #{permission}")
+    build(actions, {Hidra.Access.Checks.Can, permission: permission}, "permissão #{permission}",
+      error_message: "requer a permissão #{permission}"
+    )
   end
 
   defp policy(%Public{actions: actions}) do
     build(actions, {Ash.Policy.Check.Static, result: true}, "pública")
   end
 
-  defp build(actions, check, description) do
+  # A mensagem de erro só nomeia a permissão que faltou (guia Policies, seção Custom error
+  # messages), para o front e o agente saberem o que pedir.
+  defp build(actions, check, description, extra \\ []) do
     with {:ok, check} <-
            Transformer.build_entity(Ash.Policy.Authorizer, [:policies, :policy], :authorize_if,
              check: check
            ) do
-      Transformer.build_entity(Ash.Policy.Authorizer, [:policies], :policy,
-        condition: [{Ash.Policy.Check.Action, action: actions}],
-        policies: [check],
-        description: "hidra: " <> description
+      Transformer.build_entity(
+        Ash.Policy.Authorizer,
+        [:policies],
+        :policy,
+        [condition: [{Ash.Policy.Check.Action, action: actions}]] ++
+          [policies: [check], description: "hidra: " <> description] ++ extra
       )
     end
   end

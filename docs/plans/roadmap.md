@@ -3,10 +3,10 @@
 ## Resumo
 
 - **Status:** fase 2 implementada em 2026-11-26.
-- **Fase atual:** 3, em andamento (permissões prontas; faltam conta, manifest e instalador).
+- **Fase atual:** 3, em andamento (permissões e manifest prontos; faltam conta, base resource e instalador).
 - **Ordem de execução:** 1, 2, **3 (usuários e permissões)**, 4, 5, 2b, 5b, 6. Criação de
   usuários vem primeiro; tenancy e módulos de integração vêm depois.
-- **Próximo passo:** `Hidra.Manifest` e `mix hidra.info`, depois `Hidra.Dsl.Account`.
+- **Próximo passo:** etapa 3, `Hidra.Dsl.Account` e o que entrou com ela (scope, bypass, ator de sistema).
 - **Gate:** cada fase só começa com a anterior validada pelos testes de integração do pacote
   (projetos gerados no próprio teste).
 - **Proibido sem aprovação:** publicar pacotes.
@@ -81,7 +81,9 @@ Validação: um projeto gerado no teste declara permissões pelo bloco `permissi
 acesso (cobertura, escalada, revogação) passam.
 
 Andamento (2026-11-27): etapa 1 concluída, com testes de comportamento (escrita negada, leitura
-vazia, ação pública sem ator) e dos cinco verifiers `rbac/*`.
+vazia, ação pública sem ator) e dos cinco verifiers `rbac/*`, e revisada com o `error_message` nas
+policies geradas. Etapa 2 concluída: `Hidra.Manifest` (custom.hidra em resources e actions,
+`unused_permissions`) e `mix hidra.info` em texto e JSON.
 
 ## Fase 4 — Instalador e geradores
 

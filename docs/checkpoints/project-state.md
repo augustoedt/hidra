@@ -17,7 +17,7 @@
     (`boundary/forbidden-reference`, `check/boundary-config`) e `refs` em cada regra
     ([ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md)).
   - O catálogo único fica em `Hidra.Rules`; regras para agentes em `usage-rules.md` e `usage-rules/regras.md`.
-  - Testes: 69, incluindo dois módulos de integração (`mix test --include integration`, cerca de 5 min);
+  - Testes: 77, incluindo dois módulos de integração (`mix test --include integration`, cerca de 5 min);
     o pacote passa no próprio `hidra.check`.
   - Instalação: dependência git para todos os ambientes, mais Boundary ([README do pacote](../../elixir/hidra/README.md)).
 - Decisão de 2026-11-27 (guias Actors & Authorization e Policies): todo domain com `authorize :always` e ator de sistema ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)); `error_message` nas policies geradas; armadilha do cálculo `profile` no ADR 0015; testes do admin esperam `NotFound` em leitura.
@@ -43,14 +43,14 @@
 
 ## Em andamento
 
-Fase 3 (usuários e permissões), etapa 1 concluída: `Hidra.Dsl.Permissions` com transformer de
-policies, `Info` e os verifiers `rbac/*`, mais `Hidra.Access.can?/2` e `Checks.Can`
-([02](../spec/02-rbac.md)). As etapas seguintes estão no [roadmap](../plans/roadmap.md#fase-3--usuários-e-permissões-próxima).
+Fase 3 (usuários e permissões), etapas 1 e 2 concluídas: `Hidra.Dsl.Permissions` com transformer de
+policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.can?/2` e `Checks.Can`
+([02](../spec/02-rbac.md)); `Hidra.Manifest` e `mix hidra.info` ([06](../spec/06-uso-por-ia.md)). As etapas seguintes estão no [roadmap](../plans/roadmap.md#fase-3--usuários-e-permissões-próxima).
 
 ## Próximo passo
 
-1. Fase 3, etapa 2: `Hidra.Manifest` e `mix hidra.info` sobre o `Ash.Info.Manifest`, com `custom.hidra` em cada action.
-2. Etapas 3 a 5: `Hidra.Dsl.Account` (com perfis por realm), `Hidra.Resource` e `mix hidra.install --realms`.
+1. Fase 3, etapa 3: `Hidra.Dsl.Account` com perfis por realm, `MeuApp.Scope`, bypass das permissões reservadas, ator de sistema, `rbac/authorize-always` e os ajustes de regra registrados.
+2. Etapas 4 e 5: `Hidra.Resource` e `mix hidra.install --realms`.
 3. Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
 
 ## Questões em aberto
@@ -63,6 +63,14 @@ policies, `Info` e os verifiers `rbac/*`, mais `Hidra.Access.can?/2` e `Checks.C
 4. **`ash_grant` no RBAC:** decidir na fase 3.
 
 ## Armadilhas conhecidas
+
+- Teste nunca usa `File.cd!`: muda o diretório da VM inteira e quebra, de forma intermitente
+  (`enoent`), o carregamento dos outros arquivos de teste. Passar o diretório como argumento.
+
+- O `Ash.Info.Manifest.JsonSerializer` não serializa o campo `custom`; o `Hidra.Manifest.to_json_map/1`
+  acrescenta o `custom.hidra` no JSON.
+- O manifest completo é quase todo `filter_capabilities` (36 KB de 37 KB num resource de dois campos).
+  Para o agente, o `hidra.info --format json` devolve só o resumo; o completo fica em `--full`.
 
 - Sem `config :ash, policies: [no_filter_static_forbidden_reads?: false]`, uma leitura que a policy
   nega estaticamente devolve `Forbidden` em vez de lista vazia, mesmo com `access_type :filter`.

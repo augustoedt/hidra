@@ -7,6 +7,7 @@ O Hidra verifica se o projeto Phoenix + Ash segue o padrão. As regras não são
 
 | Tarefa | Comando |
 |---|---|
+| Ver o que existe (resources, actions, permissão de cada uma) | `mix hidra.info --format json` (`--resource Nome` para um só) |
 | Verificar durante a tarefa | `mix hidra.check --changed --format json` |
 | Verificar antes de entregar | `mix hidra.check --format json` |
 | Entender um achado | `mix hidra.explain <regra>` (ex.: `mix hidra.explain ash/no-ash-in-web`) |
@@ -16,11 +17,13 @@ Todos os comandos rodam sem prompt. Código de saída `0` significa sem achados;
 
 ## Ciclo
 
-1. Faça a mudança.
-2. Rode `mix hidra.check --changed --format json`.
-3. Para cada achado, aplique o `fix`. Se não entender, rode o comando em `doc`.
-4. Repita até `"status": "passed"`.
-5. Rode `mix hidra.check --format json` completo antes de entregar.
+1. Rode `mix hidra.info --format json` (ou `--resource Nome`) para ver resources, actions e
+   permissões antes de abrir arquivos.
+2. Faça a mudança.
+3. Rode `mix hidra.check --changed --format json`.
+4. Para cada achado, aplique o `fix`. Se não entender, rode o comando em `doc`.
+5. Repita até `"status": "passed"`.
+6. Rode `mix hidra.check --format json` completo antes de entregar.
 
 ## Proibido
 
