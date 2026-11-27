@@ -4,4 +4,14 @@ import Config
 # contagem de tamanho de string; o `hidra.new` gera a mesma linha nos projetos.
 if config_env() == :test do
   config :ash, default_string_length_count: :codepoints
+
+  # Leitura sem permissão vira filtro (lista vazia), não Forbidden. O `hidra.install` gera a
+  # mesma linha (ash/documentation/topics/development/backwards-compatibility-config.md).
+  config :ash, policies: [no_filter_static_forbidden_reads?: false]
+end
+
+if config_env() == :test do
+  config :hidra,
+    permission_catalog: Hidra.Fixtures.Rbac.Permission,
+    realms: [:internal, :client]
 end

@@ -17,7 +17,7 @@
     (`boundary/forbidden-reference`, `check/boundary-config`) e `refs` em cada regra
     ([ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md)).
   - O catálogo único fica em `Hidra.Rules`; regras para agentes em `usage-rules.md` e `usage-rules/regras.md`.
-  - Testes: 61, incluindo dois módulos de integração (`mix test --include integration`, cerca de 5 min);
+  - Testes: 69, incluindo dois módulos de integração (`mix test --include integration`, cerca de 5 min);
     o pacote passa no próprio `hidra.check`.
   - Instalação: dependência git para todos os ambientes, mais Boundary ([README do pacote](../../elixir/hidra/README.md)).
 - Decisões de 2026-11-26:
@@ -38,11 +38,15 @@
 
 ## Em andamento
 
-Fase 2 concluída.
+Fase 3 (usuários e permissões), etapa 1 concluída: `Hidra.Dsl.Permissions` com transformer de
+policies, `Info` e os verifiers `rbac/*`, mais `Hidra.Access.can?/2` e `Checks.Can`
+([02](../spec/02-rbac.md)). As etapas seguintes estão no [roadmap](../plans/roadmap.md#fase-3--usuários-e-permissões-próxima).
 
 ## Próximo passo
 
-1. Fase 3: criação de usuários e permissões ([roadmap](../plans/roadmap.md), [02](../spec/02-rbac.md)). Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
+1. Fase 3, etapa 2: `Hidra.Manifest` e `mix hidra.info` sobre o `Ash.Info.Manifest`, com `custom.hidra` em cada action.
+2. Etapas 3 a 5: `Hidra.Dsl.Account`, `Hidra.Resource` e `mix hidra.install --users`.
+3. Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
 
 ## Questões em aberto
 
@@ -55,6 +59,11 @@ Fase 2 concluída.
 5. **`ash_grant` no RBAC:** decidir na fase 3.
 
 ## Armadilhas conhecidas
+
+- Sem `config :ash, policies: [no_filter_static_forbidden_reads?: false]`, uma leitura que a policy
+  nega estaticamente devolve `Forbidden` em vez de lista vazia, mesmo com `access_type :filter`.
+- O `Ash.Resource.Builder` não tem helper para policies: montar com
+  `Spark.Dsl.Transformer.build_entity(Ash.Policy.Authorizer, [:policies], :policy, ...)`.
 
 - Erro de verifier do Spark vira **aviso** de compilação (o Spark o captura no `@after_verify`);
   só falha com `--warnings-as-errors`. Nos testes, chamar `verify/1` sobre `spark_dsl_config/0`

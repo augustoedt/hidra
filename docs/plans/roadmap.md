@@ -3,10 +3,10 @@
 ## Resumo
 
 - **Status:** fase 2 implementada em 2026-11-26.
-- **Fase atual:** entre a 2 e a 3.
+- **Fase atual:** 3, em andamento (permissões prontas; faltam conta, manifest e instalador).
 - **Ordem de execução:** 1, 2, **3 (usuários e permissões)**, 4, 5, 2b, 5b, 6. Criação de
   usuários vem primeiro; tenancy e módulos de integração vêm depois.
-- **Próximo passo:** iniciar a fase 3.
+- **Próximo passo:** `Hidra.Manifest` e `mix hidra.info`, depois `Hidra.Dsl.Account`.
 - **Gate:** cada fase só começa com a anterior validada pelos testes de integração do pacote
   (projetos gerados no próprio teste).
 - **Proibido sem aprovação:** publicar pacotes.
@@ -65,8 +65,16 @@ permissões, seed dos papéis built-in), mais `Hidra.Dsl.Permissions`, `Hidra.Ds
 runtime `Hidra.Access` ([02](../spec/02-rbac.md)). Antes, decidir por
 ADR se o avaliador usa o `ash_grant` por baixo ([10](../spec/10-modulos.md#permissões-por-que-uma-extensão-própria)).
 
+Etapas: (1) `Hidra.Dsl.Permissions`, `Hidra.Access.can?/2` e `Checks.Can`; (2) `Hidra.Manifest` e
+`mix hidra.info` sobre o `Ash.Info.Manifest`; (3) `Hidra.Dsl.Account` (papel, realm, `assign_role`
+com `NoEscalation`); (4) `Hidra.Resource` pelo `mix ash.gen.base_resource`; (5) `mix hidra.install
+--users split|unified` sobre o instalador do AshAuthentication.
+
 Validação: um projeto gerado no teste declara permissões pelo bloco `permissions`, e os testes de
 acesso (cobertura, escalada, revogação) passam.
+
+Andamento (2026-11-27): etapa 1 concluída, com testes de comportamento (escrita negada, leitura
+vazia, ação pública sem ator) e dos cinco verifiers `rbac/*`.
 
 ## Fase 4 — Instalador e geradores
 

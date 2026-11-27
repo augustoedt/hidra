@@ -303,6 +303,140 @@ defmodule Hidra.Rules do
       """
     },
     %Rule{
+      id: "rbac/every-action-covered",
+      mechanism: "Verifier (Hidra.Dsl.Permissions.Verifiers.EveryActionCovered)",
+      origin: "Action nova nasce sem policy e o Ash a nega sem explicar",
+      refs: [
+        "ash/documentation/topics/security/policies.md",
+        "ash/documentation/topics/advanced/writing-extensions.md"
+      ],
+      message: "Action sem permissão declarada.",
+      why:
+        "Toda action precisa dizer qual permissão exige ou que é pública. Uma action esquecida " <>
+          "fica sem policy: o Ash nega a chamada e ninguém sabe qual permissão faltou.",
+      fix:
+        "Acrescente a action ao bloco `permissions`: `action :nome, :permissao_do_catalogo` ou, " <>
+          "se qualquer um pode chamar, `public [:nome]`. Remova do bloco actions que não existem mais.",
+      bad: """
+      actions do
+        defaults [:read, :create]
+      end
+
+      permissions do
+        realm :internal
+        action :read, :users_read
+      end
+      """,
+      good: """
+      permissions do
+        realm :internal
+        action :read, :users_read
+        action :create, :users_manage
+      end
+      """
+    },
+    %Rule{
+      id: "rbac/known-permission",
+      mechanism: "Verifier (Hidra.Dsl.Permissions.Verifiers.KnownPermission)",
+      origin: "Permissão digitada errado vira uma porta que ninguém consegue abrir",
+      refs: [
+        "ash/documentation/topics/security/policies.md",
+        "ash/documentation/topics/advanced/writing-extensions.md"
+      ],
+      message: "Permissão fora do catálogo.",
+      why:
+        "As permissões são um catálogo fechado (`Ash.Type.Enum`). Uma permissão que não está nele " <>
+          "não pode ser dada a nenhum papel, então a action fica inacessível.",
+      fix:
+        "Use uma permissão do catálogo configurado em `config :hidra, :permission_catalog` ou crie " <>
+          "a nova com `mix hidra.gen.permission <nome> \"<descrição>\"`.",
+      bad: """
+      action :read, :user_read   # o catálogo tem :users_read
+      """,
+      good: """
+      action :read, :users_read
+      """
+    },
+    %Rule{
+      id: "rbac/realm-matches",
+      mechanism: "Verifier (Hidra.Dsl.Permissions.Verifiers.RealmMatches)",
+      origin: "Realm inexistente separa papéis e contas que deveriam se encontrar",
+      refs: [
+        "ash/documentation/topics/security/policies.md",
+        "ash/documentation/topics/advanced/writing-extensions.md"
+      ],
+      message: "Realm fora da configuração.",
+      why:
+        "O realm liga o resource aos papéis que podem ser atribuídos. Um realm que o projeto não " <>
+          "declara não tem papéis, e nenhuma conta alcança a action.",
+      fix:
+        "Use um realm de `config :hidra, :realms` (por exemplo `realm :internal`) ou acrescente o " <>
+          "novo realm à configuração junto com o tipo de conta dele.",
+      bad: """
+      permissions do
+        realm :staff   # config :hidra, realms: [:internal, :client]
+      end
+      """,
+      good: """
+      permissions do
+        realm :internal
+      end
+      """
+    },
+    %Rule{
+      id: "rbac/no-role-check",
+      mechanism: "Verifier (Hidra.Dsl.Permissions.Verifiers.NoRoleCheck)",
+      origin: "Policy que compara papel ignora o catálogo e quebra quando o papel é editado",
+      refs: [
+        "ash/documentation/topics/security/policies.md",
+        "ash/documentation/topics/advanced/writing-extensions.md"
+      ],
+      message: "Policy compara o papel do ator.",
+      why:
+        "Papéis são editáveis no banco: o que um papel pode fazer muda sem deploy. Uma policy que " <>
+          "compara `^actor(:role)` ou usa `actor_attribute_equals(:role, ...)` ignora as permissões " <>
+          "do papel e passa a decidir pelo nome dele.",
+      fix:
+        "Declare a permissão no bloco `permissions` (`action :update, :users_manage`) e dê a " <>
+          "permissão aos papéis que precisam dela. Policies escritas à mão ficam só para escopo " <>
+          "(de quais registros), nunca para papel.",
+      bad: """
+      policy action(:update) do
+        authorize_if actor_attribute_equals(:role, :admin)
+      end
+      """,
+      good: """
+      permissions do
+        realm :internal
+        action :update, :users_manage
+      end
+      """
+    },
+    %Rule{
+      id: "rbac/authorizer-present",
+      mechanism: "Verifier (Hidra.Dsl.Permissions.Verifiers.AuthorizerPresent)",
+      origin: "Bloco de permissões sem authorizer não protege nada",
+      refs: [
+        "ash/documentation/topics/security/policies.md",
+        "ash/documentation/topics/advanced/writing-extensions.md"
+      ],
+      message: "Resource com permissões sem `Ash.Policy.Authorizer`.",
+      why:
+        "As policies geradas pelo bloco `permissions` só rodam com o `Ash.Policy.Authorizer`. Sem " <>
+          "ele, o resource parece protegido e aceita qualquer chamada.",
+      fix:
+        "Acrescente `authorizers: [Ash.Policy.Authorizer]` ao `use Ash.Resource` (o `Hidra.Resource` já liga).",
+      bad: """
+      use Ash.Resource, domain: MeuApp.Accounts, extensions: [Hidra.Dsl.Permissions]
+      """,
+      good: """
+      use Ash.Resource,
+        domain: MeuApp.Accounts,
+        authorizers: [Ash.Policy.Authorizer],
+        extensions: [Hidra.Dsl.Permissions]
+      """
+    },
+    %Rule{
       id: "check/format",
       mechanism: "hidra.check: mix format --check-formatted",
       origin: "padrão do framework",

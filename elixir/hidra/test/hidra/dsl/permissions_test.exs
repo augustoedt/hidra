@@ -1,0 +1,157 @@
+defmodule Hidra.Dsl.PermissionsTest do
+  use ExUnit.Case, async: true
+
+  require Spark.Test
+
+  alias Hidra.Dsl.Permissions.Info
+  alias Hidra.Fixtures.Rbac.User
+
+  defp actor(permissions), do: %{id: Ash.UUID.generate(), role: %{permissions: permissions}}
+
+  defp create(actor, email) do
+    User
+    |> Ash.Changeset.for_create(:create, %{email: email}, actor: actor)
+    |> Ash.create()
+  end
+
+  describe "transformer" do
+    test "gera uma policy por linha do bloco" do
+      descriptions = User |> Ash.Policy.Info.policies() |> Enum.map(& &1.description)
+
+      assert "hidra: permissão users_read" in descriptions
+      assert "hidra: permissão users_manage" in descriptions
+      assert "hidra: pública" in descriptions
+    end
+
+    test "Info diz a permissão de cada action" do
+      assert Info.permission_for(User, :read) == :users_read
+      assert Info.permission_for(User, :update) == :users_manage
+      assert Info.permission_for(User, :lookup_by_email) == :public
+      assert Info.permissions_realm!(User) == :internal
+    end
+  end
+
+  describe "em execução" do
+    test "escrita sem a permissão é negada; com ela, passa" do
+      assert {:error, %Ash.Error.Forbidden{}} = create(actor([:users_read]), "a@x.com")
+      assert {:ok, _user} = create(actor([:users_manage]), "b@x.com")
+    end
+
+    test "ator sem papel carregado não passa" do
+      assert {:error, %Ash.Error.Forbidden{}} = create(%{id: "x", role: nil}, "c@x.com")
+    end
+
+    test "leitura sem a permissão devolve lista vazia" do
+      {:ok, _} = create(actor([:users_manage]), "d@x.com")
+
+      assert {:ok, []} = Ash.read(User, actor: actor([]))
+      assert {:ok, [_ | _]} = Ash.read(User, actor: actor([:users_read]))
+    end
+
+    test "action pública passa sem ator" do
+      assert {:ok, _} = Ash.read(User, action: :lookup_by_email, actor: nil)
+    end
+  end
+
+  describe "verifiers" do
+    test "action sem permissão e action inexistente no bloco" do
+      errors =
+        Spark.Test.dsl_errors do
+          defmodule Missing do
+            @moduledoc false
+            use Ash.Resource,
+              data_layer: Ash.DataLayer.Ets,
+              authorizers: [Ash.Policy.Authorizer],
+              extensions: [Hidra.Dsl.Permissions]
+
+            attributes do
+              uuid_primary_key(:id)
+            end
+
+            actions do
+              defaults([:read, :create])
+            end
+
+            permissions do
+              realm(:internal)
+              action([:read, :archive], :users_read)
+            end
+          end
+        end
+
+      messages = messages(errors)
+
+      assert Enum.any?(
+               messages,
+               &(&1 =~ "[rbac/every-action-covered]" and
+                   &1 =~ "sem permissão nem `public`: :create")
+             )
+
+      assert Enum.any?(messages, &(&1 =~ "cita action que não existe: :archive"))
+    end
+
+    test "permissão fora do catálogo, realm desconhecido, sem authorizer e checagem de papel" do
+      errors =
+        Spark.Test.dsl_errors do
+          defmodule Wrong do
+            @moduledoc false
+            use Ash.Resource,
+              data_layer: Ash.DataLayer.Ets,
+              extensions: [Hidra.Dsl.Permissions]
+
+            attributes do
+              uuid_primary_key(:id)
+            end
+
+            actions do
+              defaults([:read])
+            end
+
+            permissions do
+              realm(:staff)
+              action(:read, :user_read)
+            end
+          end
+
+          defmodule RoleCheck do
+            @moduledoc false
+            use Ash.Resource,
+              data_layer: Ash.DataLayer.Ets,
+              authorizers: [Ash.Policy.Authorizer],
+              extensions: [Hidra.Dsl.Permissions]
+
+            attributes do
+              uuid_primary_key(:id)
+            end
+
+            actions do
+              defaults([:read, :update])
+            end
+
+            permissions do
+              realm(:internal)
+              action([:read, :update], :users_manage)
+            end
+
+            policies do
+              policy action(:update) do
+                authorize_if(actor_attribute_equals(:role, :admin))
+              end
+
+              policy action(:read) do
+                authorize_if(expr(^actor(:role) == :admin))
+              end
+            end
+          end
+        end
+
+      messages = messages(errors)
+      assert Enum.any?(messages, &(&1 =~ "[rbac/known-permission] :user_read não está em"))
+      assert Enum.any?(messages, &(&1 =~ "[rbac/realm-matches] o realm :staff"))
+      assert Enum.any?(messages, &(&1 =~ "[rbac/authorizer-present]"))
+      assert Enum.count(messages, &(&1 =~ "[rbac/no-role-check]")) == 2
+    end
+  end
+
+  defp messages(errors), do: for({_module, errs} <- errors, e <- errs, do: e.message)
+end

@@ -49,6 +49,7 @@ pela extensão `AshPhoenix` no domain. Em projeto com domains Ash, falta do comp
 | `ash/no-role-check-in-policy` | Policy não compara papel | Verifier (`NoRoleCheck`) | Comparar papel (`^actor(:role) == :admin`) ignora o catálogo de permissões |
 | `ash/no-transaction-in-product` | `Ash.transaction` proibido fora de `lib/*/changes/`; o erro sugere uma action com `after_action` | Credo | Transação montada na mão deixa dados pela metade quando um passo falha |
 | `api/*` | Regras da API | Verifier (`Hidra.Domain`) | Ver [03](03-api.md#regras) |
+| `rbac/*` | Toda action com permissão do catálogo ou `public`; sem checagem de papel em policy; realm e authorizer configurados | Verifier (`Hidra.Dsl.Permissions`) | Ver [02](02-rbac.md#extensão-hidradslpermissions) |
 | `boundary/forbidden-reference` | A web referencia só os domains, nunca resources, `Repo` ou módulos internos | Boundary | Telas presas à estrutura interna do domain |
 | `ash/generic-action-needs-policy` | Generic action tem policy própria quando o resource usa um filter check como catch-all | Verifier | Filter check não se aplica a generic action e a chamada quebra |
 | `web/no-id-generation` | `Ecto.UUID.generate`/`Ash.UUID.generate` proibidos na web | Credo | Identificador gerado na tela, fora da action |

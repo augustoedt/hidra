@@ -16,7 +16,7 @@ reúne o que o framework faz para o agente acertar de primeira e, quando errar, 
 | 6 | **O erro ensina a corrigir** | Toda regra traz "Como corrigir" com o código certo ([formato](05-lint-e-check.md#formato-da-mensagem)). |
 | 7 | **A documentação funciona offline** | `mix hidra.explain <regra>` imprime o texto completo da regra, com exemplos do caso errado e do certo. A mensagem de erro aponta para esse comando, não para uma URL. |
 | 8 | **Retorno rápido** | `mix hidra.check --changed` verifica só os arquivos alterados desde a branch base. As etapas rodam da mais barata para a mais cara. |
-| 9 | **O estado do projeto é consultável** | `mix hidra.info --format json` lista domains, resources, actions, permissões por action, rotas JSON:API, realms, o modo de tenancy e se cada resource é de tenant ou global. O agente consulta isso antes de ler arquivos. |
+| 9 | **O estado do projeto é consultável** | `mix hidra.info --format json` é o `Ash.Info.Manifest` do projeto (o mesmo do `mix ash.manifest.dump`) com `custom.hidra` em cada action: permissão, se é pública, realm, tenancy. O agente consulta isso antes de ler arquivos. |
 | 10 | **Sem saída de emergência** | Desativar regra exige ADR ([ADR 0002](../decisions/0002-documentacao-no-codigo-e-regras-no-lugar-de-comentarios.md)). O agente não tem como "calar" o lint para terminar a tarefa. |
 | 11 | **Arquivos previsíveis** | Um módulo por arquivo, caminho derivado do nome, sempre o mesmo lugar para changes, validations e checks. O agente acha o código sem precisar buscar. |
 | 12 | **O teste já existe** | `hidra.gen.resource` e `hidra.gen.admin` geram o teste de acesso junto. O agente parte de um teste que falha em vez de inventar um. |

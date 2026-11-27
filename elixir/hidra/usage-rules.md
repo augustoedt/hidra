@@ -44,6 +44,8 @@ ou com `mix hidra.explain <regra>`.
 - `api/*` (verifiers de `Hidra.Domain`, falham na compilação): rotas no domain; `index` sobre
   read paginada; `patch`/`delete` sem aggregates na resposta; resource exposto com policies; read
   primário sem preparation nem filtro; nada com nome de segredo `public? true`.
+- `rbac/*` (verifiers de `Hidra.Dsl.Permissions`): toda action está no bloco `permissions` com uma
+  permissão do catálogo ou em `public`; policy escrita à mão nunca compara o papel do ator.
 - `boundary/forbidden-reference`: a web só referencia os domains, nunca um resource ou o `Repo`.
   Formulário: `MeuApp.Accounts.form_to_<action>(...)`.
 - `check/*`: achados das etapas do `hidra.check` (format, compile, credo, codegen, test), incluindo

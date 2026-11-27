@@ -23,7 +23,9 @@ use Boundary, deps: [], exports: []
 A fronteira completa (módulo raiz e web) está em
 [05](../../docs/spec/05-lint-e-check.md#fronteiras-boundary). A dependência vale para todos os
 ambientes porque `Hidra.Domain` aparece no `use Ash.Domain`. Com Ash 3.38, o projeto precisa de
-`config :ash, default_string_length_count: :codepoints`, e policies precisam de um SAT solver
+`config :ash, default_string_length_count: :codepoints` e
+`config :ash, policies: [no_filter_static_forbidden_reads?: false]` (leitura sem permissão vira
+lista vazia), e policies precisam de um SAT solver
 (`picosat_elixir` ou `simple_sat`).
 
 ```elixir

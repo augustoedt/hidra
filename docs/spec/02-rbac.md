@@ -40,7 +40,7 @@ policies do
 end
 ```
 
-**O transformer gera**, para cada linha `action`:
+**O transformer gera**, para cada linha `action` (e `authorize_if always()` para as `public`):
 
 ```elixir
 policy action(:read) do
@@ -56,6 +56,21 @@ end
 | `EveryActionCovered` | uma action não está em `action` nem em `public` |
 | `NoRoleCheck` | uma policy usa `actor_attribute_equals(:role, …)` ou `^actor(:role)` |
 | `RealmMatches` | o realm do bloco não existe na configuração do projeto |
+| `AuthorizerPresent` | o resource tem o bloco mas não usa `Ash.Policy.Authorizer` |
+
+Os ids das regras são `rbac/known-permission`, `rbac/every-action-covered`, `rbac/no-role-check`,
+`rbac/realm-matches` e `rbac/authorizer-present` (`mix hidra.explain <id>`).
+
+Estado em 2026-11-27: `Hidra.Dsl.Permissions` (seção, transformer, `Info` e os cinco verifiers),
+`Hidra.Access.can?/2` e `Checks.Can` implementados e testados com um resource de usuário em ETS
+(`test/hidra/dsl/permissions_test.exs`).
+
+O transformer roda antes dos transformers do `Ash.Policy.Authorizer` (`AddMissingFieldPolicies`,
+`CacheFieldPolicies`), para que as policies geradas entrem no cache de expressões do persister
+`CachePolicyExpressions`. As policies são montadas com `Spark.Dsl.Transformer.build_entity/4`
+sobre a seção `policies` do authorizer (o `Ash.Resource.Builder` não tem helper para policies).
+Documentação seguida: `ash/documentation/topics/advanced/writing-extensions.md` e
+`ash/documentation/topics/security/policies.md`.
 
 O catálogo é configurado uma vez: `config :hidra, permission_catalog: MeuApp.Access.Permission`.
 Com isso, o teste de cobertura do catálogo vira um verifier: permissão que ninguém usa gera
@@ -69,7 +84,7 @@ a validação de realm e a change de papel padrão na criação.
 | Peça | Comportamento |
 |---|---|
 | `can?(actor, permission)` | Lê o papel já carregado no ator. Nunca consulta o banco. Ator sem papel carregado → `false`. |
-| `Checks.Can` | FilterCheck. Em leitura, sem permissão, filtra para zero linhas; em escrita, nega na hora. |
+| `Checks.Can` | `Ash.Policy.SimpleCheck`. Com o `access_type :filter` padrão, uma leitura sem permissão devolve lista vazia e uma escrita é negada (seção Access Type do guia de policies). A lista vazia exige `config :ash, policies: [no_filter_static_forbidden_reads?: false]`; sem ela, o Ash mantém o comportamento antigo e devolve `Forbidden`. O `hidra.install` gera essa linha. |
 | `load_role/1` | Carrega o papel uma vez por fronteira de autorização. |
 | `Hidra.Access.Plug` | Chama `load_role` em toda requisição HTTP (browser e API). |
 | `on_mount :load_role` | Carrega no mount e recarrega a cada `handle_event`. A revogação vale no próximo evento. |
@@ -77,6 +92,15 @@ a validação de realm e a change de papel padrão na criação.
 | `Validations.NoEscalation` | Ninguém concede, a um papel, uma permissão que não tem. Permissões reservadas não vão para papéis editáveis. |
 | `Validations.RoleNotInUse` | Papel atribuído a alguém não pode ser excluído. Conta sem autorização (`authorize?: false`). |
 | Auditoria | `Role` e a action de atribuição com AshPaperTrail, ligados pelo `Hidra.Resource`. |
+
+## Leitura pelo manifest
+
+O que a extensão declara sai do projeto pelo `Ash.Info.Manifest`, não por código próprio que
+varre a DSL ([guia de code generation](../referencias/ash.md)). O Hidra gera o manifest com
+`include_private_actions?: true` e grava, em `custom.hidra` de cada action, a permissão exigida,
+se ela é pública e o realm. Isso alimenta o `mix hidra.info`, os tipos de permissão do front e os
+geradores de admin e páginas. As verificações que cruzam resources (permissão do catálogo que
+nenhuma action usa) rodam sobre o manifest.
 
 A sessão (`GET /api/session`) devolve `permissions` como lista de átomos. O front decide o que
 mostrar com `can()`, e o backend continua sendo quem autoriza ([04](04-front-sveltekit.md)).

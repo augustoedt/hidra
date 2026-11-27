@@ -22,11 +22,11 @@ citá-las no `@moduledoc` ou no campo da regra.
 
 | Área do Hidra | Ash (topics, how-to, DSL) | Extensões |
 |---|---|---|
-| Geradores ([09](../spec/09-geradores.md)) | Development → Generators, Project Structure; Writing Extensions | Igniter (readme, writing generators); `sv` (CLI, community add-ons) |
+| Geradores ([09](../spec/09-geradores.md)) | Development → Generators, Project Structure; Writing Extensions; Advanced → Code Generation (`Ash.Info.Manifest`, `mix ash.manifest.dump`) | Igniter (readme, writing generators); `sv` (CLI, community add-ons) |
 | Resources e domains | Resources → Domains, Attributes, Relationships, Identities, Code Interfaces, Calculations, Aggregates, Embedded Resources; DSL Ash.Resource e Ash.Domain | ash_postgres (migrations, check constraints, foreign keys, custom indexes) |
 | Actions | Actions → todas (read, create, update, destroy, generic, manual); Advanced → Multi-step Actions, Reactor | — |
 | Changes, validations, preparations | Resources → Changes, Validations, Preparations | — |
-| Autorização e RBAC ([02](../spec/02-rbac.md)) | Security → Actors & Authorization, Policies, Sensitive Data; how-to Authorize Access to Resources; DSL Ash.Policy.Authorizer | ash_authentication, ash_authentication_phoenix |
+| Autorização e RBAC ([02](../spec/02-rbac.md)) | Security → Actors & Authorization, Policies, Sensitive Data; how-to Authorize Access to Resources; DSL Ash.Policy.Authorizer; Advanced → Writing Extensions, Code Generation | ash_authentication, ash_authentication_phoenix |
 | Regras de lint ([05](../spec/05-lint-e-check.md)) | Development → Error Handling, Testing; Design Principles; Advanced → Writing Extensions | Credo (escrita de checks); Spark (`Spark.Dsl.Verifier`, `Spark.Test`); Boundary (README, `Boundary`) |
 | API ([03](../spec/03-api.md)) | Reference → Expressions | ash_json_api (rotas, OpenAPI, erros) |
 | Multitenancy ([07](../spec/07-multitenancy.md)) | Advanced → Multitenancy | ash_postgres (multitenancy), ash_oban (`list_tenants`) |
@@ -36,6 +36,13 @@ citá-las no `@moduledoc` ou no campo da regra.
 | Módulos ([10](../spec/10-modulos.md)) | Writing Extensions | ash_storage, ash_oban, ash_state_machine, ash_archival, ash_cloak, ash_money, ash_events, ash_ai |
 | Testes gerados | Development → Testing; how-to Test Resources | — |
 | Concorrência e integrações | how-to Prevent Concurrent Writes, Wrap External APIs; Advanced → Timeouts | — |
+
+## Avaliado e fora por ora
+
+- **Temporal Resources** (`topics/advanced/temporal-resources.md`): experimental, exige
+  PostgreSQL 18; o histórico de papéis fica no PaperTrail. Se um dia entrar, o `load_role` do
+  `Hidra.Access` precisa carregar o ator na mesma data da consulta: o Ash usa os atributos do ator
+  como estão no struct, não "as of".
 
 ## Ao subir a versão do Ash na matriz
 

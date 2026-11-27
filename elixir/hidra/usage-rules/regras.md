@@ -55,3 +55,23 @@ e o `hidra.check` o devolve com o arquivo da rota ou do resource.
 
 A web (`MeuAppWeb`) depende só do módulo raiz do app, que exporta os domains. Chame a code
 interface; não use `%MeuApp.Accounts.User{}` nem `MeuApp.Repo` na web.
+
+## Permissões (`rbac/*`)
+
+O resource declara a permissão de cada action; o Hidra gera as policies.
+
+```elixir
+permissions do
+  realm :internal
+  action :read, :users_read
+  action [:create, :update, :destroy], :users_manage
+  public [:sign_in_with_password]
+end
+```
+
+- Action nova: acrescente ao bloco na mesma mudança (`rbac/every-action-covered`).
+- Permissão nova: `mix hidra.gen.permission` antes de usar (`rbac/known-permission`).
+- Policy escrita à mão é só para escopo (de quais registros). Nunca `actor_attribute_equals(:role, ...)`
+  nem `^actor(:role)` (`rbac/no-role-check`).
+- Na web, para esconder um botão: `Hidra.Access.can?(current_user, :users_manage)`. Quem autoriza
+  continua sendo a policy.
