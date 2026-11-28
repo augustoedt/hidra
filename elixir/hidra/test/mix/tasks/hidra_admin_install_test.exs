@@ -192,6 +192,18 @@ defmodule Mix.Tasks.Hidra.Admin.InstallTest do
       assert content(igniter, "lib/hidra/fixtures/admin.ex") =~ "AshPhoenix"
     end
 
+    test "resource auditado ganha o histórico no detalhe" do
+      igniter =
+        Igniter.compose_task(admin_project(), "hidra.gen.admin", ["Hidra.Fixtures.Admin.Note"])
+
+      assert igniter.issues == []
+
+      show = content(igniter, "lib/test_web/admin/note_live/show.ex")
+      assert show =~ "load: [paper_trail_versions: [:user]]"
+      assert show =~ "Histórico"
+      assert show =~ "UI.changes(version.changes)"
+    end
+
     test "rodar de novo não muda nada" do
       admin_project()
       |> Igniter.compose_task("hidra.gen.admin", [@fixture])

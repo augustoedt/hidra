@@ -12,9 +12,9 @@ defmodule <%= @web %>.Admin.<%= @name %>Live.Show do
   # Registro que o ator não pode ler vem como não encontrado (o Ash não revela que ele existe).
   @impl true
   def mount(%{"id" => id}, _session, socket) do
-    case <%= @domain_short %>.get_<%= @singular %>(id, scope: socket.assigns.current_scope) do
+    case <%= @domain_short %>.get_<%= @singular %>(id, <%= if @audit?, do: "load: [paper_trail_versions: [:user]], ", else: "" %>scope: socket.assigns.current_scope) do
       {:ok, record} ->
-        {:ok, assign(socket, record: record, page_title: "<%= @title %>")}
+        {:ok, assign(socket, record: record, <%= if @audit?, do: "versions: versions(record), ", else: "" %>page_title: "<%= @title %>")}
 
       {:error, _error} ->
         {:ok,
@@ -24,7 +24,12 @@ defmodule <%= @web %>.Admin.<%= @name %>Live.Show do
     end
   end
 
-  @impl true
+<%= if @audit? do %>  # Histórico da auditoria (AshPaperTrail), do mais recente para o mais antigo. Quem fez aparece
+  # só para quem pode ler contas.
+  defp versions(record),
+    do: Enum.sort_by(record.paper_trail_versions, & &1.version_inserted_at, {:desc, DateTime})
+
+<% end %>  @impl true
   def render(assigns) do
     ~H"""
     <UI.admin_shell
@@ -50,7 +55,17 @@ defmodule <%= @web %>.Admin.<%= @name %>Live.Show do
           <dd>{UI.value(@record.<%= field.name %>)}</dd>
         </div>
 <% end %>      </dl>
-    </UI.admin_shell>
+<%= if @audit? do %>      <section class="flex flex-col gap-2">
+        <h2 class="text-sm font-semibold">Histórico</h2>
+        <UI.empty :if={@versions == []} title="Sem histórico" />
+        <UI.table :if={@versions != []} id="versions" rows={@versions}>
+          <:col :let={version} label="Quando">{UI.value(version.version_inserted_at)}</:col>
+          <:col :let={version} label="Ação">{version.version_action_name}</:col>
+          <:col :let={version} label="Quem">{(version.user && version.user.email) || "—"}</:col>
+          <:col :let={version} label="Mudanças">{UI.changes(version.changes)}</:col>
+        </UI.table>
+      </section>
+<% end %>    </UI.admin_shell>
     """
   end
 end

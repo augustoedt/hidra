@@ -240,10 +240,19 @@ defmodule <%= @web %>.Admin.Components do
   def value(true), do: "Sim"
   def value(false), do: "Não"
   def value(value) when is_list(value), do: Enum.map_join(value, ", ", &value/1)
+  def value(%DateTime{} = value), do: Calendar.strftime(value, "%d/%m/%Y %H:%M:%S UTC")
+  def value(%NaiveDateTime{} = value), do: Calendar.strftime(value, "%d/%m/%Y %H:%M:%S")
+  def value(%Date{} = value), do: Calendar.strftime(value, "%d/%m/%Y")
 
   def value(value) do
     if String.Chars.impl_for(value), do: to_string(value), else: inspect(value)
   end
+
+  @doc "Mudanças de uma versão da auditoria (`changes` do AshPaperTrail): `campo: valor; ...`."
+  def changes(changes) when is_map(changes) and map_size(changes) > 0,
+    do: changes |> Enum.sort() |> Enum.map_join("; ", fn {field, value} -> "#{field}: #{value(value)}" end)
+
+  def changes(_changes), do: "—"
 
   @doc """
   Texto curto de um erro do Ash para o flash: a mensagem de cada erro interno (por exemplo "papel

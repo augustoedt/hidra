@@ -128,6 +128,7 @@ if Code.ensure_loaded?(Igniter) do
            title: igniter.args.options[:nav] || humanize(plural),
            path: "/admin/" <> String.replace(plural, "_", "-"),
            read_permission: permission(resource, :read),
+           audit?: AshPaperTrail.Resource in Spark.extensions(resource),
            create_permission: permission(resource, :create),
            columns: columns(resource),
            form_fields: form_fields(resource)

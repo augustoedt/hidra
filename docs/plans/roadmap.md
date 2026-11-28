@@ -6,7 +6,7 @@
 - **Fase atual:** 4, em andamento.
 - **Ordem de execução:** 1, 2, **3 (usuários e permissões)**, 4, 5, 2b, 5b, 6. Criação de
   usuários vem primeiro; tenancy e módulos de integração vêm depois.
-- **Próximo passo:** fase 4, parte 4: admin LiveView, tela de papéis e auditoria com AshPaperTrail.
+- **Próximo passo:** fase 4, parte 5: `hidra.new` (monorepo, Boundary) e Boundary pelo `hidra.install`.
 - **Gate:** cada fase só começa com a anterior validada pelos testes de integração do pacote
   (projetos gerados no próprio teste).
 - **Proibido sem aprovação:** publicar pacotes.
@@ -106,8 +106,8 @@ Validação: `mix hidra.new` gera os dois modos de `--admin` com um e com dois r
 
 Partes: (1) categoria `own` no bloco `permissions`; (2) geradores base, `hidra.gen --list` e
 `hidra.plan`; (3) `hidra.openapi`; (4) admin LiveView, tela de papéis e auditoria com AshPaperTrail;
-(5) `hidra.new` e Boundary. Andamento (2026-11-27): partes 1, 2 e 3 concluídas; na parte 4, o shell do admin, o `hidra.gen.admin` e as telas de papéis e de contas estão prontos
-([08](../spec/08-admin.md#estado-2026-11-27)), falta a auditoria; o que a parte 2 deixou de fora está em
+(5) `hidra.new` e Boundary. Andamento (2026-11-27): partes 1, 2 e 3 concluídas; parte 4 concluída (shell do admin, `hidra.gen.admin`, telas de papéis e de contas e auditoria com
+`hidra.gen.audit`, [08](../spec/08-admin.md#estado-2026-11-27)); falta a parte 5; o que a parte 2 deixou de fora está em
 [09](../spec/09-geradores.md#estado-2026-11-27).
 
 ## Fase 5 — Front

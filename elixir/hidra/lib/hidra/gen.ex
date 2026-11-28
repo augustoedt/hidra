@@ -36,6 +36,19 @@ defmodule Hidra.Gen do
       ]
     },
     %{
+      name: "audit",
+      task: Mix.Tasks.Hidra.Gen.Audit,
+      requires: [
+        "o resource existe",
+        "ash_paper_trail instalado (mix igniter.install ash_paper_trail)"
+      ],
+      generates: [
+        "AshPaperTrail no resource (changes_only, ator, segredo redigido, leitura pela do registro)",
+        "AshPaperTrail.Domain com include_versions? no domain",
+        "teste de auditoria"
+      ]
+    },
+    %{
       name: "admin",
       task: Mix.Tasks.Hidra.Gen.Admin,
       requires: [

@@ -38,8 +38,19 @@ Prontas também as telas de papéis (`/admin/roles`, com `roles_manage`: permiss
 área, papel com permissão reservada fora da edição, built-in fora da exclusão, papel em uso
 recusado com o motivo) e de contas (`/admin/accounts`, com `users_read`: lista por realm e, com
 `can_assign_user_role?`, seletor dos papéis do realm). O `hidra.admin.install` as acrescenta também
-a um admin gerado antes delas. Ainda não: o histórico do PaperTrail, o
-`hidra.gen.admin.eject`, as regras `admin/*` e o modo `api` (fase 5).
+a um admin gerado antes delas.
+
+Auditoria: `mix hidra.gen.audit Dominio.Resource` liga o AshPaperTrail no resource
+(`changes_only`, nome da action, timestamps ignorados, `sensitive_attributes :redact`,
+`belongs_to_actor :user`, `apply_can_read_policy? true` para o histórico seguir a leitura do
+registro, e `reference_source? false` para o histórico sobreviver à exclusão) e no domain
+(`include_versions? true`), e gera o teste. O `hidra.gen.admin` de um resource auditado põe o
+histórico no detalhe: quando, action, quem (para quem lê contas) e o que mudou. O atributo
+sensível aparece como `REDACTED` em toda versão, mesmo sem mudar (comportamento do AshPaperTrail).
+Um detalhe gerado antes da auditoria não ganha o histórico sozinho: apague o `show.ex` e rode o
+`hidra.gen.admin` de novo.
+
+Ainda não: o `hidra.gen.admin.eject`, as regras `admin/*` e o modo `api` (fase 5).
 
 ## O que o template define
 

@@ -92,7 +92,7 @@ defmodule Hidra.Integration.HidraAdminTest do
     assert out =~ ~r/\d+ tests, 0 failures/
   end
 
-  test "hidra.gen.admin: resource gerado, telas, rotas e os testes gerados passam" do
+  test "hidra.gen.admin e hidra.gen.audit: telas, histórico e os testes gerados passam" do
     {out, 0} =
       mix([
         "hidra.gen.resource",
@@ -103,6 +103,12 @@ defmodule Hidra.Integration.HidraAdminTest do
       ])
 
     refute out =~ "issue", out
+
+    {out, 0} = mix(["igniter.install", "ash_paper_trail", "--yes"])
+    refute out =~ "Issues", out
+    {out, 0} = mix(["hidra.gen.audit", "Invitations.Invitation", "--yes"])
+    refute out =~ "Issues", out
+
     use_ets("lib/integration_admin/invitations/invitation.ex")
     {_out, 0} = mix(["compile"])
 
@@ -121,6 +127,19 @@ defmodule Hidra.Integration.HidraAdminTest do
 
     assert status == 0, out
     assert out =~ "3 tests, 0 failures"
+
+    show = File.read!(Path.join(@root, "lib/integration_admin_web/admin/invitation_live/show.ex"))
+    assert show =~ "paper_trail_versions"
+
+    {out, status} =
+      System.cmd("mix", ["test", "test/integration_admin/invitations/invitation_audit_test.exs"],
+        cd: @root,
+        stderr_to_stdout: true,
+        env: [{"MIX_ENV", "test"}]
+      )
+
+    assert status == 0, out
+    assert out =~ "1 test, 0 failures"
 
     before = snapshot()
     {_out, 0} = mix(["hidra.gen.admin", "Invitations.Invitation", "--nav", "Convites", "--yes"])

@@ -34,7 +34,8 @@ defmodule Hidra.MixProject do
       {:phoenix_live_view, "~> 1.0", optional: true},
       {:ash_authentication, "~> 4.15", optional: true},
       {:simple_sat, "~> 0.1", only: :test},
-      {:open_api_spex, "~> 3.16", only: :test}
+      {:open_api_spex, "~> 3.16", only: :test},
+      {:ash_paper_trail, "~> 0.8", only: :test}
     ]
   end
 

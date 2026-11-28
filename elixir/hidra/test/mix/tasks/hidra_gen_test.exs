@@ -129,7 +129,7 @@ defmodule Mix.Tasks.Hidra.GenTest do
     @tag :tmp_dir
     test "hidra.gen lista os geradores com flags e pré-condições" do
       names = Enum.map(Hidra.Gen.list(), & &1.name)
-      assert names == ~w(domain resource action admin permission)
+      assert names == ~w(domain resource action audit admin permission)
 
       {:ok, action} = Hidra.Gen.fetch("action")
       assert %{args: [%{name: :resource}, %{name: :name}]} = action
@@ -195,6 +195,59 @@ defmodule Mix.Tasks.Hidra.GenTest do
                failed.issues,
                &(&1 =~ "passo 1 (action) falhou: Test.Nada.Aqui não existe")
              )
+    end
+  end
+
+  describe "hidra.gen.audit" do
+    @audit_mix String.replace(
+                 @mix_exs,
+                 ~s({:simple_sat, "~> 0.1"}),
+                 ~s({:simple_sat, "~> 0.1"}, {:ash_paper_trail, "~> 0.8"})
+               )
+
+    defp audit_project do
+      test_project(files: %{"mix.exs" => @audit_mix})
+      |> Igniter.compose_task("hidra.install", ["--yes"])
+      |> Igniter.compose_task("hidra.gen.resource", [
+        "Invitations.Invitation",
+        "--attrs",
+        "email:string"
+      ])
+      |> apply_igniter!()
+    end
+
+    test "liga o AshPaperTrail no resource e no domain e gera o teste" do
+      igniter =
+        Igniter.compose_task(audit_project(), "hidra.gen.audit", ["Invitations.Invitation"])
+
+      assert igniter.issues == []
+
+      resource = compact(igniter, "lib/test/invitations/invitation.ex")
+      assert resource =~ "AshPaperTrail.Resource"
+      assert resource =~ "change_tracking_mode:changes_only"
+      assert resource =~ "sensitive_attributes:redact"
+      assert resource =~ "apply_can_read_policy?true"
+      assert resource =~ "belongs_to_actor:user,Test.Accounts.User,domain:Test.Accounts"
+
+      domain = compact(igniter, "lib/test/invitations.ex")
+      assert domain =~ "AshPaperTrail.Domain"
+      assert domain =~ "include_versions?true"
+
+      assert_creates(igniter, "test/test/invitations/invitation_audit_test.exs")
+    end
+
+    test "rodar de novo não muda nada" do
+      audit_project()
+      |> Igniter.compose_task("hidra.gen.audit", ["Invitations.Invitation"])
+      |> apply_igniter!()
+      |> Igniter.compose_task("hidra.gen.audit", ["Invitations.Invitation"])
+      |> assert_unchanged()
+    end
+
+    test "sem ash_paper_trail, diz o que instalar" do
+      igniter = Igniter.compose_task(project(), "hidra.gen.audit", ["Invitations.Invitation"])
+      assert [issue] = igniter.issues
+      assert issue =~ "mix igniter.install ash_paper_trail"
     end
   end
 end

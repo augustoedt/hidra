@@ -70,6 +70,8 @@ end
 ```
 
 - Action nova: acrescente ao bloco na mesma mudança (`rbac/every-action-covered`).
+- Auditoria de um resource: `mix hidra.gen.audit Dominio.Resource --yes` (antes do
+  `hidra.gen.admin`, para o detalhe sair com o histórico).
 - Tela do admin para um resource: `mix hidra.gen.admin Dominio.Resource --yes` depois de compilar
   (não no mesmo `hidra.plan` que cria o resource).
 - Admin LiveView: páginas com `alias MeuAppWeb.Admin.Components, as: UI` (`<UI.button>`), dentro
