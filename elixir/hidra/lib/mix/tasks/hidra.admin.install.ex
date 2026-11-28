@@ -127,7 +127,7 @@ if Code.ensure_loaded?(Igniter) do
       |> Gen.add_nav_item(
         Module.concat(ctx.web, "Admin.Nav"),
         "/admin/roles",
-        ~s(%{label: "Papéis", path: "/admin/roles", permission: :roles_manage, group: "Acesso"})
+        ~s(%{label: "Perfis de acesso", path: "/admin/roles", permission: :roles_manage, group: "Acesso"})
       )
       |> Gen.add_nav_item(
         Module.concat(ctx.web, "Admin.Nav"),
@@ -196,6 +196,7 @@ if Code.ensure_loaded?(Igniter) do
         {"nav.ex.eex", path.("Admin.Nav")},
         {"dashboard_live.ex.eex", path.("Admin.DashboardLive")},
         {"no_access_live.ex.eex", path.("Admin.NoAccessLive")},
+        {"realms.ex.eex", path.("Admin.Realms")},
         {"admin.css.eex", "assets/css/admin.css"}
       ]
       |> Enum.reduce(igniter, fn {template, path}, igniter ->

@@ -60,6 +60,7 @@ ADRs: uma decisão por arquivo, com contexto, consequências e como verificar.
 - [0016](decisions/0016-authorize-always-e-ator-de-sistema.md): ator de sistema e bypass das permissões reservadas (o `authorize :always` foi revisto).
 - [0017](decisions/0017-autenticacao-senha-e-google.md): autenticação por senha e Google; actions de login como `internal`; auto-cadastro pelo Google só no realm `client`.
 - [0018](decisions/0018-admin-liveview-acesso-e-componentes.md): admin LiveView com `admin_access`, saída sem acesso, `web_permissions` e componentes por alias.
+- [0019](decisions/0019-nomes-de-realms-e-termos-do-admin.md): realms `backoffice` e `product`; termos do admin (Perfil de acesso, Aplicação, Criação/Edição).
 
 ## `referencias/`
 

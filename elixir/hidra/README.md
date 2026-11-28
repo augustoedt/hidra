@@ -45,7 +45,7 @@ lista vazia), e policies precisam de um SAT solver
 
 ## Comandos
 
-- `mix hidra.install [--realms internal,client] [--auth password,google] --yes`: contas, papéis,
+- `mix hidra.install [--realms backoffice,product] [--auth password,google] --yes`: contas, papéis,
   permissões, scope e plug num projeto Phoenix/Ash (precisa do `igniter` nas deps de dev)
 
 - `mix hidra.check [--changed] [--format json] [--only a,b] [--skip a,b]`

@@ -60,7 +60,7 @@ regra `tenant/global-needs-policy`.
 
 ## Fase 3 — Usuários e permissões (próxima)
 
-Entrega: a criação de usuários do framework. `mix hidra.install --realms internal,client` gera as
+Entrega: a criação de usuários do framework. `mix hidra.install --realms backoffice,product` gera as
 contas sobre o AshAuthentication (um `User` e um perfil por realm, [ADR 0015](../decisions/0015-usuario-unico-com-perfil-por-realm.md), `Role`, catálogo de
 permissões, seed dos papéis built-in), mais `Hidra.Dsl.Permissions`, `Hidra.Dsl.Account` e o
 runtime `Hidra.Access` ([02](../spec/02-rbac.md)). Antes, decidir por

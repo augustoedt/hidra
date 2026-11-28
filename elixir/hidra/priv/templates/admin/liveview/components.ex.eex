@@ -212,7 +212,7 @@ defmodule <%= @web %>.Admin.Components do
         <thead class="border-b border-border bg-muted/50 text-left text-muted-foreground">
           <tr>
             <th :for={col <- @col} class="h-10 px-3 font-medium">{col[:label]}</th>
-            <th :if={@action != []} class="h-10 px-3"><span class="sr-only">Ações</span></th>
+            <th :if={@action != []} class="h-10 px-3 text-right font-medium">Ações</th>
           </tr>
         </thead>
         <tbody>
@@ -248,11 +248,26 @@ defmodule <%= @web %>.Admin.Components do
     if String.Chars.impl_for(value), do: to_string(value), else: inspect(value)
   end
 
-  @doc "Mudanças de uma versão da auditoria (`changes` do AshPaperTrail): `campo: valor; ...`."
-  def changes(changes) when is_map(changes) and map_size(changes) > 0,
-    do: changes |> Enum.sort() |> Enum.map_join("; ", fn {field, value} -> "#{field}: #{value(value)}" end)
+  @doc """
+  Mudanças de uma versão da auditoria (`changes` do AshPaperTrail): `Campo: valor; ...`, com os
+  rótulos dos campos (`%{"note" => "Nota"}`).
+  """
+  def changes(changes, labels \\ %{})
 
-  def changes(_changes), do: "—"
+  def changes(changes, labels) when is_map(changes) and map_size(changes) > 0 do
+    changes
+    |> Enum.map(fn {field, value} -> {labels[to_string(field)] || to_string(field), value} end)
+    |> Enum.sort()
+    |> Enum.map_join("; ", fn {field, value} -> "#{field}: #{value(value)}" end)
+  end
+
+  def changes(_changes, _labels), do: "—"
+
+  @doc "Nome do evento no histórico: Criação, Edição, Exclusão (pelo tipo da action)."
+  def event(:create), do: "Criação"
+  def event(:update), do: "Edição"
+  def event(:destroy), do: "Exclusão"
+  def event(other), do: other |> to_string() |> String.capitalize()
 
   @doc """
   Texto curto de um erro do Ash para o flash: a mensagem de cada erro interno (por exemplo "papel

@@ -35,12 +35,12 @@ defmodule Mix.Tasks.Hidra.InstallTest do
     |> assert_creates("lib/test/access/role.ex")
     |> assert_creates("lib/test/access/seeds.ex")
     |> assert_creates("lib/test/scope.ex")
-    |> assert_creates("lib/test/accounts/internal_profile.ex")
-    |> assert_creates("lib/test/accounts/client_profile.ex")
+    |> assert_creates("lib/test/accounts/backoffice_profile.ex")
+    |> assert_creates("lib/test/accounts/product_profile.ex")
 
     config = content(igniter, "config/config.exs")
     assert config =~ "permission_catalog: Test.Access.Permission"
-    assert config =~ "realms: [:internal, :client]"
+    assert config =~ "realms: [:backoffice, :product]"
     assert config =~ "base_resources: [Hidra.Resource]"
     assert config =~ "no_filter_static_forbidden_reads?: false"
     assert config =~ "redact_sensitive_values_in_errors?: true"
@@ -70,13 +70,13 @@ defmodule Mix.Tasks.Hidra.InstallTest do
     assert permissions =~ "internal"
     assert permissions =~ ~r/own\(?\[:change_password\]/
 
-    profile = install() |> content("lib/test/accounts/client_profile.ex")
+    profile = install() |> content("lib/test/accounts/product_profile.ex")
     assert profile =~ ~r/own\(?\[:read, :update\], via: :user/
   end
 
-  test "o auto-cadastro cria a conta no realm client, com perfil" do
+  test "o auto-cadastro cria a conta no realm product, com perfil" do
     user = install() |> content("lib/test/accounts/user.ex")
-    assert user =~ "set_attribute(:realm, :client)"
+    assert user =~ "set_attribute(:realm, :product)"
     assert user =~ "Hidra.Account.Changes.ManageProfile"
   end
 

@@ -15,7 +15,7 @@ if Code.ensure_loaded?(Igniter) do
       * `use Hidra.Resource` (authorizer e bloco `permissions` ligados);
       * as permissões `<plural>_read` e `<plural>_manage` no catálogo (`--permissions` troca o
         prefixo);
-      * o bloco `permissions` (`realm`, com `--realm`, padrão `internal`);
+      * o bloco `permissions` (`realm`, com `--realm`, padrão o primeiro de `config :hidra, :realms`);
       * a code interface no domain: `list_<plural>`, `get_<singular>` (por id), `create_`,
         `update_` e `destroy_<singular>`;
       * o teste de acesso em `test/<app>/<domain>/<singular>_test.exs`, com entradas geradas
@@ -57,7 +57,7 @@ if Code.ensure_loaded?(Igniter) do
       domain = resource |> Module.split() |> Enum.drop(-1) |> Module.concat()
       {plural, singular} = Gen.names(resource)
       prefix = igniter.args.options[:permissions] || plural
-      realm = String.to_atom(igniter.args.options[:realm] || "internal")
+      realm = String.to_atom(igniter.args.options[:realm] || "backoffice")
       read = :"#{prefix}_read"
       manage = :"#{prefix}_manage"
 

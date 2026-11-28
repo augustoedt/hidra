@@ -14,7 +14,7 @@ defmodule Hidra.AuditTest do
     user =
       Ash.Seed.seed!(User, %{
         email: "a#{System.unique_integer([:positive])}@x.com",
-        realm: :internal
+        realm: :backoffice
       })
 
     Map.put(user, :role, %{permissions: permissions})

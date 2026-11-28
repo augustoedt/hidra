@@ -52,6 +52,9 @@ Um detalhe gerado antes da auditoria não ganha o histórico sozinho: apague o `
 
 Ainda não: o `hidra.gen.admin.eject`, as regras `admin/*` e o modo `api` (fase 5).
 
+Nomes na interface (perfil de acesso, aplicação, abas de contas, histórico, rótulos de campo):
+[ADR 0019](../decisions/0019-nomes-de-realms-e-termos-do-admin.md).
+
 ## O que o template define
 
 ### Shell (gerado uma vez pelo `hidra.install`)

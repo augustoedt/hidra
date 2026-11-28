@@ -2,6 +2,7 @@
 
 - **Data:** 2026-11-27
 - **Status:** aceita (especificação)
+- **Vigente hoje:** a decisão vale; os realms padrão passaram a `backoffice` e `product`, e os perfis a `BackofficeProfile` e `ProductProfile` ([ADR 0019](0019-nomes-de-realms-e-termos-do-admin.md)). O texto abaixo já usa os nomes novos.
 
 ## Contexto
 
@@ -23,14 +24,14 @@ era usado na prática para separar administradores de usuários comuns.
 - `MeuApp.Accounts.User` é o único resource de autenticação (AshAuthentication, tokens), com
   `realm`, `role_id` e os campos comuns (email, nome, status).
 - Cada realm tem um perfil próprio com os campos daquele tipo de conta, por exemplo
-  `MeuApp.Accounts.InternalProfile` e `MeuApp.Accounts.ClientProfile`, cada um com
+  `MeuApp.Accounts.BackofficeProfile` e `MeuApp.Accounts.ProductProfile`, cada um com
   `belongs_to :user` e identity única em `user_id`.
 - `Hidra.Dsl.Account` gera a parte repetitiva a partir do que o resource declara:
 
   ```elixir
   account do
-    profile :internal, MeuApp.Accounts.InternalProfile
-    profile :client, MeuApp.Accounts.ClientProfile
+    profile :backoffice, MeuApp.Accounts.BackofficeProfile
+    profile :product, MeuApp.Accounts.ProductProfile
   end
   ```
 
@@ -40,7 +41,7 @@ era usado na prática para separar administradores de usuários comuns.
   `after_action` com o ator de sistema, depois que o usuário foi criado e autorizado: um
   `manage_relationship` aninhado cairia nas policies do perfil, e o contexto do login do
   AshAuthentication não chega até ele (conferido no projeto gerado, 2026-11-27).
-- `--realms` lista os realms gerados (padrão `internal,client`). Cada realm tem o próprio perfil e
+- `--realms` lista os realms gerados (padrão `backoffice,product`). Cada realm tem o próprio perfil e
   os próprios papéis.
 
 ## Consequências
@@ -58,6 +59,6 @@ era usado na prática para separar administradores de usuários comuns.
 
 ## Como verificar
 
-- O teste do `hidra.install --realms internal,client` gera um `User`, os dois perfis e o cálculo
+- O teste do `hidra.install --realms backoffice,product` gera um `User`, os dois perfis e o cálculo
   `profile`, e cria uma conta de cada realm com o perfil certo.
 - Criar uma conta com o perfil de outro realm falha na validação.

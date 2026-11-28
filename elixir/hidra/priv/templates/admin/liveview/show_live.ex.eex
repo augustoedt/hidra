@@ -24,7 +24,10 @@ defmodule <%= @web %>.Admin.<%= @name %>Live.Show do
     end
   end
 
-<%= if @audit? do %>  # Histórico da auditoria (AshPaperTrail), do mais recente para o mais antigo. Quem fez aparece
+<%= if @audit? do %>  # Rótulos dos campos no histórico (o mesmo do detalhe).
+  defp labels, do: <%= inspect(Map.new(@columns, &{to_string(&1.name), &1.label})) %>
+
+  # Histórico da auditoria (AshPaperTrail), do mais recente para o mais antigo. Quem fez aparece
   # só para quem pode ler contas.
   defp versions(record),
     do: Enum.sort_by(record.paper_trail_versions, & &1.version_inserted_at, {:desc, DateTime})
@@ -60,9 +63,9 @@ defmodule <%= @web %>.Admin.<%= @name %>Live.Show do
         <UI.empty :if={@versions == []} title="Sem histórico" />
         <UI.table :if={@versions != []} id="versions" rows={@versions}>
           <:col :let={version} label="Quando">{UI.value(version.version_inserted_at)}</:col>
-          <:col :let={version} label="Ação">{version.version_action_name}</:col>
+          <:col :let={version} label="Ação">{UI.event(version.version_action_type)}</:col>
           <:col :let={version} label="Quem">{(version.user && version.user.email) || "—"}</:col>
-          <:col :let={version} label="Mudanças">{UI.changes(version.changes)}</:col>
+          <:col :let={version} label="Mudanças">{UI.changes(version.changes, labels())}</:col>
         </UI.table>
       </section>
 <% end %>    </UI.admin_shell>

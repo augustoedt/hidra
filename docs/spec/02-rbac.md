@@ -11,7 +11,7 @@ ecossistema comparadas em [10](10-modulos.md#permissões-por-que-uma-extensão-p
 | **Papel** | resource `MeuApp.Access.Role` no banco: `key`, `name`, `realm`, `permissions`, `built_in?` | Gerador; os papéis built-in vêm de seed idempotente (upsert pela `key`) |
 | **Atribuição** | `belongs_to :role` na conta (um papel por conta) | Extensão (atributo e relacionamento) |
 | **Escopo** | atributo da conta (`tenant_id`, `assigned_organization_ids`) e policy própria | Projeto |
-| **Realm** | `:internal`, `:client`… Um papel só pode ser atribuído a uma conta do mesmo realm. Cada realm tem um perfil próprio | Flag `--realms` ([ADR 0015](../decisions/0015-usuario-unico-com-perfil-por-realm.md)) |
+| **Realm** | `:backoffice` (equipe interna, StaffUser), `:product` (usuários do produto, ProductUser)… Um papel só pode ser atribuído a uma conta do mesmo realm. Cada realm tem um perfil próprio | Flag `--realms` ([ADR 0015](../decisions/0015-usuario-unico-com-perfil-por-realm.md)) |
 
 Com `--tenancy attribute`, o tenant é o escopo principal, e os papéis editáveis passam a ser por
 tenant ([07](07-multitenancy.md#rbac-com-tenancy)).
@@ -27,7 +27,7 @@ Em cada resource (aqui, o próprio `User`):
 use Hidra.Resource, domain: MeuApp.Accounts
 
 permissions do
-  realm :internal
+  realm :backoffice
   action :read, :users_read
   action [:create, :update], :users_manage
   public [:sign_in_with_password]     # actions sem permissão, declaradas de forma explícita
@@ -102,7 +102,7 @@ anônima nunca é atômica (guia Changes).
 
 No `User`, a extensão `Hidra.Dsl.Account` adiciona `realm`, `role_id`, o relacionamento com `Role`,
 a validação de realm e a change de papel padrão na criação. A partir dos perfis declarados
-(`account do profile :internal, InternalProfile end`), gera um `has_one` por perfil, o cálculo
+(`account do profile :backoffice, BackofficeProfile end`), gera um `has_one` por perfil, o cálculo
 `profile` (`Ash.Type.Union`) e a validação de que o perfil é o do realm da conta ([ADR 0015](../decisions/0015-usuario-unico-com-perfil-por-realm.md)).
 
 ## Runtime `Hidra.Access`
@@ -138,7 +138,7 @@ mostrar com `can()`, e o backend continua sendo quem autoriza ([04](04-front-sve
 
 ## Gerado uma vez pelo `hidra.install`
 
-Implementado em 2026-11-27 (`mix hidra.install --realms internal,client --auth password,google --yes`):
+Implementado em 2026-11-27 (`mix hidra.install --realms backoffice,product --auth password,google --yes`):
 
 - config: `:hidra` (catálogo e realms), `base_resources: [Hidra.Resource]`, as configs do Ash que o
   RBAC exige, `redact_sensitive_values_in_errors?: true` (senha e token fora das mensagens de erro)
@@ -154,8 +154,8 @@ Implementado em 2026-11-27 (`mix hidra.install --realms internal,client --auth p
   idempotente); no `User`, `Hidra.Dsl.Account` e `Hidra.Dsl.Permissions`, com as actions de login
   em `internal`: as do fonte e as que o AshAuthentication cria na compilação (`confirm`,
   `log_out_everywhere`, `sign_in_with_remember_me`);
-- um perfil por realm (`InternalProfile`, `ClientProfile`), com o auto-cadastro sempre no realm
-  `client` e o perfil criado vazio;
+- um perfil por realm (`BackofficeProfile`, `ProductProfile`), com o auto-cadastro sempre no realm
+  `product` e o perfil criado vazio;
 - com `--auth google`: estratégia, `UserIdentity`, `register_with_google` em `internal`,
   `hashed_password` aceitando nulo e os segredos lidos do ambiente;
 - com router Phoenix, o `Hidra.Access.Plug` nas pipelines `:browser` e `:api` (com vários

@@ -6,13 +6,13 @@ if Code.ensure_loaded?(Igniter) do
     Instala as contas e o RBAC do Hidra (fase 3 do roadmap): papéis, permissões, usuário único com
     perfil por realm e autenticação.
 
-        mix hidra.install --realms internal,client --auth password,google --yes
+        mix hidra.install --realms backoffice,product --auth password,google --yes
         mix hidra.install --dry-run                  # mostra o diff sem gravar
 
     ## Opções
 
-      * `--realms` — tipos de conta (padrão `internal,client`). Cada um ganha um perfil
-        (`<Realm>Profile`) e um papel padrão (`member`). O realm `client` é o do auto-cadastro.
+      * `--realms` — tipos de conta (padrão `backoffice,product`). Cada um ganha um perfil
+        (`<Realm>Profile`) e um papel padrão (`member`). O realm `product` é o do auto-cadastro.
       * `--auth` — estratégias (padrão `password`). Aceita `password` e `google`. `apple` é
         recusado até o AshAuthentication aceitar o `assent` corrigido (ADR 0017).
       * `--yes` e `--dry-run` — do Igniter.
@@ -68,7 +68,7 @@ if Code.ensure_loaded?(Igniter) do
     def igniter(igniter) do
       # Os padrões ficam aqui: o Igniter entrega `[]` para opção `:csv` ausente.
       realms =
-        igniter |> option(:realms, ["internal", "client"]) |> Enum.map(&String.to_atom/1)
+        igniter |> option(:realms, ["backoffice", "product"]) |> Enum.map(&String.to_atom/1)
 
       auth = option(igniter, :auth, ["password"])
 
@@ -299,7 +299,7 @@ if Code.ensure_loaded?(Igniter) do
       end
 
       permissions do
-        realm :internal
+        realm :backoffice
         # Ver os papéis basta `users_read`: a tela de contas mostra e atribui papéis.
         action :read, :users_read
         action [:read, :create, :update, :destroy], :roles_manage
@@ -327,7 +327,7 @@ if Code.ensure_loaded?(Igniter) do
         actor = Hidra.Access.system_actor()
 
         roles =
-          [%{key: :owner, realm: :internal, name: "Dono", permissions: [:internal_owner]}] ++
+          [%{key: :owner, realm: :backoffice, name: "Dono", permissions: [:internal_owner]}] ++
             Enum.map(@realms, &%{key: :member, realm: &1, name: "Membro", permissions: []})
 
         for attrs <- roles, attrs.realm in @realms, not exists?(attrs, actor) do
@@ -397,7 +397,7 @@ if Code.ensure_loaded?(Igniter) do
     end
 
     # Google (ADR 0017): estratégia, `UserIdentity` (vínculo por iss/sub), `register_with_google`
-    # e os segredos lidos do ambiente. Só o realm `client` nasce pelo Google (mudança global de
+    # e os segredos lidos do ambiente. Só o realm `product` nasce pelo Google (mudança global de
     # realm em `add_signup_changes`).
     defp maybe_google(igniter, _ctx, false, _password?), do: igniter
 
@@ -558,12 +558,12 @@ if Code.ensure_loaded?(Igniter) do
       """)
     end
 
-    # O auto-cadastro (senha e Google) cria a conta no realm `client`, com o perfil vazio do realm
+    # O auto-cadastro (senha e Google) cria a conta no realm `product`, com o perfil vazio do realm
     # (ADR 0017). Global, para não editar as actions geradas pelo AshAuthentication.
     defp add_signup_changes(igniter, ctx) do
-      if :client in ctx.realms do
+      if :product in ctx.realms do
         add_block_once(igniter, ctx.user, :changes, """
-        change set_attribute(:realm, :client),
+        change set_attribute(:realm, :product),
           on: [:create],
           where: [action_is([:register_with_password, :register_with_google])]
 
@@ -581,7 +581,7 @@ if Code.ensure_loaded?(Igniter) do
       {reads, writes} = Enum.split_with(rest, &(&1 == :read))
 
       lines =
-        ["realm :internal"] ++
+        ["realm :backoffice"] ++
           Enum.map(reads, &"action #{inspect(&1)}, :users_read") ++
           if(writes == [], do: [], else: ["action #{inspect(writes)}, :users_manage"]) ++
           if(internal == [], do: [], else: ["internal #{inspect(internal)}"]) ++
@@ -681,18 +681,18 @@ if Code.ensure_loaded?(Igniter) do
 
         defp role!(attrs) do
           #{role}
-          |> Ash.Changeset.for_create(:create, Map.put_new(attrs, :realm, :internal), actor: @system)
+          |> Ash.Changeset.for_create(:create, Map.put_new(attrs, :realm, :backoffice), actor: @system)
           |> Ash.create!()
         end
 
         defp role(key) do
           #{role}
-          |> Ash.Query.filter(key == ^key and realm == :internal)
+          |> Ash.Query.filter(key == ^key and realm == :backoffice)
           |> Ash.read_one!(actor: @system)
         end
 
         defp user!(email, role) do
-          Ash.Seed.seed!(#{user}, %{email: email, realm: :internal, role_id: role.id#{password}})
+          Ash.Seed.seed!(#{user}, %{email: email, realm: :backoffice, role_id: role.id#{password}})
         end
 
         defp actor(permissions), do: %{id: Ash.UUID.generate(), role: %{permissions: permissions}}
@@ -718,7 +718,7 @@ if Code.ensure_loaded?(Igniter) do
                    #{role}
                    |> Ash.Changeset.for_create(
                      :create,
-                     %{key: :fake_owner, realm: :internal, permissions: [:internal_owner]},
+                     %{key: :fake_owner, realm: :backoffice, permissions: [:internal_owner]},
                      actor: @system
                    )
                    |> Ash.create()

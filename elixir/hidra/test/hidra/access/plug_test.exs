@@ -20,14 +20,16 @@ defmodule Hidra.Access.PlugTest do
       Role
       |> Ash.Changeset.for_create(
         :create,
-        %{key: :member, realm: :internal, permissions: [:users_read], built_in?: true},
+        %{key: :member, realm: :backoffice, permissions: [:users_read], built_in?: true},
         actor: @system
       )
       |> Ash.create!()
 
     user =
       User
-      |> Ash.Changeset.for_create(:create, %{email: "p@x.com", realm: :internal}, actor: @system)
+      |> Ash.Changeset.for_create(:create, %{email: "p@x.com", realm: :backoffice},
+        actor: @system
+      )
       |> Ash.create!()
 
     %{user: user, role: role}

@@ -20,7 +20,7 @@ defmodule Hidra.ManifestTest do
 
   test "o resource recebe o realm", %{manifest: manifest} do
     resource = Enum.find(manifest.resources, &(&1.module == User))
-    assert resource.custom[:hidra] == %{realm: :internal}
+    assert resource.custom[:hidra] == %{realm: :backoffice}
   end
 
   test "permissão do catálogo sem uso aparece em problems", %{manifest: manifest} do
@@ -40,7 +40,7 @@ defmodule Hidra.ManifestTest do
     assert read["action"]["custom"]["hidra"] == %{"permission" => "users_read"}
 
     resource = Enum.find(json["resources"], &(&1["name"] == "User"))
-    assert resource["custom"]["hidra"] == %{"realm" => "internal"}
+    assert resource["custom"]["hidra"] == %{"realm" => "backoffice"}
   end
 
   test "o resumo para o agente é compacto e traz a permissão de cada action", %{
@@ -50,7 +50,7 @@ defmodule Hidra.ManifestTest do
     user = Enum.find(summary["resources"], &(&1["module"] == "Hidra.Fixtures.Rbac.User"))
 
     assert user["module"] == "Hidra.Fixtures.Rbac.User"
-    assert user["realm"] == :internal
+    assert user["realm"] == :backoffice
 
     assert %{"name" => :email, "type" => _, "allow_nil" => false} =
              Enum.find(user["fields"], &(&1["name"] == :email))

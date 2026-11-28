@@ -9,7 +9,9 @@ if Code.ensure_loaded?(Igniter) do
 
     `--pages` (padrão `index,show,form,destroy`): `index` lista paginada com ações por linha;
     `show` detalhe; `form` criar e editar com `AshPhoenix.Form`; `destroy` exclusão com
-    confirmação na lista. `--nav` é o rótulo do menu (padrão: o nome do resource).
+    confirmação na lista. `--nav` é o rótulo do menu (padrão: o nome do resource). `--labels`
+    dá o rótulo de cada campo na tela e no histórico (`note:Nota,email:E-mail`; padrão: o nome do
+    atributo capitalizado).
 
     Lê o resource compilado: a code interface do domain (`list_<plural>`, `get_<singular>`,
     `create_`, `update_` e `destroy_<singular>`, como o `hidra.gen.resource` gera), a read
@@ -39,7 +41,7 @@ if Code.ensure_loaded?(Igniter) do
       %Igniter.Mix.Task.Info{
         group: :hidra,
         positional: [:resource],
-        schema: [pages: :string, nav: :string, yes: :boolean],
+        schema: [pages: :string, nav: :string, labels: :string, yes: :boolean],
         aliases: [y: :yes]
       }
     end
@@ -130,8 +132,8 @@ if Code.ensure_loaded?(Igniter) do
            read_permission: permission(resource, :read),
            audit?: AshPaperTrail.Resource in Spark.extensions(resource),
            create_permission: permission(resource, :create),
-           columns: columns(resource),
-           form_fields: form_fields(resource)
+           columns: columns(resource, labels(igniter.args.options[:labels])),
+           form_fields: form_fields(resource, labels(igniter.args.options[:labels]))
          }}
       end
     end
@@ -179,14 +181,28 @@ if Code.ensure_loaded?(Igniter) do
       end
     end
 
-    defp columns(resource) do
+    # `--labels note:Nota,email:E-mail` vira %{"note" => "Nota", ...}.
+    defp labels(nil), do: %{}
+
+    defp labels(csv) do
+      csv
+      |> String.split(",", trim: true)
+      |> Map.new(fn pair ->
+        [field, label] = String.split(pair, ":", parts: 2)
+        {String.trim(field), String.trim(label)}
+      end)
+    end
+
+    defp label(labels, name), do: labels[to_string(name)] || humanize(name)
+
+    defp columns(resource, labels) do
       resource
       |> Ash.Resource.Info.public_attributes()
       |> Enum.reject(&(&1.name in @skip_columns or &1.sensitive? or &1.primary_key?))
-      |> Enum.map(&%{name: &1.name, label: humanize(&1.name)})
+      |> Enum.map(&%{name: &1.name, label: label(labels, &1.name)})
     end
 
-    defp form_fields(resource) do
+    defp form_fields(resource, labels) do
       create = accepted(resource, :create)
       update = accepted(resource, :update)
 
@@ -198,7 +214,7 @@ if Code.ensure_loaded?(Igniter) do
 
         %{
           name: name,
-          label: humanize(name),
+          label: label(labels, name),
           type: type,
           options: options,
           only:

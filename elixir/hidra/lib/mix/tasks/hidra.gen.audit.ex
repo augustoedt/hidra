@@ -151,7 +151,7 @@ if Code.ensure_loaded?(Igniter) do
           defp user! do
             Ash.Seed.seed!(#{inspect(Module.concat(app, Accounts.User))}, %{
               email: "auditor\#{System.unique_integer([:positive])}@x.com",
-              realm: :internal
+              realm: :backoffice
             })
           end
 

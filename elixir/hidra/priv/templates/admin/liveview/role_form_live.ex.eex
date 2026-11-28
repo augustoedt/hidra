@@ -1,6 +1,6 @@
 defmodule <%= @web %>.Admin.RoleLive.Form do
   @moduledoc """
-  Criar e editar papéis (gerado pelo Hidra). As permissões aparecem agrupadas por área (o prefixo
+  Criar e editar perfis de acesso (gerado pelo Hidra; no código, `Role`). As permissões aparecem agrupadas por área (o prefixo
   do nome: `users_read` fica em "Users"), com a descrição do catálogo. As reservadas não aparecem:
   só papéis built-in as têm, e o `NoEscalation` recusa quem tenta dar o que não tem.
   """
@@ -11,6 +11,7 @@ defmodule <%= @web %>.Admin.RoleLive.Form do
   alias <%= @permission %>
   alias <%= @web %>.Admin.Components, as: UI
   alias <%= @web %>.Admin.Nav
+  alias <%= @web %>.Admin.Realms
 
   on_mount {Hidra.Access.LiveAuth, {:require_permission, :roles_manage, "/admin"}}
 
@@ -31,7 +32,7 @@ defmodule <%= @web %>.Admin.RoleLive.Form do
     scope = socket.assigns.current_scope
 
     if Access.can_create_role?(scope) do
-      assign(socket, form: to_form(Access.form_to_create_role(scope: scope)), role: nil, page_title: "Novo papel")
+      assign(socket, form: to_form(Access.form_to_create_role(scope: scope)), role: nil, page_title: "Novo perfil")
     else
       denied(socket)
     end
@@ -46,7 +47,7 @@ defmodule <%= @web %>.Admin.RoleLive.Form do
       assign(socket,
         form: to_form(Access.form_to_update_role(role, scope: scope)),
         role: role,
-        page_title: "Editar papel"
+        page_title: "Editar perfil"
       )
     else
       _ -> denied(socket)
@@ -71,7 +72,7 @@ defmodule <%= @web %>.Admin.RoleLive.Form do
   def handle_event("save", %{"form" => params}, socket) do
     case AshPhoenix.Form.submit(socket.assigns.form, params: normalize(params)) do
       {:ok, _role} ->
-        {:noreply, socket |> put_flash(:info, "Papel salvo.") |> push_navigate(to: "/admin/roles")}
+        {:noreply, socket |> put_flash(:info, "Perfil salvo.") |> push_navigate(to: "/admin/roles")}
 
       {:error, form} ->
         {:noreply, assign(socket, :form, form)}
@@ -89,7 +90,7 @@ defmodule <%= @web %>.Admin.RoleLive.Form do
       nav={Nav.visible(@current_user)}
       active="/admin/roles"
       title={@page_title}
-      breadcrumb={[{"Painel", "/admin"}, {"Papéis", "/admin/roles"}]}
+      breadcrumb={[{"Painel", "/admin"}, {"Perfis de acesso", "/admin/roles"}]}
       flash={@flash}
     >
       <.form for={@form} id="role-form" phx-change="validate" phx-submit="save" class="flex max-w-2xl flex-col gap-4">
@@ -98,9 +99,9 @@ defmodule <%= @web %>.Admin.RoleLive.Form do
         <UI.field
           :if={@live_action == :new}
           field={@form[:realm]}
-          label="Realm"
+          label="Aplicação"
           type="select"
-          options={Enum.map(Application.get_env(:hidra, :realms, []), &{&1, &1})}
+          options={Enum.map(Realms.all(), &{Realms.app(&1), &1})}
         />
         <fieldset class="flex flex-col gap-3">
           <legend class="text-sm font-medium">Permissões</legend>

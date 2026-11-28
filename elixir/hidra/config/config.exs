@@ -13,7 +13,7 @@ end
 if config_env() == :test do
   config :hidra,
     permission_catalog: Hidra.Fixtures.Rbac.Permission,
-    realms: [:internal, :client]
+    realms: [:backoffice, :product]
 
   # Domain do fixture de RBAC, lido pelo Ash.Info.Manifest nos testes do Hidra.Manifest.
   config :hidra, ash_domains: [Hidra.Fixtures.Rbac]

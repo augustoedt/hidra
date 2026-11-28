@@ -30,7 +30,7 @@ defmodule Hidra.Integration.HidraInstallTest do
   IO.puts("CADASTRO=#{user.realm}:#{user.status}")
 
   user = Ash.load!(user, [:role, :profile], actor: Hidra.Access.system_actor())
-  IO.puts("PAPEL=#{user.role.key} PERFIL=#{match?(%Ash.Union{type: :client}, user.profile)}")
+  IO.puts("PAPEL=#{user.role.key} PERFIL=#{match?(%Ash.Union{type: :product}, user.profile)}")
 
   {:ok, signed} = AshAuthentication.Strategy.action(strategy, :sign_in, %{"email" => "ana@x.com", "password" => "senha-forte-123"})
   {:ok, member} = Hidra.Access.load_role(signed)
@@ -124,7 +124,7 @@ defmodule Hidra.Integration.HidraInstallTest do
     write("flow.exs", @flow)
     {out, 0} = mix(["run", "flow.exs"])
 
-    assert out =~ "PAPEIS=member:client,member:internal,owner:internal"
+    assert out =~ "PAPEIS=member:backoffice,member:product,owner:backoffice"
     assert out =~ "CADASTRO=client:active"
     assert out =~ "PAPEL=member PERFIL=true"
     assert out =~ "LOGIN=true USERS_READ=false"

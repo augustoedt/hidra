@@ -9,7 +9,7 @@ defmodule Hidra.Dsl.PermissionsTest do
   # ETS privado por processo: cada teste semeia o papel padrão das contas.
   setup do
     Hidra.Fixtures.Rbac.Role
-    |> Ash.Changeset.for_create(:create, %{key: :member, realm: :internal, built_in?: true},
+    |> Ash.Changeset.for_create(:create, %{key: :member, realm: :backoffice, built_in?: true},
       actor: Hidra.Access.system_actor()
     )
     |> Ash.create!()
@@ -21,7 +21,7 @@ defmodule Hidra.Dsl.PermissionsTest do
 
   defp create(actor, email) do
     User
-    |> Ash.Changeset.for_create(:create, %{email: email, realm: :internal}, actor: actor)
+    |> Ash.Changeset.for_create(:create, %{email: email, realm: :backoffice}, actor: actor)
     |> Ash.create()
   end
 
@@ -44,7 +44,7 @@ defmodule Hidra.Dsl.PermissionsTest do
       assert Info.permission_for(User, :read) == :users_read
       assert Info.permission_for(User, :update) == :users_manage
       assert Info.permission_for(User, :lookup_by_email) == :public
-      assert Info.permissions_realm!(User) == :internal
+      assert Info.permissions_realm!(User) == :backoffice
     end
   end
 
@@ -111,7 +111,7 @@ defmodule Hidra.Dsl.PermissionsTest do
             end
 
             permissions do
-              realm(:internal)
+              realm(:backoffice)
               action([:read, :archive], :users_read)
             end
           end
@@ -167,7 +167,7 @@ defmodule Hidra.Dsl.PermissionsTest do
             end
 
             permissions do
-              realm(:internal)
+              realm(:backoffice)
               action([:read, :update], :users_manage)
             end
 
@@ -209,7 +209,7 @@ defmodule Hidra.Dsl.PermissionsTest do
             end
 
             permissions do
-              realm(:internal)
+              realm(:backoffice)
               action(:read, :users_read)
             end
 

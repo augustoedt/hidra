@@ -11,8 +11,8 @@ defmodule Hidra.Dsl.Account do
       account do
         role_resource MeuApp.Access.Role
         default_role :member
-        profile :internal, MeuApp.Accounts.InternalProfile
-        profile :client, MeuApp.Accounts.ClientProfile
+        profile :backoffice, MeuApp.Accounts.BackofficeProfile
+        profile :product, MeuApp.Accounts.ProductProfile
       end
 
   O transformer acrescenta, sem sobrescrever o que o resource já declarou (`add_new_*` do
@@ -47,7 +47,7 @@ defmodule Hidra.Dsl.Account do
       realm: [type: :atom, required: true, doc: "Realm da conta."],
       resource: [type: :atom, required: true, doc: "Resource do perfil, com `belongs_to :user`."]
     ],
-    examples: ["profile :internal, MeuApp.Accounts.InternalProfile"]
+    examples: ["profile :backoffice, MeuApp.Accounts.BackofficeProfile"]
   }
 
   @account %Spark.Dsl.Section{

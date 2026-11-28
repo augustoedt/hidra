@@ -23,7 +23,7 @@ defmodule Hidra.Fixtures.Admin.Invitation do
   end
 
   permissions do
-    realm :internal
+    realm :backoffice
     action :read, :users_read
     action [:create, :update, :destroy], :users_manage
   end
@@ -63,7 +63,7 @@ defmodule Hidra.Fixtures.Admin.Note do
   end
 
   permissions do
-    realm :internal
+    realm :backoffice
     action :read, :users_read
     action [:create, :update, :destroy], :users_manage
   end

@@ -50,6 +50,8 @@ parte 3 concluída (`mix hidra.openapi` e a etapa `openapi` do `hidra.check`, [0
 parte 4 em andamento: shell do admin LiveView (`mix hidra.admin.install`,
 [ADR 0018](../decisions/0018-admin-liveview-acesso-e-componentes.md)) e `mix hidra.gen.admin` prontos, com as telas de papéis e de contas e a auditoria
 (`mix hidra.gen.audit`, histórico no detalhe). Parte 4 concluída.
+Ajustes de nomes (2026-11-28): realms `backoffice` e `product` e termos do admin
+([ADR 0019](../decisions/0019-nomes-de-realms-e-termos-do-admin.md)).
 Multitenancy (2b) ainda sem teste: o `Scope` repassa `current_tenant`, mas nada o preenche.
 
 Fase 3 (usuários e permissões) concluída: `Hidra.Dsl.Permissions` com transformer de

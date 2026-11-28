@@ -9,7 +9,7 @@ defmodule Hidra.Dsl.Permissions do
         extensions: [Hidra.Dsl.Permissions]
 
       permissions do
-        realm :internal
+        realm :backoffice
         action :read, :users_read
         action [:create, :update], :users_manage
         public [:lookup_by_email]
@@ -26,7 +26,7 @@ defmodule Hidra.Dsl.Permissions do
 
       config :hidra,
         permission_catalog: MeuApp.Access.Permission,   # Ash.Type.Enum
-        realms: [:internal, :client]
+        realms: [:backoffice, :product]
 
   Documentação seguida: `ash/documentation/topics/advanced/writing-extensions.md`,
   `ash/documentation/topics/security/policies.md` e a spec `docs/spec/02-rbac.md` do Hidra.

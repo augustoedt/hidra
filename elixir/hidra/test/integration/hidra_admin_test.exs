@@ -112,7 +112,17 @@ defmodule Hidra.Integration.HidraAdminTest do
     use_ets("lib/integration_admin/invitations/invitation.ex")
     {_out, 0} = mix(["compile"])
 
-    {out, 0} = mix(["hidra.gen.admin", "Invitations.Invitation", "--nav", "Convites", "--yes"])
+    {out, 0} =
+      mix([
+        "hidra.gen.admin",
+        "Invitations.Invitation",
+        "--nav",
+        "Convites",
+        "--labels",
+        "note:Nota",
+        "--yes"
+      ])
+
     refute out =~ "Issues", out
 
     {out, 0} = mix(["compile"])
@@ -142,7 +152,18 @@ defmodule Hidra.Integration.HidraAdminTest do
     assert out =~ "1 test, 0 failures"
 
     before = snapshot()
-    {_out, 0} = mix(["hidra.gen.admin", "Invitations.Invitation", "--nav", "Convites", "--yes"])
+
+    {_out, 0} =
+      mix([
+        "hidra.gen.admin",
+        "Invitations.Invitation",
+        "--nav",
+        "Convites",
+        "--labels",
+        "note:Nota",
+        "--yes"
+      ])
+
     assert snapshot() == before
   end
 

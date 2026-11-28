@@ -26,7 +26,7 @@ defmodule <%= @web %>.Admin.AccessScreensTest do
     Ash.Seed.seed!(Role, %{
       key: "admin_test_#{System.unique_integer([:positive])}",
       name: "Teste",
-      realm: :internal,
+      realm: :backoffice,
       permissions: permissions
     })
   end
@@ -34,7 +34,7 @@ defmodule <%= @web %>.Admin.AccessScreensTest do
   defp sign_in(conn, permissions) do
     email = "admin#{System.unique_integer([:positive])}@x.com"
     user = register(email)
-    Ash.Seed.update!(user, %{realm: :internal, role_id: role!([:admin_access | permissions]).id})
+    Ash.Seed.update!(user, %{realm: :backoffice, role_id: role!([:admin_access | permissions]).id})
 
     {:ok, user} =
       User
@@ -62,7 +62,7 @@ defmodule <%= @web %>.Admin.AccessScreensTest do
       assert {:error, {:live_redirect, %{to: "/admin/roles"}}} =
                view
                |> form("#role-form",
-                 form: %{name: "Leitor", key: "leitor", realm: "internal", permissions: ["users_read"]}
+                 form: %{name: "Leitor", key: "leitor", realm: "backoffice", permissions: ["users_read"]}
                )
                |> render_submit()
 
@@ -75,7 +75,7 @@ defmodule <%= @web %>.Admin.AccessScreensTest do
     test "com users_manage, atribui um papel do realm", %{conn: conn} do
       conn = sign_in(conn, [:users_read, :users_manage])
       target = register("alvo#{System.unique_integer([:positive])}@x.com")
-      Ash.Seed.update!(target, %{realm: :internal})
+      Ash.Seed.update!(target, %{realm: :backoffice})
       role = role!([:users_read])
 
       {:ok, view, html} = live(conn, "/admin/accounts?realm=internal")
@@ -86,7 +86,7 @@ defmodule <%= @web %>.Admin.AccessScreensTest do
         |> form("#assign-#{target.id}", %{"user_id" => target.id, "role_id" => role.id})
         |> render_submit()
 
-      assert html =~ "Papel atribuído."
+      assert html =~ "Perfil atribuído."
     end
 
     test "só com users_read, vê as contas sem o seletor de papel", %{conn: conn} do

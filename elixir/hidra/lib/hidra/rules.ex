@@ -344,13 +344,13 @@ defmodule Hidra.Rules do
       end
 
       permissions do
-        realm :internal
+        realm :backoffice
         action :read, :users_read
       end
       """,
       good: """
       permissions do
-        realm :internal
+        realm :backoffice
         action :read, :users_read
         action :create, :users_manage
       end
@@ -391,16 +391,16 @@ defmodule Hidra.Rules do
         "O realm liga o resource aos papéis que podem ser atribuídos. Um realm que o projeto não " <>
           "declara não tem papéis, e nenhuma conta alcança a action.",
       fix:
-        "Use um realm de `config :hidra, :realms` (por exemplo `realm :internal`) ou acrescente o " <>
+        "Use um realm de `config :hidra, :realms` (por exemplo `realm :backoffice`) ou acrescente o " <>
           "novo realm à configuração junto com o tipo de conta dele.",
       bad: """
       permissions do
-        realm :staff   # config :hidra, realms: [:internal, :client]
+        realm :staff   # config :hidra, realms: [:backoffice, :product]
       end
       """,
       good: """
       permissions do
-        realm :internal
+        realm :backoffice
       end
       """
     },
@@ -428,7 +428,7 @@ defmodule Hidra.Rules do
       """,
       good: """
       permissions do
-        realm :internal
+        realm :backoffice
         action :update, :users_manage
       end
       """
@@ -453,7 +453,7 @@ defmodule Hidra.Rules do
       use Hidra.Resource, domain: MeuApp.Accounts, data_layer: AshPostgres.DataLayer
 
       permissions do
-        realm :internal
+        realm :backoffice
         action :read, :users_read
       end
       """

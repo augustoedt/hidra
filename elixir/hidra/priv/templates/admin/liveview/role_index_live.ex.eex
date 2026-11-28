@@ -1,6 +1,6 @@
 defmodule <%= @web %>.Admin.RoleLive.Index do
   @moduledoc """
-  Papéis no admin (gerado pelo Hidra). Papel com permissão reservada (o dono) não é editável pela
+  Perfis de acesso no admin (gerado pelo Hidra; no código, `Role`). Papel com permissão reservada (o dono) não é editável pela
   tela; papel built-in não é excluído; papel em uso é recusado pelo `RoleNotInUse`, com o motivo.
   """
 
@@ -9,12 +9,13 @@ defmodule <%= @web %>.Admin.RoleLive.Index do
   alias <%= @access %>
   alias <%= @web %>.Admin.Components, as: UI
   alias <%= @web %>.Admin.Nav
+  alias <%= @web %>.Admin.Realms
   alias Phoenix.LiveView.JS
 
   on_mount {Hidra.Access.LiveAuth, {:require_permission, :roles_manage, "/admin"}}
 
   @impl true
-  def mount(_params, _session, socket), do: {:ok, socket |> assign(:page_title, "Papéis") |> load()}
+  def mount(_params, _session, socket), do: {:ok, socket |> assign(:page_title, "Perfis de acesso") |> load()}
 
   defp load(socket) do
     roles =
@@ -32,7 +33,7 @@ defmodule <%= @web %>.Admin.RoleLive.Index do
 
     with {:ok, role} <- Access.get_role(id, scope: scope),
          :ok <- Access.destroy_role(role, scope: scope) do
-      {:noreply, socket |> put_flash(:info, "Papel excluído.") |> load()}
+      {:noreply, socket |> put_flash(:info, "Perfil excluído.") |> load()}
     else
       {:error, error} -> {:noreply, put_flash(socket, :error, UI.error_message(error))}
     end
@@ -47,17 +48,17 @@ defmodule <%= @web %>.Admin.RoleLive.Index do
       current_user={@current_user}
       nav={Nav.visible(@current_user)}
       active="/admin/roles"
-      title="Papéis"
+      title="Perfis de acesso"
       breadcrumb={[{"Painel", "/admin"}]}
       flash={@flash}
     >
       <:actions>
-        <UI.button :if={Access.can_create_role?(@current_scope)} navigate="/admin/roles/new">Novo papel</UI.button>
+        <UI.button :if={Access.can_create_role?(@current_scope)} navigate="/admin/roles/new">Novo perfil</UI.button>
       </:actions>
       <UI.table id="roles" rows={@roles} row_id={&"role-#{&1.id}"}>
         <:col :let={role} label="Nome">{role.name || role.key}</:col>
         <:col :let={role} label="Chave">{role.key}</:col>
-        <:col :let={role} label="Realm">{role.realm}</:col>
+        <:col :let={role} label="Aplicação">{Realms.app(role.realm)}</:col>
         <:col :let={role} label="Permissões">
           <span :if={reserved?(role)}><UI.badge variant="default">todas (reservada)</UI.badge></span>
           <span :if={!reserved?(role)}>{length(role.permissions)}</span>
@@ -87,8 +88,8 @@ defmodule <%= @web %>.Admin.RoleLive.Index do
           </UI.button>
           <UI.confirm_dialog
             id={"delete-#{role.id}"}
-            title="Excluir o papel?"
-            description="Contas com este papel impedem a exclusão."
+            title="Excluir o perfil?"
+            description="Contas com este perfil impedem a exclusão."
             on_confirm={JS.push("delete", value: %{id: role.id})}
           />
         </:action>

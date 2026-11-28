@@ -26,11 +26,11 @@ defmodule <%= @web %>.Admin.DashboardLiveTest do
       Ash.Seed.seed!(Role, %{
         key: :"admin_test_#{System.unique_integer([:positive])}",
         name: "Teste",
-        realm: :internal,
+        realm: :backoffice,
         permissions: permissions
       })
 
-    Ash.Seed.update!(user, %{realm: :internal, role_id: role.id})
+    Ash.Seed.update!(user, %{realm: :backoffice, role_id: role.id})
 
     {:ok, user} =
       AshAuthentication.Strategy.action(strategy, :sign_in, %{"email" => email, "password" => @password})

@@ -61,7 +61,7 @@ defmodule Mix.Tasks.Hidra.GenTest do
     assert resource =~ "useHidra.Resource"
     assert resource =~ "action:read,:invitations_read"
     assert resource =~ "action[:create,:update,:destroy],:invitations_manage"
-    assert resource =~ "realm:internal"
+    assert resource =~ "realm:backoffice"
     assert resource =~ "paginationoffset?:true,required?:false"
 
     catalog = content(igniter, "lib/test/access/permission.ex")

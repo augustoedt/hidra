@@ -102,12 +102,16 @@ defmodule Mix.Tasks.Hidra.Admin.InstallTest do
     |> assert_creates("lib/test_web/admin/role_live/form.ex")
     |> assert_creates("lib/test_web/admin/account_live/index.ex")
     |> assert_creates("test/test_web/admin/access_screens_test.exs")
+    |> assert_creates("lib/test_web/admin/realms.ex")
 
     assert router =~ "RoleLive.Form, :edit"
     assert router =~ "AccountLive.Index, :index"
 
     nav = content(igniter, "lib/test_web/admin/nav.ex")
-    assert nav =~ ~s(path: "/admin/roles", permission: :roles_manage, group: "Acesso")
+
+    assert String.replace(nav, ~r/\s+/, " ") =~
+             ~s(label: "Perfis de acesso", path: "/admin/roles", permission: :roles_manage)
+
     assert nav =~ ~s(path: "/admin/accounts", permission: :users_read, group: "Acesso")
 
     access = content(igniter, "lib/test/access.ex")
@@ -194,14 +198,20 @@ defmodule Mix.Tasks.Hidra.Admin.InstallTest do
 
     test "resource auditado ganha o histórico no detalhe" do
       igniter =
-        Igniter.compose_task(admin_project(), "hidra.gen.admin", ["Hidra.Fixtures.Admin.Note"])
+        Igniter.compose_task(admin_project(), "hidra.gen.admin", [
+          "Hidra.Fixtures.Admin.Note",
+          "--labels",
+          "body:Texto"
+        ])
 
       assert igniter.issues == []
 
       show = content(igniter, "lib/test_web/admin/note_live/show.ex")
       assert show =~ "load: [paper_trail_versions: [:user]]"
       assert show =~ "Histórico"
-      assert show =~ "UI.changes(version.changes)"
+      assert show =~ "UI.changes(version.changes, labels())"
+      assert show =~ ~s(%{"body" => "Texto"})
+      assert show =~ "UI.event(version.version_action_type)"
     end
 
     test "rodar de novo não muda nada" do

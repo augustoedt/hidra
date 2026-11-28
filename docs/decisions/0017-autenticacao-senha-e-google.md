@@ -30,7 +30,7 @@ Três fatos apareceram ao ler o instalador e as dependências (AshAuthentication
 - Google:
   - vínculo por `iss`/`sub` num resource `UserIdentity`; conta existente com o mesmo email
     verificado pelo Google é ligada (padrão do AshAuthentication para o Google);
-  - **só o realm `client` aceita auto-cadastro pelo Google**: conta nova nasce `client`, com perfil
+  - **só o realm `product` (antes `client`, [ADR 0019](0019-nomes-de-realms-e-termos-do-admin.md)) aceita auto-cadastro pelo Google**: conta nova nasce `product`, com perfil
     vazio e o papel padrão do realm. Conta interna nunca nasce pelo Google; entra com ele só se já
     existe, criada por convite;
   - client ID, secret e redirect URI vêm do ambiente, pelo módulo `Secrets`;

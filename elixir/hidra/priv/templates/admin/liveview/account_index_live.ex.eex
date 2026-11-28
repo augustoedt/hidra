@@ -1,7 +1,7 @@
 defmodule <%= @web %>.Admin.AccountLive.Index do
   @moduledoc """
-  Contas por realm, com atribuição de papel (gerado pelo Hidra). Só aparecem os papéis do realm da
-  conta; a action `assign_role` confere realm e escalada e devolve o motivo quando recusa.
+  Contas por aplicação (realm), com atribuição do perfil de acesso (gerado pelo Hidra). Só aparecem
+  os perfis do realm da conta; a action `assign_role` confere realm e escalada e devolve o motivo quando recusa.
   """
 
   use <%= @web %>, :live_view
@@ -10,6 +10,7 @@ defmodule <%= @web %>.Admin.AccountLive.Index do
   alias <%= @accounts %>
   alias <%= @web %>.Admin.Components, as: UI
   alias <%= @web %>.Admin.Nav
+  alias <%= @web %>.Admin.Realms
 
   on_mount {Hidra.Access.LiveAuth, {:require_permission, :users_read, "/admin"}}
 
@@ -20,7 +21,7 @@ defmodule <%= @web %>.Admin.AccountLive.Index do
 
   @impl true
   def handle_params(params, _url, socket) do
-    realms = Application.get_env(:hidra, :realms, [])
+    realms = Realms.all()
     realm = Enum.find(realms, hd(realms), &(to_string(&1) == params["realm"]))
 
     offset =
@@ -51,7 +52,7 @@ defmodule <%= @web %>.Admin.AccountLive.Index do
     )
   end
 
-  # O argumento da action vai junto; o papel atual basta para a checagem da policy.
+  # O argumento da action vai junto; o perfil atual basta para a checagem da policy.
   defp can_assign?(scope, user), do: Accounts.can_assign_user_role?(scope, user, user.role_id)
 
   @impl true
@@ -60,7 +61,7 @@ defmodule <%= @web %>.Admin.AccountLive.Index do
 
     with {:ok, user} <- Accounts.get_user(user_id, scope: scope),
          {:ok, _user} <- Accounts.assign_user_role(user, role_id, scope: scope) do
-      {:noreply, socket |> put_flash(:info, "Papel atribuído.") |> load()}
+      {:noreply, socket |> put_flash(:info, "Perfil atribuído.") |> load()}
     else
       {:error, error} -> {:noreply, put_flash(socket, :error, UI.error_message(error))}
     end
@@ -84,7 +85,7 @@ defmodule <%= @web %>.Admin.AccountLive.Index do
           size="sm"
           patch={"/admin/accounts?realm=#{realm}"}
         >
-          {realm}
+          {Realms.accounts(realm)}
         </UI.button>
       </nav>
       <UI.empty :if={@users == []} title="Nenhuma conta" description="Ainda não há contas neste realm." />
@@ -93,7 +94,7 @@ defmodule <%= @web %>.Admin.AccountLive.Index do
         <:col :let={user} label="Status">
           <UI.badge variant={if user.status == :active, do: "secondary", else: "outline"}>{user.status}</UI.badge>
         </:col>
-        <:col :let={user} label="Papel">
+        <:col :let={user} label="Perfil de acesso">
           <span :if={!can_assign?(@current_scope, user)}>{user.role && (user.role.name || user.role.key)}</span>
           <form :if={can_assign?(@current_scope, user)} id={"assign-#{user.id}"} phx-submit="assign" class="flex items-center gap-2">
             <input type="hidden" name="user_id" value={user.id} />

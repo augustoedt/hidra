@@ -53,12 +53,12 @@ defmodule Hidra.Fixtures.Rbac.Role do
   end
 
   permissions do
-    realm :internal
+    realm :backoffice
     action [:read, :create, :update, :destroy], :roles_manage
   end
 end
 
-defmodule Hidra.Fixtures.Rbac.InternalProfile do
+defmodule Hidra.Fixtures.Rbac.BackofficeProfile do
   @moduledoc false
   use Ash.Resource,
     domain: Hidra.Fixtures.Rbac,
@@ -84,14 +84,14 @@ defmodule Hidra.Fixtures.Rbac.InternalProfile do
   end
 
   permissions do
-    realm :internal
+    realm :backoffice
     action :read, :users_read
     action :create, :users_manage
     own([:read], via: :user)
   end
 end
 
-defmodule Hidra.Fixtures.Rbac.ClientProfile do
+defmodule Hidra.Fixtures.Rbac.ProductProfile do
   @moduledoc false
   use Ash.Resource,
     domain: Hidra.Fixtures.Rbac,
@@ -117,7 +117,7 @@ defmodule Hidra.Fixtures.Rbac.ClientProfile do
   end
 
   permissions do
-    realm :client
+    realm :product
     action :read, :users_read
     action :create, :users_manage
   end
@@ -138,8 +138,8 @@ defmodule Hidra.Fixtures.Rbac.User do
   account do
     role_resource Hidra.Fixtures.Rbac.Role
     default_role :member
-    profile :internal, Hidra.Fixtures.Rbac.InternalProfile
-    profile :client, Hidra.Fixtures.Rbac.ClientProfile
+    profile :backoffice, Hidra.Fixtures.Rbac.BackofficeProfile
+    profile :product, Hidra.Fixtures.Rbac.ProductProfile
   end
 
   attributes do
@@ -161,7 +161,7 @@ defmodule Hidra.Fixtures.Rbac.User do
   end
 
   permissions do
-    realm :internal
+    realm :backoffice
     action :read, :users_read
     action [:create, :update, :destroy, :assign_role], :users_manage
     own([:update])
@@ -176,8 +176,8 @@ defmodule Hidra.Fixtures.Rbac do
 
   resources do
     resource Hidra.Fixtures.Rbac.Role
-    resource Hidra.Fixtures.Rbac.InternalProfile
-    resource Hidra.Fixtures.Rbac.ClientProfile
+    resource Hidra.Fixtures.Rbac.BackofficeProfile
+    resource Hidra.Fixtures.Rbac.ProductProfile
     resource Hidra.Fixtures.Rbac.User
   end
 end
@@ -203,7 +203,7 @@ defmodule Hidra.Fixtures.Base.Note do
   end
 
   permissions do
-    realm :internal
+    realm :backoffice
     action :read, :users_read
   end
 end

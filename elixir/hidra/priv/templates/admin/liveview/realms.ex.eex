@@ -1,0 +1,28 @@
+defmodule <%= @web %>.Admin.Realms do
+  @moduledoc """
+  Nomes dos realms na interface do admin (gerado pelo Hidra). No código o realm é um átomo
+  (`:backoffice`, `:product`); na tela ele é a "Aplicação" onde a conta autentica e dá nome à aba
+  de contas. Edite os rótulos aqui; realm sem rótulo aparece com o nome capitalizado.
+  """
+
+  @labels %{
+    backoffice: %{app: "Backoffice", accounts: "Equipe interna"},
+    product: %{app: "Produto", accounts: "Usuários do produto"}
+  }
+
+  @doc "Realms configurados (`config :hidra, :realms`), na ordem."
+  def all, do: Application.get_env(:hidra, :realms, [])
+
+  @doc "Nome da aplicação do realm (coluna Aplicação)."
+  def app(realm), do: label(realm, :app)
+
+  @doc "Nome da aba de contas do realm."
+  def accounts(realm), do: label(realm, :accounts)
+
+  defp label(realm, key) do
+    case @labels[realm] do
+      %{^key => label} -> label
+      _ -> realm |> to_string() |> String.capitalize()
+    end
+  end
+end

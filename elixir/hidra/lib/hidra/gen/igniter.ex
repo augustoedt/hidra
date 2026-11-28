@@ -89,7 +89,7 @@ if Code.ensure_loaded?(Igniter) do
     faltar). Não repete uma linha igual.
     """
     @spec add_permission_line(Igniter.t(), module(), String.t(), atom()) :: Igniter.t()
-    def add_permission_line(igniter, resource, line, realm \\ :internal) do
+    def add_permission_line(igniter, resource, line, realm \\ :backoffice) do
       source = source(igniter, resource)
 
       cond do
@@ -166,7 +166,11 @@ if Code.ensure_loaded?(Igniter) do
       [head, tail] = String.split(content, "@items [", parts: 2)
       [items, rest] = String.split(tail, ~r/\n\s*\]/, parts: 2, include_captures: false)
       separator = if String.trim(items) == "", do: "\n    ", else: ",\n    "
-      head <> "@items [" <> String.trim_trailing(items) <> separator <> item <> "\n  ]" <> rest
+      # Formata já na inserção: senão a próxima rodada reformataria um item longo.
+      (head <> "@items [" <> String.trim_trailing(items) <> separator <> item <> "\n  ]" <> rest)
+      |> Code.format_string!()
+      |> IO.iodata_to_binary()
+      |> Kernel.<>("\n")
     end
 
     # O formatador do projeto pode pôr parênteses e quebrar linhas: compara sem eles.
