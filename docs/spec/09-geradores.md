@@ -37,6 +37,21 @@ action a um resource existente sem duplicar nem quebrar o arquivo.
 8. **Template substituível.** Como no admin ([08](08-admin.md#personalizar-o-template)), o projeto
    pode copiar o template para `api/priv/hidra/templates/` com `hidra.gen.eject`.
 
+## Estado (2026-11-27)
+
+Implementados: `hidra.gen.domain`, `hidra.gen.resource`, `hidra.gen.action`,
+`hidra.gen.permission`, `hidra.gen --list` e `hidra.plan`, validados num projeto gerado pelo
+teste de integração (plano aplicado duas vezes sem mudança, teste de acesso gerado passando).
+Ainda não: `--format json` em cada gerador (o JSON sai do `hidra.plan`), entrada no Boundary,
+rotas JSON:API, PaperTrail e `--web` no `hidra.gen.resource`, seed dos papéis built-in no
+`hidra.gen.permission`, `hidra.gen.change`/`validation`/`preparation` e `hidra.gen.eject`.
+
+O `hidra.gen.action` exige uma de `--permission`, `--public` ou `--own`: sem ela a action ficaria
+fora do bloco `permissions` e o `rbac/every-action-covered` barraria a compilação. Os helpers de
+edição (`Hidra.Gen.Igniter`) localizam o domain pelo arquivo, não pela config da VM: o
+`Ash.Domain.Igniter.add_new_code_interface/5` não faz nada quando o domain não está em
+`:ash_domains` carregado.
+
 ## Catálogo
 
 | Gerador | Compõe | Gera |
@@ -86,6 +101,11 @@ mix hidra.plan apply plano.json --yes       # aplica, roda ash.codegen e hidra.c
 
 `apply` para no primeiro passo que falha e diz qual foi. Como cada gerador é idempotente, o plano
 corrigido pode ser aplicado de novo inteiro.
+
+Saída: `validate` imprime `{"ok":true,"steps":N}` ou sai com 1 e
+`{"ok":false,"problems":["passo 2: ..."]}`, cada problema com a correção. `apply` termina com
+uma linha JSON: `files` (arquivos alterados) e `todo` (o que o agente ainda escreve, como o corpo
+de uma action). `--no-check` pula o `hidra.check` final.
 
 O plano é o ponto de corte de custo: um modelo caro escreve o plano; a execução não gasta tokens.
 O que o plano não cobre (corpo de uma change, texto da interface, regra de negócio) é o que o

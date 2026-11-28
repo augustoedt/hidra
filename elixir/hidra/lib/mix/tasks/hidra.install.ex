@@ -212,7 +212,13 @@ if Code.ensure_loaded?(Igniter) do
       `internal_owner` e `system` são reservadas: não vão para papéis editáveis.
       \"\"\"
       use Ash.Type.Enum,
-        values: [:users_read, :users_manage, :roles_manage, :internal_owner, :system]
+        values: [
+          users_read: "Ver usuários",
+          users_manage: "Gerenciar usuários",
+          roles_manage: "Gerenciar papéis",
+          internal_owner: "Dono do sistema (reservada)",
+          system: "Ator de sistema (reservada)"
+        ]
       """
     end
 

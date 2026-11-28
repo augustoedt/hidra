@@ -71,6 +71,9 @@ end
 
 - Action nova: acrescente ao bloco na mesma mudança (`rbac/every-action-covered`).
 - Permissão nova: `mix hidra.gen.permission` antes de usar (`rbac/known-permission`).
+- Domain, resource, action e permissão nascem dos geradores (`mix hidra.gen --list --format json`),
+  não à mão. Vários de uma vez: um plano JSON e `mix hidra.plan apply plano.json --yes`; depois,
+  escreva só o que a lista `todo` da saída pede.
 - O próprio usuário (trocar a senha, editar o próprio perfil): `own [:action]` no `User`, ou
   `own [:read, :update], via: :user` num resource da conta. Com permissão e `own` na mesma action,
   vale um ou outro.

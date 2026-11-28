@@ -17,7 +17,7 @@
     (`boundary/forbidden-reference`, `check/boundary-config`) e `refs` em cada regra
     ([ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md)).
   - O catálogo único fica em `Hidra.Rules`; regras para agentes em `usage-rules.md` e `usage-rules/regras.md`.
-  - Testes: 122, incluindo três módulos de integração (`mix test --include integration`, cerca de 5 min);
+  - Testes: 131, incluindo três módulos de integração (`mix test --include integration`, cerca de 5 min);
     o pacote passa no próprio `hidra.check`.
   - Instalação: dependência git para todos os ambientes, mais Boundary ([README do pacote](../../elixir/hidra/README.md)).
 - Decisão de 2026-11-27 (guias Actors & Authorization e Policies), revista no mesmo dia: o `authorize :always` saiu, ficaram o ator de sistema e o bypass ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)); `error_message` nas policies geradas; armadilha do cálculo `profile` no ADR 0015; testes do admin esperam `NotFound` em leitura.
@@ -43,8 +43,9 @@
 
 ## Em andamento
 
-Fase 4, parte 1 concluída: categoria `own` (o próprio ator) no bloco `permissions`, com as linhas
-juntadas por action em OU.
+Fase 4: parte 1 concluída (categoria `own` no bloco `permissions`, linhas juntadas por action em
+OU); parte 2 concluída (`hidra.gen.domain`, `.resource`, `.action`, `.permission`,
+`hidra.gen --list` e `hidra.plan`; pendências da parte em [09](../spec/09-geradores.md#estado-2026-11-27)).
 
 Fase 3 (usuários e permissões) concluída: `Hidra.Dsl.Permissions` com transformer de
 policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.can?/2` e `Checks.Can`
@@ -52,8 +53,8 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 
 ## Próximo passo
 
-1. Fase 4, parte 2: geradores base, `hidra.gen --list` e `hidra.plan` ([09](../spec/09-geradores.md)).
-2. Depois: `hidra.openapi`, admin LiveView (com tela de papéis e auditoria com AshPaperTrail) e `hidra.new` com Boundary.
+1. Fase 4, parte 3: `hidra.openapi` e a etapa openapi do `hidra.check`.
+2. Depois: admin LiveView (com tela de papéis e auditoria com AshPaperTrail) e `hidra.new` com Boundary.
 3. Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
 
 ## Questões em aberto
@@ -67,6 +68,10 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 
 ## Armadilhas conhecidas
 
+- Num gerador, o Igniter só tem no `rewrite` os arquivos que já abriu: ler o fonte de um módulo
+  ainda não aberto devolve nada. `Hidra.Gen.Igniter.source/2` cai para o disco; sem isso, o
+  segundo `hidra.plan apply` duplicava o primeiro `define`.
+- `Igniter.add_issue` insere no começo da lista de issues.
 - O Igniter reorganiza arquivos de teste pelo nome do módulo: `MeuApp.AccessTest` vai para
   `test/meu_app/access_test.exs`, mas `MeuApp.Access.Test` vai para `test/meu_app/access/_test.exs`.
 - Com ETS, identity com `pre_check?` acrescenta um hook `before_action` e o update deixa de ser

@@ -131,6 +131,62 @@ defmodule Hidra.Integration.HidraInstallTest do
     assert out =~ "LEITURA=0"
   end
 
+  @plan ~S"""
+  {"steps": [
+    {"gen": "resource", "args": ["Invitations.Invitation"], "opts": {"attrs": "email:string:required,note:string"}},
+    {"gen": "action", "args": ["Invitations.Invitation", "accept"], "opts": {"type": "update", "own": true}},
+    {"gen": "permission", "args": ["invitations_send", "Enviar convites"]},
+    {"gen": "action", "args": ["Invitations.Invitation", "resend"], "opts": {"type": "update", "permission": "invitations_send"}}
+  ]}
+  """
+
+  test "catálogo e plano: validate, apply e o teste de acesso gerado" do
+    {out, 0} = mix(["hidra.gen", "--list", "--format", "json"])
+    catalog = out |> String.split("\n", trim: true) |> List.last() |> Jason.decode!()
+    assert Enum.map(catalog["generators"], & &1["name"]) == ~w(domain resource action permission)
+
+    write("ruim.json", ~s({"steps": [{"gen": "resouce", "args": []}]}))
+    {out, 1} = mix(["hidra.plan", "validate", "ruim.json"])
+    assert out =~ ~s(passo 1: gerador \\"resouce\\" não existe)
+
+    write("plano.json", @plan)
+    {out, 0} = mix(["hidra.plan", "validate", "plano.json"])
+    assert out =~ ~s({"ok":true,"steps":4})
+
+    {out, 0} = mix(["hidra.plan", "apply", "plano.json", "--yes", "--no-check"])
+    result = out |> String.split("\n", trim: true) |> List.last() |> Jason.decode!()
+    assert result["ok"]
+    assert "lib/demo/invitations/invitation.ex" in result["files"]
+    assert Enum.any?(result["todo"], &(&1 =~ ":accept"))
+
+    for file <- [
+          "lib/demo/accounts/user.ex",
+          "lib/demo/accounts/token.ex",
+          "lib/demo/invitations/invitation.ex"
+        ],
+        do: use_ets(file)
+
+    {out, 0} = mix(["compile"])
+    refute out =~ "[rbac/", out
+    refute out =~ "[api/", out
+
+    {out, status} =
+      System.cmd("mix", ["test", "test/demo/invitations/invitation_test.exs"],
+        cd: @root,
+        stderr_to_stdout: true,
+        env: [{"MIX_ENV", "test"}]
+      )
+
+    assert status == 0, out
+    assert out =~ "3 tests, 0 failures"
+
+    before = snapshot()
+    {_out, 0} = mix(["hidra.plan", "apply", "plano.json", "--yes", "--no-check"])
+    after_apply = snapshot()
+    changed = for {path, code} <- after_apply, before[path] != code, do: {path, code}
+    assert changed == []
+  end
+
   defp use_ets(path) do
     full = Path.join(@root, path)
     source = File.read!(full)
@@ -138,10 +194,10 @@ defmodule Hidra.Integration.HidraInstallTest do
     unless source =~ "Ash.DataLayer.Ets" do
       File.write!(
         full,
-        String.replace(
+        Regex.replace(
+          ~r/use (Ash|Hidra)\.Resource,\n/,
           source,
-          "use Ash.Resource,\n",
-          "use Ash.Resource,\n    data_layer: Ash.DataLayer.Ets,\n",
+          "use \\1.Resource,\n    data_layer: Ash.DataLayer.Ets,\n",
           global: false
         )
       )
@@ -150,7 +206,7 @@ defmodule Hidra.Integration.HidraInstallTest do
 
   defp snapshot do
     Path.wildcard(Path.join(@root, "{lib,config,test}/**/*.{ex,exs}"))
-    |> Enum.reject(&String.ends_with?(&1, ["user.ex", "token.ex"]))
+    |> Enum.reject(&String.ends_with?(&1, ["user.ex", "token.ex", "invitation.ex"]))
     |> Map.new(&{&1, File.read!(&1)})
   end
 
