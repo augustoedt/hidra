@@ -36,6 +36,7 @@ if Code.ensure_loaded?(Igniter) do
 
     alias Igniter.Libs.Phoenix
     alias Igniter.Project.{Config, Deps, Formatter}
+    alias Igniter.Project.Module, as: ProjectModule
 
     @supported_auth ~w(password google)
 
@@ -53,7 +54,12 @@ if Code.ensure_loaded?(Igniter) do
       %Igniter.Mix.Task.Info{
         group: :hidra,
         schema: [realms: :csv, auth: :csv, yes: :boolean],
-        composes: ["ash_authentication.install", "ash.gen.domain", "ash.extend"],
+        composes: [
+          "ash_authentication.install",
+          "ash.gen.domain",
+          "ash.extend",
+          "hidra.admin.install"
+        ],
         aliases: [y: :yes]
       }
     end
@@ -103,6 +109,7 @@ if Code.ensure_loaded?(Igniter) do
       |> install_accounts(ctx, auth)
       |> wire_router(ctx)
       |> create_access_test(ctx, "password" in auth)
+      |> maybe_admin()
       |> Igniter.add_notice("""
       Hidra: contas e RBAC instalados. Próximos passos:
         1. mix ash.codegen add_hidra_accounts && mix ash.migrate
@@ -114,7 +121,7 @@ if Code.ensure_loaded?(Igniter) do
     end
 
     defp context(igniter, app, realms) do
-      prefix = Igniter.Project.Module.module_name_prefix(igniter)
+      prefix = ProjectModule.module_name_prefix(igniter)
 
       %{
         app: app,
@@ -368,7 +375,7 @@ if Code.ensure_loaded?(Igniter) do
 
     defp maybe_google(igniter, ctx, true, password?) do
       identity = Module.concat(ctx.accounts, UserIdentity)
-      secrets = Module.concat(Igniter.Project.Module.module_name_prefix(igniter), Secrets)
+      secrets = Module.concat(ProjectModule.module_name_prefix(igniter), Secrets)
 
       igniter
       |> AshAuthentication.Igniter.ensure_user_identity_resource(ctx.user, identity)
@@ -438,7 +445,7 @@ if Code.ensure_loaded?(Igniter) do
     # Com senha, o email e a identity `:unique_email` já existem; o `hashed_password` passa a
     # aceitar nulo, para conta só com Google. Sem senha, o email e a identity são criados aqui.
     defp google_email(igniter, ctx, true) do
-      path = Igniter.Project.Module.proper_location(igniter, ctx.user)
+      path = ProjectModule.proper_location(igniter, ctx.user)
 
       Igniter.update_file(igniter, path, fn source ->
         Rewrite.Source.update(source, :content, fn content ->
@@ -608,8 +615,8 @@ if Code.ensure_loaded?(Igniter) do
     # action e sem `authorize?: false` (guia Test Resources).
     defp create_access_test(igniter, ctx, password?) do
       path = "test/#{ctx.app}/access_test.exs"
-      data_case = Module.concat(Igniter.Project.Module.module_name_prefix(igniter), DataCase)
-      {data_case?, igniter} = Igniter.Project.Module.module_exists(igniter, data_case)
+      data_case = Module.concat(ProjectModule.module_name_prefix(igniter), DataCase)
+      {data_case?, igniter} = ProjectModule.module_exists(igniter, data_case)
 
       Igniter.create_new_file(igniter, path, access_test(ctx, data_case, data_case?, password?),
         on_exists: :skip
@@ -720,6 +727,23 @@ if Code.ensure_loaded?(Igniter) do
 
     # Liga o `Hidra.Access.Plug` nas pipelines `:browser` e `:api` do router, sem prompt: com mais
     # de um router, só avisa o que ligar (spec 06: nada interativo).
+    # O admin LiveView entra quando o projeto tem Phoenix e o login do AshAuthentication.Phoenix.
+    defp maybe_admin(igniter) do
+      live_user_auth = Phoenix.web_module_name(igniter, "LiveUserAuth")
+
+      case ProjectModule.module_exists(igniter, live_user_auth) do
+        {true, igniter} ->
+          Igniter.compose_task(igniter, "hidra.admin.install", [])
+
+        {false, igniter} ->
+          Igniter.add_notice(
+            igniter,
+            "Hidra: o admin LiveView não foi gerado (falta #{inspect(live_user_auth)}). " <>
+              "Rode `mix igniter.install ash_authentication_phoenix` e depois `mix hidra.admin.install --yes`."
+          )
+      end
+    end
+
     defp wire_router(igniter, ctx) do
       plug = "plug Hidra.Access.Plug, scope: #{inspect(ctx.scope)}"
 
@@ -789,7 +813,7 @@ if Code.ensure_loaded?(Igniter) do
     defp non_atomic(_), do: "\n      require_atomic? false"
 
     defp unless_exists(igniter, module, fun) do
-      {exists?, igniter} = Igniter.Project.Module.module_exists(igniter, module)
+      {exists?, igniter} = ProjectModule.module_exists(igniter, module)
       if exists?, do: igniter, else: fun.(igniter)
     end
 
@@ -812,7 +836,7 @@ if Code.ensure_loaded?(Igniter) do
     end
 
     defp module_source(igniter, module) do
-      path = Igniter.Project.Module.proper_location(igniter, module)
+      path = ProjectModule.proper_location(igniter, module)
 
       case Rewrite.source(igniter.rewrite, path) do
         {:ok, source} -> Rewrite.Source.get(source, :content)
@@ -824,23 +848,23 @@ if Code.ensure_loaded?(Igniter) do
     # também já existe. (`add_resource_reference` acha o domain pela config carregada; sem ela,
     # recriaria o domain.)
     defp create_resource(igniter, module, contents, domain) do
-      {exists?, igniter} = Igniter.Project.Module.module_exists(igniter, module)
+      {exists?, igniter} = ProjectModule.module_exists(igniter, module)
 
       if exists? do
         Igniter.add_notice(igniter, "#{inspect(module)} já existe; mantido.")
       else
         igniter
-        |> Igniter.Project.Module.create_module(module, contents)
+        |> ProjectModule.create_module(module, contents)
         |> Ash.Domain.Igniter.add_resource_reference(domain, module)
       end
     end
 
     defp create_new(igniter, module, contents) do
-      {exists?, igniter} = Igniter.Project.Module.module_exists(igniter, module)
+      {exists?, igniter} = ProjectModule.module_exists(igniter, module)
 
       if exists?,
         do: Igniter.add_notice(igniter, "#{inspect(module)} já existe; mantido."),
-        else: Igniter.Project.Module.create_module(igniter, module, contents)
+        else: ProjectModule.create_module(igniter, module, contents)
     end
   end
 end

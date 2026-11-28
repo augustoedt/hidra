@@ -1,0 +1,17 @@
+defmodule <%= @web %>.Admin.Nav do
+  @moduledoc """
+  Menu do admin. Cada item declara a permissão que o exibe (`admin/nav-has-permission`); o
+  `mix hidra.gen.admin` acrescenta o item ao criar a tela. Esconder o item não autoriza nada: a
+  rota e a action continuam protegidas pela permissão.
+  """
+
+  @items [
+    %{label: "Painel", path: "/admin", permission: :admin_access, group: nil}
+  ]
+
+  @doc "Todos os itens, na ordem do menu."
+  def items, do: @items
+
+  @doc "Itens que o usuário pode ver."
+  def visible(user), do: Enum.filter(@items, &Hidra.Access.can?(user, &1.permission))
+end

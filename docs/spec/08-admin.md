@@ -16,6 +16,16 @@ mesmas regras. O agente gera a tela com um comando e edita só o que é do negó
 
 Nos dois casos o backend é quem autoriza. O admin só esconde o que o ator não pode fazer.
 
+## Estado (2026-11-27)
+
+Pronto no modo `liveview`: o shell, gerado pelo `mix hidra.admin.install` (que o `hidra.install`
+chama quando há `ash_authentication_phoenix`), com componentes, menu, painel, a saída
+`/admin/sem-acesso`, os tokens em `assets/css/admin.css`, o scope `/admin` no router e o teste
+do admin. Decisões de acesso, dependência e nomes em
+[ADR 0018](../decisions/0018-admin-liveview-acesso-e-componentes.md). Ainda não: `hidra.gen.admin`
+(páginas por resource), as telas de papéis e de contas, o histórico do PaperTrail, o
+`hidra.gen.admin.eject`, as regras `admin/*` e o modo `api` (fase 5).
+
 ## O que o template define
 
 ### Shell (gerado uma vez pelo `hidra.install`)

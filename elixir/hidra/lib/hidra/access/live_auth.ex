@@ -14,7 +14,9 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     `{:load_role, scope}` carrega o papel no mount e o recarrega a cada `handle_event`: a revogação
     de uma permissão vale no próximo evento. Conta suspensa fica sem usuário.
-    `{:require_permission, p}` protege a live session pela permissão e redireciona para `/` sem ela.
+    `{:require_permission, p}` protege a live session pela permissão e redireciona para `/` sem ela;
+    `{:require_permission, p, caminho}` redireciona para `caminho` (o admin usa uma página de "sem
+    acesso", para não voltar ao login num loop).
     """
 
     import Phoenix.Component, only: [assign: 3]
@@ -34,11 +36,14 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       {:cont, socket}
     end
 
-    def on_mount({:require_permission, permission}, _params, _session, socket) do
+    def on_mount({:require_permission, permission}, params, session, socket),
+      do: on_mount({:require_permission, permission, "/"}, params, session, socket)
+
+    def on_mount({:require_permission, permission, redirect_to}, _params, _session, socket) do
       if Hidra.Access.can?(socket.assigns[:current_user], permission) do
         {:cont, socket}
       else
-        {:halt, Phoenix.LiveView.redirect(socket, to: "/")}
+        {:halt, Phoenix.LiveView.redirect(socket, to: redirect_to)}
       end
     end
 

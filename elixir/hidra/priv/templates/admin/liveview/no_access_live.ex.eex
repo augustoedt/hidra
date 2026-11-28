@@ -1,0 +1,28 @@
+defmodule <%= @web %>.Admin.NoAccessLive do
+  @moduledoc """
+  Saída explícita para quem entrou mas não tem `admin_access`: mostra a conta e o logout, em vez de
+  mandar de volta ao login (o que viraria um loop).
+  """
+
+  use <%= @web %>, :live_view
+
+  # Por alias: o `use ..., :live_view` já importa os CoreComponents do Phoenix (button, table).
+  alias <%= @web %>.Admin.Components, as: UI
+
+  @impl true
+  def mount(_params, _session, socket), do: {:ok, assign(socket, :page_title, "Sem acesso")}
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <div class="flex min-h-screen items-center justify-center bg-background p-4 text-foreground">
+      <UI.empty
+        title="Sua conta não tem acesso ao admin"
+        description={"Entrou como #{@current_user.email}. Peça a um administrador a permissão de acesso."}
+      >
+        <UI.button variant="outline" href="/sign-out">Sair</UI.button>
+      </UI.empty>
+    </div>
+    """
+  end
+end

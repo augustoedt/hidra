@@ -1,0 +1,126 @@
+defmodule Hidra.Integration.HidraAdminTest do
+  @moduledoc """
+  Cria um projeto Phoenix 1.8 com Ash e AshAuthentication.Phoenix (`mix igniter.new`), instala o
+  Hidra e roda os testes gerados: o admin LiveView (login, saída sem acesso e painel) e os de acesso.
+
+      mix test --include integration
+
+  Precisa dos archives `igniter_new` e `phx_new`. Sem Postgres: `User` e `Token` passam para ETS só
+  para o teste.
+  """
+
+  use ExUnit.Case, async: false
+
+  @moduletag :integration
+  @moduletag timeout: 1_800_000
+
+  @hidra Path.expand("../..", __DIR__)
+  @tmp Path.expand("../../tmp", __DIR__)
+  @root Path.join(@tmp, "integration_admin")
+
+  setup_all do
+    File.rm_rf!(@root)
+    File.mkdir_p!(@tmp)
+
+    {out, 0} =
+      System.cmd(
+        "mix",
+        [
+          "igniter.new",
+          "integration_admin",
+          "--with",
+          "phx.new",
+          "--with-args=--no-ecto --no-mailer --no-dashboard --no-gettext",
+          "--install",
+          "ash,ash_phoenix,ash_authentication,ash_authentication_phoenix",
+          "--auth-strategy",
+          "password",
+          "--yes"
+        ],
+        cd: @tmp,
+        stderr_to_stdout: true
+      )
+
+    mix_exs = Path.join(@root, "mix.exs")
+
+    File.write!(
+      mix_exs,
+      String.replace(
+        File.read!(mix_exs),
+        "defp deps do\n    [\n",
+        "defp deps do\n    [\n      {:hidra, path: #{inspect(@hidra)}},\n",
+        global: false
+      )
+    )
+
+    {_out, 0} = mix(["deps.get"])
+    {install, status} = mix(["hidra.install", "--yes"])
+
+    for file <-
+          ~w(lib/integration_admin/accounts/user.ex lib/integration_admin/accounts/token.ex),
+        do: use_ets(file)
+
+    %{new_out: out, install_out: install, install_status: status}
+  end
+
+  test "o hidra.install gera o admin e o projeto compila sem achado do Hidra",
+       %{install_out: out, install_status: status} do
+    assert status == 0, out
+    assert File.exists?(Path.join(@root, "lib/integration_admin_web/admin/components.ex"))
+    assert File.read!(Path.join(@root, "lib/integration_admin_web/router.ex")) =~ ":hidra_admin"
+
+    {out, 0} = mix(["compile"])
+    refute out =~ "[rbac/", out
+    refute out =~ "[api/", out
+  end
+
+  test "os testes gerados (admin e acesso) passam no projeto" do
+    {out, status} =
+      System.cmd("mix", ["test"], cd: @root, stderr_to_stdout: true, env: [{"MIX_ENV", "test"}])
+
+    assert status == 0, out
+    assert out =~ "0 failures"
+
+    {out, 0} =
+      System.cmd("mix", ["test", "test/integration_admin_web/admin"],
+        cd: @root,
+        stderr_to_stdout: true,
+        env: [{"MIX_ENV", "test"}]
+      )
+
+    assert out =~ "3 tests, 0 failures"
+  end
+
+  test "rodar o instalador de novo não muda o código" do
+    before = snapshot()
+    {_out, 0} = mix(["hidra.install", "--yes"])
+    assert snapshot() == before
+  end
+
+  defp use_ets(path) do
+    full = Path.join(@root, path)
+    source = File.read!(full)
+
+    unless source =~ "Ash.DataLayer.Ets" do
+      File.write!(
+        full,
+        String.replace(
+          source,
+          "use Ash.Resource,\n",
+          "use Ash.Resource,\n    data_layer: Ash.DataLayer.Ets,\n",
+          global: false
+        )
+      )
+    end
+  end
+
+  defp snapshot do
+    (Path.wildcard(Path.join(@root, "{lib,config,test}/**/*.{ex,exs}")) ++
+       Path.wildcard(Path.join(@root, "assets/css/*.css")))
+    |> Enum.reject(&String.ends_with?(&1, ["user.ex", "token.ex"]))
+    |> Map.new(&{&1, File.read!(&1)})
+  end
+
+  defp mix(args),
+    do: System.cmd("mix", args, cd: @root, stderr_to_stdout: true, env: [{"MIX_ENV", "dev"}])
+end

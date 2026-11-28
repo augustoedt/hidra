@@ -1,0 +1,61 @@
+defmodule <%= @web %>.Admin.DashboardLiveTest do
+  @moduledoc false
+  # Gerado pelo Hidra: a entrada do admin. Sem login vai ao login; logado sem `admin_access` vai
+  # para a saída explícita (nunca um loop); com a permissão, vê o painel.
+  use <%= @conn_case %>, async: false
+
+  import Phoenix.LiveViewTest
+
+  alias <%= @app %>.Access.Role
+  alias <%= @app %>.Accounts.User
+
+  @password "senha-forte-123"
+
+  setup do
+    :ok = <%= @app %>.Access.Seeds.run()
+    :ok
+  end
+
+  defp sign_in(conn, permissions) do
+    email = "admin#{System.unique_integer([:positive])}@x.com"
+    strategy = AshAuthentication.Info.strategy!(User, :password)
+    params = %{"email" => email, "password" => @password, "password_confirmation" => @password}
+    {:ok, user} = AshAuthentication.Strategy.action(strategy, :register, params)
+
+    role =
+      Ash.Seed.seed!(Role, %{
+        key: :"admin_test_#{System.unique_integer([:positive])}",
+        name: "Teste",
+        realm: :internal,
+        permissions: permissions
+      })
+
+    Ash.Seed.update!(user, %{realm: :internal, role_id: role.id})
+
+    {:ok, user} =
+      AshAuthentication.Strategy.action(strategy, :sign_in, %{"email" => email, "password" => @password})
+
+    conn
+    |> Phoenix.ConnTest.init_test_session(%{})
+    |> AshAuthentication.Plug.Helpers.store_in_session(user)
+  end
+
+  test "sem login, o admin manda para o login", %{conn: conn} do
+    assert {:error, {:redirect, %{to: "/sign-in"}}} = live(conn, "/admin")
+  end
+
+  test "sem admin_access, vai para a saída explícita", %{conn: conn} do
+    conn = sign_in(conn, [])
+    assert {:error, {:redirect, %{to: "/admin/sem-acesso"}}} = live(conn, "/admin")
+
+    {:ok, _view, html} = live(conn, "/admin/sem-acesso")
+    assert html =~ "não tem acesso ao admin"
+  end
+
+  test "com admin_access, vê o painel com o menu", %{conn: conn} do
+    {:ok, _view, html} = conn |> sign_in([:admin_access]) |> live("/admin")
+
+    assert html =~ "Painel"
+    assert html =~ ~s(aria-current="page")
+  end
+end

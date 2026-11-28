@@ -1,0 +1,81 @@
+/* Tokens do admin (Hidra, docs/spec/08-admin.md). Nomes semânticos no estilo do shadcn, sem
+   colidir com os do daisyUI (primary, base-*): a cor de destaque é `brand`. */
+
+@theme inline {
+  --color-background: var(--admin-background);
+  --color-foreground: var(--admin-foreground);
+  --color-muted: var(--admin-muted);
+  --color-muted-foreground: var(--admin-muted-foreground);
+  --color-border: var(--admin-border);
+  --color-ring: var(--admin-ring);
+  --color-brand: var(--admin-brand);
+  --color-brand-foreground: var(--admin-brand-foreground);
+  --color-destructive: var(--admin-destructive);
+  --color-destructive-foreground: var(--admin-destructive-foreground);
+  --color-sidebar: var(--admin-sidebar);
+  --color-sidebar-foreground: var(--admin-sidebar-foreground);
+  --color-sidebar-accent: var(--admin-sidebar-accent);
+  --color-sidebar-border: var(--admin-sidebar-border);
+  --color-chart-1: var(--admin-chart-1);
+  --color-chart-2: var(--admin-chart-2);
+  --color-chart-3: var(--admin-chart-3);
+}
+
+:root {
+  --admin-background: oklch(1 0 0);
+  --admin-foreground: oklch(0.145 0 0);
+  --admin-muted: oklch(0.97 0 0);
+  --admin-muted-foreground: oklch(0.556 0 0);
+  --admin-border: oklch(0.922 0 0);
+  --admin-ring: oklch(0.708 0 0);
+  --admin-brand: oklch(0.205 0 0);
+  --admin-brand-foreground: oklch(0.985 0 0);
+  --admin-destructive: oklch(0.577 0.245 27.325);
+  --admin-destructive-foreground: oklch(0.985 0 0);
+  --admin-sidebar: oklch(0.985 0 0);
+  --admin-sidebar-foreground: oklch(0.145 0 0);
+  --admin-sidebar-accent: oklch(0.97 0 0);
+  --admin-sidebar-border: oklch(0.922 0 0);
+  --admin-chart-1: oklch(0.646 0.222 41.116);
+  --admin-chart-2: oklch(0.6 0.118 184.704);
+  --admin-chart-3: oklch(0.398 0.07 227.392);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --admin-background: oklch(0.145 0 0);
+    --admin-foreground: oklch(0.985 0 0);
+    --admin-muted: oklch(0.269 0 0);
+    --admin-muted-foreground: oklch(0.708 0 0);
+    --admin-border: oklch(1 0 0 / 10%);
+    --admin-ring: oklch(0.556 0 0);
+    --admin-brand: oklch(0.922 0 0);
+    --admin-brand-foreground: oklch(0.205 0 0);
+    --admin-destructive: oklch(0.704 0.191 22.216);
+    --admin-sidebar: oklch(0.205 0 0);
+    --admin-sidebar-foreground: oklch(0.985 0 0);
+    --admin-sidebar-accent: oklch(0.269 0 0);
+    --admin-sidebar-border: oklch(1 0 0 / 10%);
+  }
+}
+
+:root[data-theme="dark"] {
+  --admin-background: oklch(0.145 0 0);
+  --admin-foreground: oklch(0.985 0 0);
+  --admin-muted: oklch(0.269 0 0);
+  --admin-muted-foreground: oklch(0.708 0 0);
+  --admin-border: oklch(1 0 0 / 10%);
+  --admin-ring: oklch(0.556 0 0);
+  --admin-brand: oklch(0.922 0 0);
+  --admin-brand-foreground: oklch(0.205 0 0);
+  --admin-destructive: oklch(0.704 0.191 22.216);
+  --admin-sidebar: oklch(0.205 0 0);
+  --admin-sidebar-foreground: oklch(0.985 0 0);
+  --admin-sidebar-accent: oklch(0.269 0 0);
+  --admin-sidebar-border: oklch(1 0 0 / 10%);
+}
+
+/* Sidebar recolhida (4rem): só os ícones/iniciais ficam. */
+#admin-sidebar.admin-collapsed .admin-label {
+  display: none;
+}

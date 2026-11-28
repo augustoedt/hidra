@@ -39,6 +39,6 @@ defmodule Hidra.MixProject do
   end
 
   defp package do
-    [files: ~w(lib usage-rules.md usage-rules mix.exs README.md .formatter.exs)]
+    [files: ~w(lib priv usage-rules.md usage-rules mix.exs README.md .formatter.exs)]
   end
 end

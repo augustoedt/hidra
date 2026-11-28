@@ -164,6 +164,9 @@ Implementado em 2026-11-27 (`mix hidra.install --realms internal,client --auth p
 Rodar de novo não muda nada. Ficam para depois: a tela de papéis ([08](08-admin.md), fase 4), a
 auditoria com AshPaperTrail (junto com a aba de histórico do admin) e o Boundary do projeto
 existente (o `hidra.new` da fase 4 gera; o `hidra.check` pede com `check/boundary-config`).
+Na web (plugs e `on_mount`), `Hidra.Access.can?/2` trata uma permissão reservada como todas, como o
+bypass das policies ([ADR 0018](../decisions/0018-admin-liveview-acesso-e-componentes.md)).
+
 Actions do próprio usuário usam `own`: o `change_password` e, nos perfis, `own [:read, :update], via: :user`.
 
 ## Erros comuns que o framework impede

@@ -50,8 +50,10 @@ defmodule Hidra.Access do
   @spec can?(term(), atom()) :: boolean()
   def can?(%{status: status}, _permission) when status != :active, do: false
 
+  # Permissão reservada vale como todas, como o bypass das policies (ADR 0016): sem isso o dono
+  # passaria nas policies e seria barrado nos plugs e `on_mount` da web.
   def can?(%{role: %{permissions: permissions}}, permission) when is_list(permissions),
-    do: permission in permissions
+    do: permission in permissions or Enum.any?(@reserved, &(&1 in permissions))
 
   def can?(_actor, _permission), do: false
 end

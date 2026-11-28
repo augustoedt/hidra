@@ -46,7 +46,9 @@
 Fase 4: parte 1 concluída (categoria `own` no bloco `permissions`, linhas juntadas por action em
 OU); parte 2 concluída (`hidra.gen.domain`, `.resource`, `.action`, `.permission`,
 `hidra.gen --list` e `hidra.plan`; pendências da parte em [09](../spec/09-geradores.md#estado-2026-11-27));
-parte 3 concluída (`mix hidra.openapi` e a etapa `openapi` do `hidra.check`, [03](../spec/03-api.md#contrato-versionado)).
+parte 3 concluída (`mix hidra.openapi` e a etapa `openapi` do `hidra.check`, [03](../spec/03-api.md#contrato-versionado));
+parte 4 em andamento: shell do admin LiveView pronto (`mix hidra.admin.install`,
+[ADR 0018](../decisions/0018-admin-liveview-acesso-e-componentes.md)).
 
 Fase 3 (usuários e permissões) concluída: `Hidra.Dsl.Permissions` com transformer de
 policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.can?/2` e `Checks.Can`
@@ -54,7 +56,7 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 
 ## Próximo passo
 
-1. Fase 4, parte 4: admin LiveView, com tela de papéis e auditoria com AshPaperTrail ([08](../spec/08-admin.md)).
+1. Fase 4, parte 4: `hidra.gen.admin` (páginas index, show, form e destroy), depois as telas de papéis e contas e a auditoria com AshPaperTrail ([08](../spec/08-admin.md#estado-2026-11-27)).
 2. Depois: `hidra.new` com Boundary (parte 5).
 3. Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
 
@@ -69,6 +71,12 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 
 ## Armadilhas conhecidas
 
+- `use MeuAppWeb, :live_view` importa os `CoreComponents` (com `button` e `table`): componentes do
+  admin entram por alias (`UI`), nunca por import.
+- O Igniter move um módulo para o caminho que o nome dele indica; arquivo criado em outro lugar
+  com `on_exists: :skip` é recriado na segunda rodada. Use `proper_location/2`.
+- Com `test/support` no projeto, o Igniter acrescenta `elixirc_paths` ao `mix.exs` e quebra um
+  `def project, do: [...]` de uma linha; nos fixtures, declare `elixirc_paths` como no Phoenix.
 - Num gerador, o Igniter só tem no `rewrite` os arquivos que já abriu: ler o fonte de um módulo
   ainda não aberto devolve nada. `Hidra.Gen.Igniter.source/2` cai para o disco; sem isso, o
   segundo `hidra.plan apply` duplicava o primeiro `define`.

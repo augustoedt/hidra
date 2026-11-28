@@ -172,9 +172,12 @@ defmodule Hidra.Manifest do
           into: MapSet.new(),
           do: p
 
-    # As reservadas são usadas pelo bypass gerado, não por uma linha `action`.
-    reserved = Hidra.Access.reserved_permissions()
-    unused = Enum.reject(catalog(), &(MapSet.member?(used, &1) or &1 in reserved))
+    # As reservadas são usadas pelo bypass gerado, não por uma linha `action`; as de
+    # `:web_permissions` só são checadas na web (rota e menu, como `admin_access`).
+    skip =
+      Hidra.Access.reserved_permissions() ++ Application.get_env(:hidra, :web_permissions, [])
+
+    unused = Enum.reject(catalog(), &(MapSet.member?(used, &1) or &1 in skip))
 
     %{unused_permissions: unused}
   end

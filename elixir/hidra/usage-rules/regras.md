@@ -70,6 +70,9 @@ end
 ```
 
 - Action nova: acrescente ao bloco na mesma mudança (`rbac/every-action-covered`).
+- Admin LiveView: páginas com `alias MeuAppWeb.Admin.Components, as: UI` (`<UI.button>`), dentro
+  do `<UI.admin_shell>`, e o item no `MeuAppWeb.Admin.Nav` com a permissão. Permissão só da web
+  (rota, menu) vai em `config :hidra, web_permissions`.
 - Mudou a API (rota, atributo público, action exposta): rode `mix hidra.openapi` e commite o
   `priv/openapi.json` junto (`api/contract-versioned`).
 - Permissão nova: `mix hidra.gen.permission` antes de usar (`rbac/known-permission`).

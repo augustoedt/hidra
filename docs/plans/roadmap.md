@@ -106,7 +106,8 @@ Validação: `mix hidra.new` gera os dois modos de `--admin` com um e com dois r
 
 Partes: (1) categoria `own` no bloco `permissions`; (2) geradores base, `hidra.gen --list` e
 `hidra.plan`; (3) `hidra.openapi`; (4) admin LiveView, tela de papéis e auditoria com AshPaperTrail;
-(5) `hidra.new` e Boundary. Andamento (2026-11-27): partes 1, 2 e 3 concluídas; o que a parte 2 deixou de fora está em
+(5) `hidra.new` e Boundary. Andamento (2026-11-27): partes 1, 2 e 3 concluídas; na parte 4, o shell do admin está pronto
+([08](../spec/08-admin.md#estado-2026-11-27)), faltam `hidra.gen.admin`, papéis, contas e auditoria; o que a parte 2 deixou de fora está em
 [09](../spec/09-geradores.md#estado-2026-11-27).
 
 ## Fase 5 — Front

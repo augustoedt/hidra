@@ -1,0 +1,28 @@
+defmodule <%= @web %>.Admin.DashboardLive do
+  @moduledoc "Painel do admin. Os cards de métricas do projeto entram aqui."
+
+  use <%= @web %>, :live_view
+
+  # Por alias: o `use ..., :live_view` já importa os CoreComponents do Phoenix (button, table).
+  alias <%= @web %>.Admin.Components, as: UI
+
+  alias <%= @web %>.Admin.Nav
+
+  @impl true
+  def mount(_params, _session, socket), do: {:ok, assign(socket, :page_title, "Painel")}
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <UI.admin_shell
+      current_user={@current_user}
+      nav={Nav.visible(@current_user)}
+      active="/admin"
+      title="Painel"
+      flash={@flash}
+    >
+      <UI.empty title="Sem métricas ainda" description="Os cards de métricas do projeto entram aqui." />
+    </UI.admin_shell>
+    """
+  end
+end

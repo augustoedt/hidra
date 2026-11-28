@@ -82,5 +82,20 @@ defmodule Hidra.Access.PlugTest do
                %{},
                socket
              )
+
+    assert {:halt, %{redirected: {:redirect, %{to: "/admin/sem-acesso"}}}} =
+             LiveAuth.on_mount(
+               {:require_permission, :users_manage, "/admin/sem-acesso"},
+               %{},
+               %{},
+               socket
+             )
+  end
+
+  test "permissão reservada vale como todas nos plugs e no on_mount" do
+    owner = %{status: :active, role: %{permissions: [:internal_owner]}}
+
+    assert Hidra.Access.can?(owner, :users_manage)
+    refute Hidra.Access.can?(%{owner | status: :suspended}, :users_manage)
   end
 end

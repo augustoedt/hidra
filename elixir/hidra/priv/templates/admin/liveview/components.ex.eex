@@ -1,0 +1,339 @@
+defmodule <%= @web %>.Admin.Components do
+  @moduledoc """
+  Componentes do admin, no estilo do shadcn: shell (sidebar, header e conteúdo), botão, badge,
+  tabela, campo de formulário, estado vazio e diálogo de confirmação.
+
+  Gerado pelo Hidra (`docs/spec/08-admin.md`). As cores vêm dos tokens de `assets/css/admin.css`
+  (`bg-background`, `text-muted-foreground`, `bg-sidebar`...); não use cores cruas aqui.
+
+  Use por alias (`alias MeuAppWeb.Admin.Components, as: UI` e `<UI.button>`): o
+  `use MeuAppWeb, :live_view` já importa os `CoreComponents`, que têm `button` e `table`.
+  """
+
+  use Phoenix.Component
+
+  alias Phoenix.LiveView.JS
+
+  @doc "Shell do admin: sidebar recolhível, drawer no mobile, header com breadcrumb e ações."
+  attr :current_user, :map, required: true
+  attr :nav, :list, required: true, doc: "itens visíveis (`<%= @web %>.Admin.Nav.visible/1`)"
+  attr :active, :string, required: true, doc: "caminho do item ativo"
+  attr :title, :string, required: true
+  attr :breadcrumb, :list, default: [], doc: "lista de `{rótulo, caminho}`"
+  attr :flash, :map, default: %{}
+  slot :actions
+  slot :inner_block, required: true
+
+  def admin_shell(assigns) do
+    ~H"""
+    <div class="flex min-h-screen bg-background text-foreground">
+      <div
+        id="admin-backdrop"
+        class="fixed inset-0 z-30 hidden bg-foreground/40 md:hidden"
+        phx-click={close_drawer()}
+      >
+      </div>
+      <aside
+        id="admin-sidebar"
+        class="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:flex md:h-screen"
+        phx-window-keydown={close_drawer()}
+        phx-key="escape"
+      >
+        <div class="flex h-14 items-center gap-2 border-b border-sidebar-border px-4 font-semibold">
+          <span class="admin-label truncate">Admin</span>
+        </div>
+        <nav class="flex flex-1 flex-col gap-4 overflow-y-auto p-2" aria-label="Admin">
+          <div :for={{group, items} <- group_nav(@nav)} class="flex flex-col gap-1">
+            <p :if={group} class="admin-label px-2 text-xs font-medium text-muted-foreground">
+              {group}
+            </p>
+            <.link
+              :for={item <- items}
+              navigate={item.path}
+              aria-current={if item.path == @active, do: "page"}
+              class={[
+                "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-sidebar-accent",
+                item.path == @active && "bg-sidebar-accent font-medium"
+              ]}
+            >
+              <span class="admin-label truncate">{item.label}</span>
+            </.link>
+          </div>
+        </nav>
+        <div class="flex flex-col gap-1 border-t border-sidebar-border p-3 text-sm">
+          <span class="admin-label truncate font-medium">{@current_user.email}</span>
+          <span :if={role_name(@current_user)} class="admin-label truncate text-muted-foreground">
+            {role_name(@current_user)}
+          </span>
+          <.link href="/sign-out" class="admin-label text-muted-foreground hover:underline">
+            Sair
+          </.link>
+        </div>
+      </aside>
+      <div class="flex min-w-0 flex-1 flex-col">
+        <header class="flex h-14 items-center gap-3 border-b border-border px-4">
+          <button
+            type="button"
+            class="rounded-md p-1.5 hover:bg-muted md:hidden"
+            phx-click={open_drawer()}
+            aria-label="Abrir menu"
+          >
+            <span aria-hidden="true">☰</span>
+          </button>
+          <button
+            type="button"
+            class="hidden rounded-md p-1.5 hover:bg-muted md:inline-flex"
+            phx-click={toggle_sidebar()}
+            aria-label="Recolher menu"
+          >
+            <span aria-hidden="true">☰</span>
+          </button>
+          <nav :if={@breadcrumb != []} aria-label="Trilha" class="text-sm text-muted-foreground">
+            <ol class="flex items-center gap-1">
+              <li :for={{label, path} <- @breadcrumb} class="flex items-center gap-1">
+                <.link navigate={path} class="hover:underline">{label}</.link>
+                <span aria-hidden="true">/</span>
+              </li>
+            </ol>
+          </nav>
+          <h1 class="truncate text-sm font-semibold">{@title}</h1>
+          <div class="ml-auto flex items-center gap-2">{render_slot(@actions)}</div>
+        </header>
+        <main class="flex flex-1 flex-col gap-4 p-4 md:p-6">
+          <.flash_message :for={{kind, message} <- @flash} kind={kind} message={message} />
+          {render_slot(@inner_block)}
+        </main>
+      </div>
+    </div>
+    """
+  end
+
+  defp group_nav(nav), do: Enum.chunk_by(nav, & &1[:group]) |> Enum.map(&{hd(&1)[:group], &1})
+
+  defp role_name(%{role: %{name: name}}) when is_binary(name), do: name
+  defp role_name(%{role: %{key: key}}), do: to_string(key)
+  defp role_name(_user), do: nil
+
+  defp open_drawer do
+    JS.show(to: "#admin-sidebar", display: "flex") |> JS.show(to: "#admin-backdrop")
+  end
+
+  defp close_drawer do
+    JS.remove_attribute("style", to: "#admin-sidebar") |> JS.hide(to: "#admin-backdrop")
+  end
+
+  defp toggle_sidebar do
+    JS.toggle_class("w-64 w-16 admin-collapsed", to: "#admin-sidebar")
+  end
+
+  attr :kind, :any, required: true
+  attr :message, :string, required: true
+
+  defp flash_message(assigns) do
+    ~H"""
+    <div
+      role="alert"
+      class={[
+        "rounded-md border px-3 py-2 text-sm",
+        to_string(@kind) == "error" && "border-destructive text-destructive",
+        to_string(@kind) != "error" && "border-border"
+      ]}
+    >
+      {@message}
+    </div>
+    """
+  end
+
+  @doc "Botão. `variant`: `default`, `outline`, `ghost` ou `destructive`."
+  attr :variant, :string, default: "default", values: ~w(default outline ghost destructive)
+  attr :size, :string, default: "default", values: ~w(default sm)
+  attr :class, :any, default: nil
+  attr :rest, :global, include: ~w(href navigate patch method disabled type form name value)
+  slot :inner_block, required: true
+
+  def button(%{rest: rest} = assigns) do
+    assigns = assign(assigns, :link?, rest[:href] || rest[:navigate] || rest[:patch])
+
+    ~H"""
+    <.link :if={@link?} class={[button_class(@variant, @size), @class]} {@rest}>
+      {render_slot(@inner_block)}
+    </.link>
+    <button :if={!@link?} class={[button_class(@variant, @size), @class]} {@rest}>
+      {render_slot(@inner_block)}
+    </button>
+    """
+  end
+
+  defp button_class(variant, size) do
+    [
+      "inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors",
+      "disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-ring",
+      if(size == "sm", do: "h-8 px-3 text-xs", else: "h-9 px-4 text-sm"),
+      case variant do
+        "default" -> "bg-brand text-brand-foreground hover:bg-brand/90"
+        "outline" -> "border border-border bg-background hover:bg-muted"
+        "ghost" -> "hover:bg-muted"
+        "destructive" -> "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+      end
+    ]
+  end
+
+  @doc "Badge. `variant`: `default`, `secondary` ou `outline`."
+  attr :variant, :string, default: "secondary", values: ~w(default secondary outline)
+  slot :inner_block, required: true
+
+  def badge(assigns) do
+    ~H"""
+    <span class={[
+      "inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium",
+      @variant == "default" && "bg-brand text-brand-foreground",
+      @variant == "secondary" && "bg-muted text-foreground",
+      @variant == "outline" && "border border-border"
+    ]}>
+      {render_slot(@inner_block)}
+    </span>
+    """
+  end
+
+  @doc "Tabela com colunas por slot e ações por linha."
+  attr :id, :string, required: true
+  attr :rows, :list, required: true
+  attr :row_id, :any, default: nil
+  slot :col, required: true do
+    attr :label, :string
+  end
+
+  slot :action
+
+  def table(assigns) do
+    ~H"""
+    <div class="overflow-x-auto rounded-md border border-border">
+      <table id={@id} class="w-full text-sm">
+        <thead class="border-b border-border bg-muted/50 text-left text-muted-foreground">
+          <tr>
+            <th :for={col <- @col} class="h-10 px-3 font-medium">{col[:label]}</th>
+            <th :if={@action != []} class="h-10 px-3"><span class="sr-only">Ações</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            :for={row <- @rows}
+            id={@row_id && @row_id.(row)}
+            class="border-b border-border last:border-0 hover:bg-muted/30"
+          >
+            <td :for={col <- @col} class="px-3 py-2">{render_slot(col, row)}</td>
+            <td :if={@action != []} class="px-3 py-2 text-right">
+              <div class="flex justify-end gap-2">
+                <span :for={action <- @action}>{render_slot(action, row)}</span>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    """
+  end
+
+  @doc "Estado vazio."
+  attr :title, :string, required: true
+  attr :description, :string, default: nil
+  slot :inner_block
+
+  def empty(assigns) do
+    ~H"""
+    <div class="flex flex-col items-center gap-2 rounded-md border border-dashed border-border p-10 text-center">
+      <p class="font-medium">{@title}</p>
+      <p :if={@description} class="text-sm text-muted-foreground">{@description}</p>
+      {render_slot(@inner_block)}
+    </div>
+    """
+  end
+
+  @doc "Campo de formulário com rótulo e erros (`AshPhoenix.Form` via `to_form/1`)."
+  attr :field, Phoenix.HTML.FormField, required: true
+  attr :label, :string, required: true
+  attr :type, :string, default: "text"
+  attr :options, :list, default: []
+  attr :rest, :global, include: ~w(autocomplete disabled placeholder required multiple)
+
+  def field(assigns) do
+    assigns =
+      assign(assigns,
+        errors: if(Phoenix.Component.used_input?(assigns.field), do: assigns.field.errors, else: []),
+        id: assigns.field.id
+      )
+
+    ~H"""
+    <div class="flex flex-col gap-1.5" data-invalid={@errors != [] || nil}>
+      <label for={@id} class="text-sm font-medium">{@label}</label>
+      <select
+        :if={@type == "select"}
+        id={@id}
+        name={@field.name}
+        aria-invalid={@errors != [] || nil}
+        class="h-9 rounded-md border border-border bg-background px-3 text-sm"
+        {@rest}
+      >
+        {Phoenix.HTML.Form.options_for_select(@options, @field.value)}
+      </select>
+      <input
+        :if={@type != "select"}
+        id={@id}
+        type={@type}
+        name={@field.name}
+        value={Phoenix.HTML.Form.normalize_value(@type, @field.value)}
+        aria-invalid={@errors != [] || nil}
+        class="h-9 rounded-md border border-border bg-background px-3 text-sm aria-invalid:border-destructive"
+        {@rest}
+      />
+      <p :for={error <- @errors} class="text-sm text-destructive">{translate_error(error)}</p>
+    </div>
+    """
+  end
+
+  defp translate_error({message, opts}) do
+    Enum.reduce(opts, message, fn {key, value}, acc ->
+      String.replace(acc, "%{#{key}}", fn _ -> to_string(value) end)
+    end)
+  end
+
+  defp translate_error(message), do: to_string(message)
+
+  @doc """
+  Diálogo de confirmação (o `AlertDialog` do shadcn). Abra com `show_dialog("id")`; o botão de
+  confirmar dispara `on_confirm`.
+  """
+  attr :id, :string, required: true
+  attr :title, :string, required: true
+  attr :description, :string, required: true
+  attr :confirm, :string, default: "Excluir"
+  attr :on_confirm, JS, required: true
+
+  def confirm_dialog(assigns) do
+    ~H"""
+    <div
+      id={@id}
+      class="fixed inset-0 z-50 hidden items-center justify-center bg-foreground/40 p-4"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby={"#{@id}-title"}
+      phx-window-keydown={hide_dialog(@id)}
+      phx-key="escape"
+    >
+      <div class="flex w-full max-w-md flex-col gap-4 rounded-lg border border-border bg-background p-6">
+        <h2 id={"#{@id}-title"} class="text-lg font-semibold">{@title}</h2>
+        <p class="text-sm text-muted-foreground">{@description}</p>
+        <div class="flex justify-end gap-2">
+          <.button variant="outline" type="button" phx-click={hide_dialog(@id)}>Cancelar</.button>
+          <.button variant="destructive" type="button" phx-click={@on_confirm |> hide_dialog(@id)}>
+            {@confirm}
+          </.button>
+        </div>
+      </div>
+    </div>
+    """
+  end
+
+  def show_dialog(js \\ %JS{}, id), do: JS.show(js, to: "##{id}", display: "flex")
+  def hide_dialog(js \\ %JS{}, id), do: JS.hide(js, to: "##{id}")
+end

@@ -63,6 +63,11 @@ Decisão revista:
   cobre as chamadas autorizadas. Se houver chamada com `authorize?: false`, este ADR é revisto antes
   do instalador (por exemplo, `:always` só nos domains de produto).
 
+## Desdobramento (2026-11-27)
+
+O `Hidra.Access.can?/2` passou a tratar a permissão reservada como todas, para o dono não ser
+barrado na web ([ADR 0018](0018-admin-liveview-acesso-e-componentes.md)).
+
 ## Como verificar
 
 - Um domain sem `authorize :always` faz o `hidra.check` falhar com `rbac/authorize-always`.
