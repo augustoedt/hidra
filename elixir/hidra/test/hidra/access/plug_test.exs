@@ -42,7 +42,7 @@ defmodule Hidra.Access.PlugTest do
   test "carrega o papel e monta o current_scope", %{user: user} do
     conn = run(user)
 
-    assert %{role: %{key: :member}} = conn.assigns.current_user
+    assert %{role: %{key: "member"}} = conn.assigns.current_user
     assert %Scope{current_user: %{id: id}} = conn.assigns.current_scope
     assert id == user.id
   end

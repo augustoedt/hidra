@@ -96,6 +96,27 @@ defmodule Mix.Tasks.Hidra.Admin.InstallTest do
              ~s(admin_access: "Acessar o admin")
 
     assert content(igniter, "config/config.exs") =~ "web_permissions: [:admin_access]"
+
+    igniter
+    |> assert_creates("lib/test_web/admin/role_live/index.ex")
+    |> assert_creates("lib/test_web/admin/role_live/form.ex")
+    |> assert_creates("lib/test_web/admin/account_live/index.ex")
+    |> assert_creates("test/test_web/admin/access_screens_test.exs")
+
+    assert router =~ "RoleLive.Form, :edit"
+    assert router =~ "AccountLive.Index, :index"
+
+    nav = content(igniter, "lib/test_web/admin/nav.ex")
+    assert nav =~ ~s(path: "/admin/roles", permission: :roles_manage, group: "Acesso")
+    assert nav =~ ~s(path: "/admin/accounts", permission: :users_read, group: "Acesso")
+
+    access = content(igniter, "lib/test/access.ex")
+    assert access =~ "AshPhoenix"
+    assert access =~ "list_roles"
+    assert content(igniter, "lib/test/accounts.ex") =~ "assign_user_role"
+
+    role = content(igniter, "lib/test/access/role.ex")
+    assert role =~ "attribute :key, :string" or role =~ "attribute(:key, :string"
   end
 
   test "sem ash_authentication_phoenix, diz o que instalar" do

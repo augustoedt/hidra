@@ -40,6 +40,8 @@ AshAuthentication.Phoenix. Quatro fatos vieram desse projeto real:
 
 ## Consequências
 
+- A tela de papéis levou a chave do papel de átomo para texto e a leitura de papéis a valer também
+  para `users_read` ([02](../spec/02-rbac.md)).
 - Os templates do admin ficam no pacote (`priv/templates/admin/liveview`) e o projeto pode
   sobrescrever um deles em `priv/hidra/templates/` (`Hidra.Gen.Template`).
 - Depois do login, o AshAuthentication.Phoenix leva para `/`, não para o painel; o projeto ajusta

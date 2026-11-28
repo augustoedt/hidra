@@ -48,7 +48,7 @@ OU); parte 2 concluída (`hidra.gen.domain`, `.resource`, `.action`, `.permissio
 `hidra.gen --list` e `hidra.plan`; pendências da parte em [09](../spec/09-geradores.md#estado-2026-11-27));
 parte 3 concluída (`mix hidra.openapi` e a etapa `openapi` do `hidra.check`, [03](../spec/03-api.md#contrato-versionado));
 parte 4 em andamento: shell do admin LiveView (`mix hidra.admin.install`,
-[ADR 0018](../decisions/0018-admin-liveview-acesso-e-componentes.md)) e `mix hidra.gen.admin` prontos.
+[ADR 0018](../decisions/0018-admin-liveview-acesso-e-componentes.md)) e `mix hidra.gen.admin` prontos, com as telas de papéis e de contas.
 Multitenancy (2b) ainda sem teste: o `Scope` repassa `current_tenant`, mas nada o preenche.
 
 Fase 3 (usuários e permissões) concluída: `Hidra.Dsl.Permissions` com transformer de
@@ -57,7 +57,7 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 
 ## Próximo passo
 
-1. Fase 4, parte 4: telas de papéis e de contas, depois a auditoria com AshPaperTrail ([08](../spec/08-admin.md#estado-2026-11-27)).
+1. Fase 4, parte 4: auditoria com AshPaperTrail e a aba de histórico ([08](../spec/08-admin.md#estado-2026-11-27)).
 2. Depois: `hidra.new` com Boundary (parte 5).
 3. Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
 
@@ -72,6 +72,8 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 
 ## Armadilhas conhecidas
 
+- O `email` do AshAuthentication é `Ash.CiString`: em teste, `html =~ to_string(user.email)`.
+- `can_<define>?` de action com `args` recebe os argumentos na posição: `can_assign_user_role?(scope, user, role_id)`.
 - `use MeuAppWeb, :live_view` importa os `CoreComponents` (com `button` e `table`): componentes do
   admin entram por alias (`UI`), nunca por import.
 - O Igniter move um módulo para o caminho que o nome dele indica; arquivo criado em outro lugar

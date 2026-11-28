@@ -107,6 +107,7 @@ if Code.ensure_loaded?(Igniter) do
       |> install_access(ctx)
       |> create_scope(ctx)
       |> install_accounts(ctx, auth)
+      |> add_interfaces(ctx)
       |> wire_router(ctx)
       |> create_access_test(ctx, "password" in auth)
       |> maybe_admin()
@@ -212,6 +213,26 @@ if Code.ensure_loaded?(Igniter) do
       |> create_new(Module.concat(ctx.access, Seeds), seeds_module(ctx))
     end
 
+    # Code interface que as telas do admin (papéis e contas) chamam.
+    defp add_interfaces(igniter, ctx) do
+      role = Module.concat(ctx.access, Role)
+
+      [
+        {ctx.access, role, :list_roles, "define :list_roles, action: :read"},
+        {ctx.access, role, :get_role, "define :get_role, action: :read, get_by: [:id]"},
+        {ctx.access, role, :create_role, "define :create_role, action: :create"},
+        {ctx.access, role, :update_role, "define :update_role, action: :update"},
+        {ctx.access, role, :destroy_role, "define :destroy_role, action: :destroy"},
+        {ctx.accounts, ctx.user, :list_users, "define :list_users, action: :read"},
+        {ctx.accounts, ctx.user, :get_user, "define :get_user, action: :read, get_by: [:id]"},
+        {ctx.accounts, ctx.user, :assign_user_role,
+         "define :assign_user_role, action: :assign_role, args: [:role_id]"}
+      ]
+      |> Enum.reduce(igniter, fn {domain, resource, name, code}, igniter ->
+        Hidra.Gen.Igniter.add_define(igniter, domain, resource, name, code)
+      end)
+    end
+
     defp permission_module do
       """
       @moduledoc \"\"\"
@@ -237,7 +258,12 @@ if Code.ensure_loaded?(Igniter) do
 
       attributes do
         uuid_primary_key :id
-        attribute :key, :atom, allow_nil?: false, public?: true
+        # Texto, não átomo: papel criado pela tela tem chave nova, e átomo vindo de entrada do
+        # usuário não é coletado pela VM.
+        attribute :key, :string,
+          allow_nil?: false,
+          public?: true,
+          constraints: [match: ~r/^[a-z][a-z0-9_]*$/]
         attribute :name, :string, public?: true
         attribute :realm, :atom, allow_nil?: false, public?: true
 
@@ -274,6 +300,8 @@ if Code.ensure_loaded?(Igniter) do
 
       permissions do
         realm :internal
+        # Ver os papéis basta `users_read`: a tela de contas mostra e atribui papéis.
+        action :read, :users_read
         action [:read, :create, :update, :destroy], :roles_manage
       end
       """

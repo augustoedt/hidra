@@ -245,6 +245,28 @@ defmodule <%= @web %>.Admin.Components do
     if String.Chars.impl_for(value), do: to_string(value), else: inspect(value)
   end
 
+  @doc """
+  Texto curto de um erro do Ash para o flash: a mensagem de cada erro interno (por exemplo "papel
+  em uso: ..."), ou, para a recusa de policy, a linha com o motivo ("requer a permissão ...").
+  Nunca o stacktrace nem os breadcrumbs.
+  """
+  def error_message(%{errors: [_ | _] = errors}),
+    do: errors |> Enum.map(&error_message/1) |> Enum.uniq() |> Enum.join("; ")
+
+  def error_message(%{message: message, vars: vars}) when is_binary(message),
+    do: Enum.reduce(vars, message, fn {key, value}, acc -> String.replace(acc, "%{#{key}}", to_string(value)) end)
+
+  def error_message(error) when is_exception(error) do
+    error
+    |> Exception.message()
+    |> String.split("\n")
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 == "" or String.starts_with?(&1, ["Bread Crumbs", ">"])))
+    |> List.first() || "Ação recusada."
+  end
+
+  def error_message(_error), do: "Ação recusada."
+
   @doc "Estado vazio."
   attr :title, :string, required: true
   attr :description, :string, default: nil

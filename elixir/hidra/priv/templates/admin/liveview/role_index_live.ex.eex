@@ -1,0 +1,99 @@
+defmodule <%= @web %>.Admin.RoleLive.Index do
+  @moduledoc """
+  Papéis no admin (gerado pelo Hidra). Papel com permissão reservada (o dono) não é editável pela
+  tela; papel built-in não é excluído; papel em uso é recusado pelo `RoleNotInUse`, com o motivo.
+  """
+
+  use <%= @web %>, :live_view
+
+  alias <%= @access %>
+  alias <%= @web %>.Admin.Components, as: UI
+  alias <%= @web %>.Admin.Nav
+  alias Phoenix.LiveView.JS
+
+  on_mount {Hidra.Access.LiveAuth, {:require_permission, :roles_manage, "/admin"}}
+
+  @impl true
+  def mount(_params, _session, socket), do: {:ok, socket |> assign(:page_title, "Papéis") |> load()}
+
+  defp load(socket) do
+    roles =
+      Access.list_roles!(
+        query: [sort: [realm: :asc, name: :asc]],
+        scope: socket.assigns.current_scope
+      )
+
+    assign(socket, :roles, roles)
+  end
+
+  @impl true
+  def handle_event("delete", %{"id" => id}, socket) do
+    scope = socket.assigns.current_scope
+
+    with {:ok, role} <- Access.get_role(id, scope: scope),
+         :ok <- Access.destroy_role(role, scope: scope) do
+      {:noreply, socket |> put_flash(:info, "Papel excluído.") |> load()}
+    else
+      {:error, error} -> {:noreply, put_flash(socket, :error, UI.error_message(error))}
+    end
+  end
+
+  defp reserved?(role), do: Enum.any?(role.permissions, &(&1 in Hidra.Access.reserved_permissions()))
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <UI.admin_shell
+      current_user={@current_user}
+      nav={Nav.visible(@current_user)}
+      active="/admin/roles"
+      title="Papéis"
+      breadcrumb={[{"Painel", "/admin"}]}
+      flash={@flash}
+    >
+      <:actions>
+        <UI.button :if={Access.can_create_role?(@current_scope)} navigate="/admin/roles/new">Novo papel</UI.button>
+      </:actions>
+      <UI.table id="roles" rows={@roles} row_id={&"role-#{&1.id}"}>
+        <:col :let={role} label="Nome">{role.name || role.key}</:col>
+        <:col :let={role} label="Chave">{role.key}</:col>
+        <:col :let={role} label="Realm">{role.realm}</:col>
+        <:col :let={role} label="Permissões">
+          <span :if={reserved?(role)}><UI.badge variant="default">todas (reservada)</UI.badge></span>
+          <span :if={!reserved?(role)}>{length(role.permissions)}</span>
+        </:col>
+        <:col :let={role} label="">
+          <UI.badge :if={role.built_in?} variant="outline">built-in</UI.badge>
+        </:col>
+        <:action :let={role}>
+          <UI.button
+            :if={!reserved?(role) and Access.can_update_role?(@current_scope, role)}
+            variant="outline"
+            size="sm"
+            navigate={"/admin/roles/#{role.id}/edit"}
+          >
+            Editar
+          </UI.button>
+        </:action>
+        <:action :let={role}>
+          <UI.button
+            :if={!role.built_in? and Access.can_destroy_role?(@current_scope, role)}
+            variant="destructive"
+            size="sm"
+            type="button"
+            phx-click={UI.show_dialog("delete-#{role.id}")}
+          >
+            Excluir
+          </UI.button>
+          <UI.confirm_dialog
+            id={"delete-#{role.id}"}
+            title="Excluir o papel?"
+            description="Contas com este papel impedem a exclusão."
+            on_confirm={JS.push("delete", value: %{id: role.id})}
+          />
+        </:action>
+      </UI.table>
+    </UI.admin_shell>
+    """
+  end
+end

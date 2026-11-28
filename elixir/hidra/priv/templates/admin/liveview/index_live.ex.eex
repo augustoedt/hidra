@@ -43,7 +43,7 @@ defmodule <%= @web %>.Admin.<%= @name %>Live.Index do
          :ok <- <%= @domain_short %>.destroy_<%= @singular %>(record, scope: scope) do
       {:noreply, socket |> put_flash(:info, "Registro excluído.") |> load(socket.assigns.offset)}
     else
-      {:error, error} -> {:noreply, put_flash(socket, :error, Exception.message(error))}
+      {:error, error} -> {:noreply, put_flash(socket, :error, UI.error_message(error))}
     end
   end
 <% end %>

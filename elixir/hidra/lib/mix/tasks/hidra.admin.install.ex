@@ -61,7 +61,9 @@ if Code.ensure_loaded?(Igniter) do
           app: app,
           scope: Module.concat(app, Scope),
           auth: live_user_auth,
-          router: router
+          router: router,
+          access: Module.concat(app, Access),
+          accounts: Module.concat(app, Accounts)
         }
 
         igniter
@@ -71,6 +73,7 @@ if Code.ensure_loaded?(Igniter) do
         |> import_css()
         |> add_routes(ctx)
         |> create_test(ctx)
+        |> access_screens(ctx)
       else
         {:error, igniter, message} -> Igniter.add_issue(igniter, message)
       end
@@ -86,6 +89,76 @@ if Code.ensure_loaded?(Igniter) do
         [permission],
         updater: &Igniter.Code.List.append_new_to_list(&1, permission)
       )
+    end
+
+    # Telas de papéis e de contas: arquivos, `form_to_*` no domain Access, rotas, menu e teste.
+    # Ficam fora do scope inicial para entrarem também num admin gerado antes delas.
+    defp access_screens(igniter, ctx) do
+      assigns = [
+        web: inspect(ctx.web),
+        app: inspect(ctx.app),
+        access: inspect(ctx.access),
+        accounts: inspect(ctx.accounts),
+        permission: inspect(Module.concat(ctx.access, Permission))
+      ]
+
+      path = &ProjectModule.proper_location(igniter, Module.concat(ctx.web, &1))
+
+      [
+        {"role_index_live.ex.eex", path.("Admin.RoleLive.Index")},
+        {"role_form_live.ex.eex", path.("Admin.RoleLive.Form")},
+        {"account_index_live.ex.eex", path.("Admin.AccountLive.Index")}
+      ]
+      |> Enum.reduce(igniter, fn {template, file}, igniter ->
+        Igniter.create_new_file(
+          igniter,
+          file,
+          Template.render("admin/liveview/" <> template, assigns),
+          on_exists: :skip
+        )
+      end)
+      |> Gen.add_ash_phoenix(ctx.access)
+      |> Gen.add_admin_routes(ctx.router, [
+        ~s(live "/roles", RoleLive.Index, :index),
+        ~s(live "/roles/new", RoleLive.Form, :new),
+        ~s(live "/roles/:id/edit", RoleLive.Form, :edit),
+        ~s(live "/accounts", AccountLive.Index, :index)
+      ])
+      |> Gen.add_nav_item(
+        Module.concat(ctx.web, "Admin.Nav"),
+        "/admin/roles",
+        ~s(%{label: "Papéis", path: "/admin/roles", permission: :roles_manage, group: "Acesso"})
+      )
+      |> Gen.add_nav_item(
+        Module.concat(ctx.web, "Admin.Nav"),
+        "/admin/accounts",
+        ~s(%{label: "Contas", path: "/admin/accounts", permission: :users_read, group: "Acesso"})
+      )
+      |> create_access_screens_test(ctx, assigns)
+    end
+
+    defp create_access_screens_test(igniter, ctx, assigns) do
+      conn_case = Module.concat(ctx.web, ConnCase)
+
+      case Gen.exists?(igniter, conn_case) do
+        {true, igniter} ->
+          Igniter.create_new_file(
+            igniter,
+            ProjectModule.proper_location(
+              igniter,
+              Module.concat(ctx.web, "Admin.AccessScreensTest"),
+              :test
+            ),
+            Template.render(
+              "admin/liveview/access_screens_test.exs.eex",
+              [conn_case: inspect(conn_case)] ++ assigns
+            ),
+            on_exists: :skip
+          )
+
+        {false, igniter} ->
+          igniter
+      end
     end
 
     defp router(igniter) do

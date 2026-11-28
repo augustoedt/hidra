@@ -32,7 +32,13 @@ teste. Cada página protege a rota pela permissão de leitura (`on_mount` com re
 que o `hidra.gen.resource` gera e a read primária paginada por offset (o `hidra.gen.resource`
 passou a gerá-la). Diferenças do desenho acima: `destroy` é uma ação da index, não uma página; a
 coluna de id e os atributos `sensitive?` ficam fora da lista; os erros de campo ainda saem em
-inglês (gettext entra depois). Ainda não: as telas de papéis e de contas, o histórico do PaperTrail, o
+inglês (gettext entra depois).
+
+Prontas também as telas de papéis (`/admin/roles`, com `roles_manage`: permissões agrupadas por
+área, papel com permissão reservada fora da edição, built-in fora da exclusão, papel em uso
+recusado com o motivo) e de contas (`/admin/accounts`, com `users_read`: lista por realm e, com
+`can_assign_user_role?`, seletor dos papéis do realm). O `hidra.admin.install` as acrescenta também
+a um admin gerado antes delas. Ainda não: o histórico do PaperTrail, o
 `hidra.gen.admin.eject`, as regras `admin/*` e o modo `api` (fase 5).
 
 ## O que o template define

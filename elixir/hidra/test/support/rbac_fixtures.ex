@@ -21,7 +21,7 @@ defmodule Hidra.Fixtures.Rbac.Role do
 
   attributes do
     uuid_primary_key :id
-    attribute :key, :atom, allow_nil?: false, public?: true
+    attribute :key, :string, allow_nil?: false, public?: true
     attribute :name, :string, public?: true
     attribute :realm, :atom, allow_nil?: false, public?: true
 

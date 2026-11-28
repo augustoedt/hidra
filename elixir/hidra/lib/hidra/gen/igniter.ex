@@ -172,6 +172,17 @@ if Code.ensure_loaded?(Igniter) do
     # O formatador do projeto pode pôr parênteses e quebrar linhas: compara sem eles.
     defp compact(code), do: String.replace(code, ~r/[\s()]/, "")
 
+    @doc """
+    Acrescenta a extensão AshPhoenix ao domain (`form_to_<define>`). Edita o `use Ash.Domain`
+    direto: o `ash.extend` só aceita extensão carregada, e o AshPhoenix é dependência do projeto.
+    """
+    @spec add_ash_phoenix(Igniter.t(), module()) :: Igniter.t()
+    def add_ash_phoenix(igniter, domain) do
+      if source(igniter, domain) =~ "AshPhoenix",
+        do: igniter,
+        else: Spark.Igniter.add_extension(igniter, domain, Ash.Domain, :extensions, AshPhoenix)
+    end
+
     @doc "Troca `use Ash.Resource` por `use Hidra.Resource` no módulo."
     @spec use_hidra_resource(Igniter.t(), module()) :: Igniter.t()
     def use_hidra_resource(igniter, resource) do

@@ -56,7 +56,7 @@ if Code.ensure_loaded?(Igniter) do
            {:ok, ctx} <- context(igniter, resource, web, pages),
            {:ok, router, igniter} <- router(igniter) do
         igniter
-        |> add_ash_phoenix(ctx.domain)
+        |> Gen.add_ash_phoenix(ctx.domain)
         |> create_pages(ctx)
         |> add_routes(router, ctx)
         |> add_nav(ctx)
@@ -243,14 +243,6 @@ if Code.ensure_loaded?(Igniter) do
 
     defp humanize(name),
       do: name |> to_string() |> String.replace("_", " ") |> String.capitalize()
-
-    # `form_to_<define>` vem da extensão AshPhoenix no domain. Edita o `use Ash.Domain` direto:
-    # o `ash.extend` só aceita extensão carregada, e o AshPhoenix é dependência do projeto.
-    defp add_ash_phoenix(igniter, domain) do
-      if Gen.source(igniter, domain) =~ "AshPhoenix",
-        do: igniter,
-        else: Spark.Igniter.add_extension(igniter, domain, Ash.Domain, :extensions, AshPhoenix)
-    end
 
     defp router(igniter) do
       case Phoenix.list_routers(igniter) do

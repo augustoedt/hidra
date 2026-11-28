@@ -164,6 +164,11 @@ Implementado em 2026-11-27 (`mix hidra.install --realms internal,client --auth p
 Rodar de novo não muda nada. Ficam para depois: a tela de papéis ([08](08-admin.md), fase 4), a
 auditoria com AshPaperTrail (junto com a aba de histórico do admin) e o Boundary do projeto
 existente (o `hidra.new` da fase 4 gera; o `hidra.check` pede com `check/boundary-config`).
+A chave do papel (`key`) é texto com `^[a-z][a-z0-9_]*$`, não átomo: papel criado pela tela tem
+chave nova, e átomo vindo de entrada do usuário não é coletado pela VM. Ler papéis exige
+`users_read` ou `roles_manage` (a tela de contas mostra e atribui papéis); criar, editar e excluir
+exigem `roles_manage`.
+
 Na web (plugs e `on_mount`), `Hidra.Access.can?/2` trata uma permissão reservada como todas, como o
 bypass das policies ([ADR 0018](../decisions/0018-admin-liveview-acesso-e-componentes.md)).
 

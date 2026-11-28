@@ -1,0 +1,130 @@
+defmodule <%= @web %>.Admin.RoleLive.Form do
+  @moduledoc """
+  Criar e editar papéis (gerado pelo Hidra). As permissões aparecem agrupadas por área (o prefixo
+  do nome: `users_read` fica em "Users"), com a descrição do catálogo. As reservadas não aparecem:
+  só papéis built-in as têm, e o `NoEscalation` recusa quem tenta dar o que não tem.
+  """
+
+  use <%= @web %>, :live_view
+
+  alias <%= @access %>
+  alias <%= @permission %>
+  alias <%= @web %>.Admin.Components, as: UI
+  alias <%= @web %>.Admin.Nav
+
+  on_mount {Hidra.Access.LiveAuth, {:require_permission, :roles_manage, "/admin"}}
+
+  @impl true
+  def mount(_params, _session, socket), do: {:ok, assign(socket, :areas, areas())}
+
+  defp areas do
+    (Permission.values() -- Hidra.Access.reserved_permissions())
+    |> Enum.group_by(&(&1 |> to_string() |> String.split("_") |> hd()))
+    |> Enum.sort()
+  end
+
+  @impl true
+  def handle_params(params, _url, socket),
+    do: {:noreply, apply_action(socket, socket.assigns.live_action, params)}
+
+  defp apply_action(socket, :new, _params) do
+    scope = socket.assigns.current_scope
+
+    if Access.can_create_role?(scope) do
+      assign(socket, form: to_form(Access.form_to_create_role(scope: scope)), role: nil, page_title: "Novo papel")
+    else
+      denied(socket)
+    end
+  end
+
+  defp apply_action(socket, :edit, %{"id" => id}) do
+    scope = socket.assigns.current_scope
+
+    with {:ok, role} <- Access.get_role(id, scope: scope),
+         false <- Enum.any?(role.permissions, &(&1 in Hidra.Access.reserved_permissions())),
+         true <- Access.can_update_role?(scope, role) do
+      assign(socket,
+        form: to_form(Access.form_to_update_role(role, scope: scope)),
+        role: role,
+        page_title: "Editar papel"
+      )
+    else
+      _ -> denied(socket)
+    end
+  end
+
+  defp denied(socket) do
+    socket
+    |> put_flash(:error, "Sem permissão para esta ação.")
+    |> push_navigate(to: "/admin/roles")
+  end
+
+  # O input escondido manda "" para a lista de permissões poder ficar vazia.
+  defp normalize(params),
+    do: Map.update(params, "permissions", [], &Enum.reject(List.wrap(&1), fn p -> p == "" end))
+
+  @impl true
+  def handle_event("validate", %{"form" => params}, socket) do
+    {:noreply, assign(socket, :form, AshPhoenix.Form.validate(socket.assigns.form, normalize(params)))}
+  end
+
+  def handle_event("save", %{"form" => params}, socket) do
+    case AshPhoenix.Form.submit(socket.assigns.form, params: normalize(params)) do
+      {:ok, _role} ->
+        {:noreply, socket |> put_flash(:info, "Papel salvo.") |> push_navigate(to: "/admin/roles")}
+
+      {:error, form} ->
+        {:noreply, assign(socket, :form, form)}
+    end
+  end
+
+  defp checked?(form, permission),
+    do: to_string(permission) in Enum.map(List.wrap(form[:permissions].value), &to_string/1)
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <UI.admin_shell
+      current_user={@current_user}
+      nav={Nav.visible(@current_user)}
+      active="/admin/roles"
+      title={@page_title}
+      breadcrumb={[{"Painel", "/admin"}, {"Papéis", "/admin/roles"}]}
+      flash={@flash}
+    >
+      <.form for={@form} id="role-form" phx-change="validate" phx-submit="save" class="flex max-w-2xl flex-col gap-4">
+        <UI.field field={@form[:name]} label="Nome" />
+        <UI.field :if={@live_action == :new} field={@form[:key]} label="Chave (minúsculas, números e _)" />
+        <UI.field
+          :if={@live_action == :new}
+          field={@form[:realm]}
+          label="Realm"
+          type="select"
+          options={Enum.map(Application.get_env(:hidra, :realms, []), &{&1, &1})}
+        />
+        <fieldset class="flex flex-col gap-3">
+          <legend class="text-sm font-medium">Permissões</legend>
+          <input type="hidden" name={@form[:permissions].name <> "[]"} value="" />
+          <div :for={{area, permissions} <- @areas} class="flex flex-col gap-2 rounded-md border border-border p-3">
+            <p class="text-xs font-medium uppercase text-muted-foreground">{area}</p>
+            <label :for={permission <- permissions} class="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name={@form[:permissions].name <> "[]"}
+                value={permission}
+                checked={checked?(@form, permission)}
+              />
+              <span>{Permission.description(permission) || permission}</span>
+              <span class="text-xs text-muted-foreground">{permission}</span>
+            </label>
+          </div>
+        </fieldset>
+        <div class="flex gap-2">
+          <UI.button type="submit" phx-disable-with="Salvando...">Salvar</UI.button>
+          <UI.button variant="outline" navigate="/admin/roles">Cancelar</UI.button>
+        </div>
+      </.form>
+    </UI.admin_shell>
+    """
+  end
+end

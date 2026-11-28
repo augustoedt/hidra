@@ -1,0 +1,118 @@
+defmodule <%= @web %>.Admin.AccountLive.Index do
+  @moduledoc """
+  Contas por realm, com atribuição de papel (gerado pelo Hidra). Só aparecem os papéis do realm da
+  conta; a action `assign_role` confere realm e escalada e devolve o motivo quando recusa.
+  """
+
+  use <%= @web %>, :live_view
+
+  alias <%= @access %>
+  alias <%= @accounts %>
+  alias <%= @web %>.Admin.Components, as: UI
+  alias <%= @web %>.Admin.Nav
+
+  on_mount {Hidra.Access.LiveAuth, {:require_permission, :users_read, "/admin"}}
+
+  @limit 25
+
+  @impl true
+  def mount(_params, _session, socket), do: {:ok, assign(socket, :page_title, "Contas")}
+
+  @impl true
+  def handle_params(params, _url, socket) do
+    realms = Application.get_env(:hidra, :realms, [])
+    realm = Enum.find(realms, hd(realms), &(to_string(&1) == params["realm"]))
+
+    offset =
+      case Integer.parse(params["offset"] || "0") do
+        {offset, ""} when offset >= 0 -> offset
+        _ -> 0
+      end
+
+    {:noreply, socket |> assign(realms: realms, realm: realm, offset: offset, limit: @limit) |> load()}
+  end
+
+  defp load(socket) do
+    %{realm: realm, offset: offset, current_scope: scope} = socket.assigns
+
+    users =
+      Accounts.list_users!(
+        query: [filter: [realm: realm], sort: [email: :asc], limit: @limit + 1, offset: offset],
+        load: [:role],
+        scope: scope
+      )
+
+    roles = Access.list_roles!(query: [filter: [realm: realm], sort: [name: :asc]], scope: scope)
+
+    assign(socket,
+      users: Enum.take(users, @limit),
+      more?: length(users) > @limit,
+      roles: Enum.map(roles, &{&1.name || &1.key, &1.id})
+    )
+  end
+
+  # O argumento da action vai junto; o papel atual basta para a checagem da policy.
+  defp can_assign?(scope, user), do: Accounts.can_assign_user_role?(scope, user, user.role_id)
+
+  @impl true
+  def handle_event("assign", %{"user_id" => user_id, "role_id" => role_id}, socket) do
+    scope = socket.assigns.current_scope
+
+    with {:ok, user} <- Accounts.get_user(user_id, scope: scope),
+         {:ok, _user} <- Accounts.assign_user_role(user, role_id, scope: scope) do
+      {:noreply, socket |> put_flash(:info, "Papel atribuído.") |> load()}
+    else
+      {:error, error} -> {:noreply, put_flash(socket, :error, UI.error_message(error))}
+    end
+  end
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <UI.admin_shell
+      current_user={@current_user}
+      nav={Nav.visible(@current_user)}
+      active="/admin/accounts"
+      title="Contas"
+      breadcrumb={[{"Painel", "/admin"}]}
+      flash={@flash}
+    >
+      <nav class="flex gap-1" aria-label="Realms">
+        <UI.button
+          :for={realm <- @realms}
+          variant={if realm == @realm, do: "default", else: "ghost"}
+          size="sm"
+          patch={"/admin/accounts?realm=#{realm}"}
+        >
+          {realm}
+        </UI.button>
+      </nav>
+      <UI.empty :if={@users == []} title="Nenhuma conta" description="Ainda não há contas neste realm." />
+      <UI.table :if={@users != []} id="accounts" rows={@users} row_id={&"account-#{&1.id}"}>
+        <:col :let={user} label="Email">{user.email}</:col>
+        <:col :let={user} label="Status">
+          <UI.badge variant={if user.status == :active, do: "secondary", else: "outline"}>{user.status}</UI.badge>
+        </:col>
+        <:col :let={user} label="Papel">
+          <span :if={!can_assign?(@current_scope, user)}>{user.role && (user.role.name || user.role.key)}</span>
+          <form :if={can_assign?(@current_scope, user)} id={"assign-#{user.id}"} phx-submit="assign" class="flex items-center gap-2">
+            <input type="hidden" name="user_id" value={user.id} />
+            <select name="role_id" class="h-8 rounded-md border border-border bg-background px-2 text-sm">
+              {Phoenix.HTML.Form.options_for_select(@roles, user.role_id)}
+            </select>
+            <UI.button type="submit" variant="outline" size="sm">Atribuir</UI.button>
+          </form>
+        </:col>
+      </UI.table>
+      <div class="flex justify-end gap-2">
+        <UI.button :if={@offset > 0} variant="outline" size="sm" patch={"/admin/accounts?realm=#{@realm}&offset=#{max(@offset - @limit, 0)}"}>
+          Anterior
+        </UI.button>
+        <UI.button :if={@more?} variant="outline" size="sm" patch={"/admin/accounts?realm=#{@realm}&offset=#{@offset + @limit}"}>
+          Próxima
+        </UI.button>
+      </div>
+    </UI.admin_shell>
+    """
+  end
+end
