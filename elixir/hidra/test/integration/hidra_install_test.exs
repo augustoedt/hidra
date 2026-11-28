@@ -96,6 +96,7 @@ defmodule Hidra.Integration.HidraInstallTest do
     {out, 0} = mix(["compile"])
     refute out =~ "[rbac/", out
     refute out =~ "[api/", out
+    refute out =~ "forbidden reference", out
   end
 
   test "rodar o instalador de novo não muda o código" do

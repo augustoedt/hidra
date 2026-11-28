@@ -68,10 +68,12 @@ defmodule Hidra.Integration.HidraAdminTest do
     assert status == 0, out
     assert File.exists?(Path.join(@root, "lib/integration_admin_web/admin/components.ex"))
     assert File.read!(Path.join(@root, "lib/integration_admin_web/router.ex")) =~ ":hidra_admin"
+    assert File.read!(Path.join(@root, "lib/integration_admin.ex")) =~ "use Boundary"
 
     {out, 0} = mix(["compile"])
     refute out =~ "[rbac/", out
     refute out =~ "[api/", out
+    refute out =~ "forbidden reference", out
   end
 
   test "os testes gerados (admin e acesso) passam no projeto" do

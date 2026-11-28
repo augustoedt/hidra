@@ -12,7 +12,12 @@ defmodule Mix.Tasks.Hidra.InstallTest do
     def project, do: [app: :test, version: "0.1.0", elixir: "~> 1.18", deps: deps()]
     def application, do: [extra_applications: [:logger]]
 
-    defp deps, do: [{:ash, "~> 3.0"}, {:simple_sat, "~> 0.1"}]
+    defp deps do
+      [
+        {:ash, "~> 3.0"},
+        {:simple_sat, "~> 0.1"}
+      ]
+    end
   end
   """
 

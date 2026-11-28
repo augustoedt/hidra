@@ -43,6 +43,23 @@ precisava de um verificador de dependências entre módulos.
 - Depois de uma compilação abortada antes do Boundary rodar, a compilação incremental seguinte
   pode não reemitir os avisos dele para arquivos que não mudaram.
 
+## Desdobramento (2026-11-28): o `hidra.install` liga o Boundary
+
+O `mix hidra.boundary.install` (chamado pelo `hidra.install`) aplica o desenho num projeto Phoenix
+real, e três ajustes vieram dele:
+
+- o módulo raiz exporta, além dos domains, o `Scope` (usado no `on_mount`), o `Accounts.User` (o
+  router do AshAuthentication.Phoenix referencia o resource) e o `Access.Permission` (a tela de
+  perfis lista o catálogo);
+- `MeuApp.Application` é fronteira de topo (`top_level?: true, deps: [MeuApp, MeuAppWeb]`), porque
+  sobe o endpoint da web;
+- os senders de email do AshAuthentication (`MeuApp.Accounts.User.Senders.*`) montam o link com as
+  rotas da web: viram fronteira própria e não checada (`check: [in: false, out: false]`), em vez de
+  um ciclo entre app e web;
+- os domains ainda não são sub-boundaries: com o `User` exportado pela raiz, um sub-boundary em
+  `Accounts` o esconderia do router. O `hidra.gen.domain` e o `hidra.gen.resource` acrescentam o
+  domain novo às exports.
+
 ## Como verificar
 
 - `test/hidra/domain_test.exs`: cada verifier acusa o fixture ruim e aceita o bom.

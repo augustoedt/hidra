@@ -36,7 +36,11 @@ if Code.ensure_loaded?(Igniter) do
         &if(exists?, do: &1, else: Igniter.compose_task(&1, "ash.gen.domain", [inspect(domain)]))
       )
       |> Igniter.compose_task("ash.extend", [inspect(domain), "Hidra.Domain"])
+      |> Gen.add_boundary_export(Gen.prefix(igniter), relative(domain, Gen.prefix(igniter)))
     end
+
+    defp relative(domain, app),
+      do: domain |> inspect() |> String.replace_prefix(inspect(app) <> ".", "")
 
     @doc false
     def module(igniter, name) do

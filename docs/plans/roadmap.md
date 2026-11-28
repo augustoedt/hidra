@@ -6,7 +6,7 @@
 - **Fase atual:** 4, em andamento.
 - **Ordem de execução:** 1, 2, **3 (usuários e permissões)**, 4, 5, 2b, 5b, 6. Criação de
   usuários vem primeiro; tenancy e módulos de integração vêm depois.
-- **Próximo passo:** fase 4, parte 5: `hidra.new` (monorepo, Boundary) e Boundary pelo `hidra.install`.
+- **Próximo passo:** fase 4, parte 5b: `hidra.new` (monorepo `api/`; o `web/` entra na fase 5).
 - **Gate:** cada fase só começa com a anterior validada pelos testes de integração do pacote
   (projetos gerados no próprio teste).
 - **Proibido sem aprovação:** publicar pacotes.

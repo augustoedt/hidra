@@ -173,6 +173,37 @@ if Code.ensure_loaded?(Igniter) do
       |> Kernel.<>("\n")
     end
 
+    @doc """
+    Acrescenta um módulo às `exports` do `use Boundary` de `root` (relativo a ele: `Accounts`).
+    Não faz nada se o módulo não usa Boundary ou se já exporta o nome.
+    """
+    @spec add_boundary_export(Igniter.t(), module(), String.t()) :: Igniter.t()
+    def add_boundary_export(igniter, root, relative) do
+      source = source(igniter, root)
+
+      if source =~ "use Boundary" do
+        ProjectModule.find_and_update_module!(igniter, root, &put_export(&1, relative))
+      else
+        igniter
+      end
+    end
+
+    defp put_export(zipper, relative) do
+      quoted = Sourceror.parse_string!(relative)
+
+      # `use Boundary, deps: [...], exports: [...]`: o segundo argumento é a lista de opções.
+      with {:ok, use} <- Igniter.Code.Module.move_to_use(zipper, Boundary),
+           {:ok, opts} <- Function.move_to_nth_argument(use, 1),
+           {:ok, opts} <-
+             Igniter.Code.Keyword.set_keyword_key(opts, :exports, [quoted], fn exports ->
+               Igniter.Code.List.append_new_to_list(exports, quoted)
+             end) do
+        {:ok, opts}
+      else
+        _ -> {:ok, zipper}
+      end
+    end
+
     # O formatador do projeto pode pôr parênteses e quebrar linhas: compara sem eles.
     defp compact(code), do: String.replace(code, ~r/[\s()]/, "")
 

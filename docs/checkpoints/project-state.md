@@ -52,6 +52,7 @@ parte 4 em andamento: shell do admin LiveView (`mix hidra.admin.install`,
 (`mix hidra.gen.audit`, histórico no detalhe). Parte 4 concluída.
 Ajustes de nomes (2026-11-28): realms `backoffice` e `product` e termos do admin
 ([ADR 0019](../decisions/0019-nomes-de-realms-e-termos-do-admin.md)).
+Parte 5a concluída: o `hidra.install` liga o Boundary (`mix hidra.boundary.install`, ADR 0013).
 Multitenancy (2b) ainda sem teste: o `Scope` repassa `current_tenant`, mas nada o preenche.
 
 Fase 3 (usuários e permissões) concluída: `Hidra.Dsl.Permissions` com transformer de
@@ -60,7 +61,7 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 
 ## Próximo passo
 
-1. Fase 4, parte 5: `hidra.new` (monorepo, Boundary) e Boundary pelo `hidra.install` em projeto existente.
+1. Fase 4, parte 5b: `hidra.new` (monorepo com `api/`; o `web/` entra na fase 5).
 3. Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
 
 ## Questões em aberto
@@ -74,6 +75,8 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 
 ## Armadilhas conhecidas
 
+- O Igniter não acrescenta dependência num `defp deps, do: [...]` de uma linha; fixtures de teste
+  declaram `deps` em várias linhas, como o `mix new` e o `phx.new`.
 - `changes` do AshPaperTrail tem chaves átomo no ETS e texto no Postgres; o atributo sensível
   aparece como `REDACTED` em toda versão.
 - O `email` do AshAuthentication é `Ash.CiString`: em teste, `html =~ to_string(user.email)`.

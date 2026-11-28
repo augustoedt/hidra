@@ -23,7 +23,12 @@ defmodule Mix.Tasks.Hidra.Admin.InstallTest do
     defp elixirc_paths(:test), do: ["lib", "test/support"]
     defp elixirc_paths(_), do: ["lib"]
 
-    defp deps, do: [{:ash, "~> 3.0"}, {:simple_sat, "~> 0.1"}]
+    defp deps do
+      [
+        {:ash, "~> 3.0"},
+        {:simple_sat, "~> 0.1"}
+      ]
+    end
   end
   """
 

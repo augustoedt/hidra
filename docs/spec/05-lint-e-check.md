@@ -37,7 +37,10 @@ A web chama a code interface dos domains. Referenciar um resource (até um `%Use
 `Repo` na web é aviso do Boundary, que o `hidra.check` transforma em
 `boundary/forbidden-reference`. Formulários usam `MeuApp.Accounts.form_to_create_user/1`, gerado
 pela extensão `AshPhoenix` no domain. Em projeto com domains Ash, falta do compilador `:boundary`
-é `check/boundary-config`. O `hidra.gen.domain` (fase 4) registra o domain na fronteira.
+é `check/boundary-config`. O `hidra.install` liga o Boundary (`mix hidra.boundary.install`), e o
+`hidra.gen.domain` e o `hidra.gen.resource` registram o domain novo nas exports; o desenho
+aplicado, com as exceções (Scope, User, catálogo, senders), está no
+[ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md#desdobramento-2026-11-28-o-hidrainstall-liga-o-boundary).
 `Ash.Query` na web continua coberto pelo Credo (`ash/no-ash-in-web`).
 
 ## Catálogo inicial (backend)

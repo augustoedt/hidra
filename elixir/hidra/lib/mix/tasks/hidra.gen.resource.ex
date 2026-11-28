@@ -74,6 +74,10 @@ if Code.ensure_loaded?(Igniter) do
         realm
       )
       |> add_defines(domain, resource, plural, singular)
+      |> Gen.add_boundary_export(
+        Gen.prefix(igniter),
+        domain |> inspect() |> String.replace_prefix(inspect(Gen.prefix(igniter)) <> ".", "")
+      )
       |> create_test(resource, domain, singular, read, manage)
     end
 

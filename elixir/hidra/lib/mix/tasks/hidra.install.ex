@@ -58,7 +58,8 @@ if Code.ensure_loaded?(Igniter) do
           "ash_authentication.install",
           "ash.gen.domain",
           "ash.extend",
-          "hidra.admin.install"
+          "hidra.admin.install",
+          "hidra.boundary.install"
         ],
         aliases: [y: :yes]
       }
@@ -111,13 +112,14 @@ if Code.ensure_loaded?(Igniter) do
       |> wire_router(ctx)
       |> create_access_test(ctx, "password" in auth)
       |> maybe_admin()
+      |> Igniter.compose_task("hidra.boundary.install", [])
       |> Igniter.add_notice("""
       Hidra: contas e RBAC instalados. Próximos passos:
         1. mix ash.codegen add_hidra_accounts && mix ash.migrate
         2. #{inspect(ctx.access)}.Seeds.run() (papéis built-in)
         3. mix hidra.check --format json
-           Projeto existente sem Boundary: o check pede `check/boundary-config` com o que acrescentar
-           (o `hidra.new` da fase 4 já gera o Boundary).
+           O Boundary já foi ligado (hidra.boundary.install): rode `mix deps.get` se o boundary
+           acabou de entrar no mix.exs.
       """)
     end
 
@@ -243,7 +245,7 @@ if Code.ensure_loaded?(Igniter) do
         values: [
           users_read: "Ver usuários",
           users_manage: "Gerenciar usuários",
-          roles_manage: "Gerenciar papéis",
+          roles_manage: "Gerenciar perfis de acesso",
           internal_owner: "Dono do sistema (reservada)",
           system: "Ator de sistema (reservada)"
         ]
