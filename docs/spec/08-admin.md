@@ -22,8 +22,17 @@ Pronto no modo `liveview`: o shell, gerado pelo `mix hidra.admin.install` (que o
 chama quando há `ash_authentication_phoenix`), com componentes, menu, painel, a saída
 `/admin/sem-acesso`, os tokens em `assets/css/admin.css`, o scope `/admin` no router e o teste
 do admin. Decisões de acesso, dependência e nomes em
-[ADR 0018](../decisions/0018-admin-liveview-acesso-e-componentes.md). Ainda não: `hidra.gen.admin`
-(páginas por resource), as telas de papéis e de contas, o histórico do PaperTrail, o
+[ADR 0018](../decisions/0018-admin-liveview-acesso-e-componentes.md).
+
+Pronto também o `mix hidra.gen.admin` no modo `liveview`: lê o resource compilado e gera index
+(paginada, com ações por linha e exclusão com confirmação), show e form (`form_to_<define>` do
+AshPhoenix, acrescentado ao domain), as rotas na live session `:hidra_admin`, o item do menu e o
+teste. Cada página protege a rota pela permissão de leitura (`on_mount` com redirecionamento para
+`/admin`) e mostra cada botão pelo `can_<define>?(current_scope, ...)`. Exige a code interface
+que o `hidra.gen.resource` gera e a read primária paginada por offset (o `hidra.gen.resource`
+passou a gerá-la). Diferenças do desenho acima: `destroy` é uma ação da index, não uma página; a
+coluna de id e os atributos `sensitive?` ficam fora da lista; os erros de campo ainda saem em
+inglês (gettext entra depois). Ainda não: as telas de papéis e de contas, o histórico do PaperTrail, o
 `hidra.gen.admin.eject`, as regras `admin/*` e o modo `api` (fase 5).
 
 ## O que o template define

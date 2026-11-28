@@ -143,7 +143,9 @@ defmodule Hidra.Integration.HidraInstallTest do
   test "catálogo e plano: validate, apply e o teste de acesso gerado" do
     {out, 0} = mix(["hidra.gen", "--list", "--format", "json"])
     catalog = out |> String.split("\n", trim: true) |> List.last() |> Jason.decode!()
-    assert Enum.map(catalog["generators"], & &1["name"]) == ~w(domain resource action permission)
+
+    assert Enum.map(catalog["generators"], & &1["name"]) ==
+             ~w(domain resource action admin permission)
 
     write("ruim.json", ~s({"steps": [{"gen": "resouce", "args": []}]}))
     {out, 1} = mix(["hidra.plan", "validate", "ruim.json"])

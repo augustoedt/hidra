@@ -1,0 +1,56 @@
+defmodule <%= @web %>.Admin.<%= @name %>Live.Show do
+  @moduledoc "Detalhe de um registro de <%= @title %> no admin (gerado pelo `mix hidra.gen.admin`)."
+
+  use <%= @web %>, :live_view
+
+  alias <%= @web %>.Admin.Components, as: UI
+  alias <%= @web %>.Admin.Nav
+  alias <%= @domain %>
+<%= if @read_permission do %>
+  on_mount {Hidra.Access.LiveAuth, {:require_permission, <%= inspect(@read_permission) %>, "/admin"}}
+<% end %>
+  # Registro que o ator não pode ler vem como não encontrado (o Ash não revela que ele existe).
+  @impl true
+  def mount(%{"id" => id}, _session, socket) do
+    case <%= @domain_short %>.get_<%= @singular %>(id, scope: socket.assigns.current_scope) do
+      {:ok, record} ->
+        {:ok, assign(socket, record: record, page_title: "<%= @title %>")}
+
+      {:error, _error} ->
+        {:ok,
+         socket
+         |> put_flash(:error, "Registro não encontrado.")
+         |> push_navigate(to: "<%= @path %>")}
+    end
+  end
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <UI.admin_shell
+      current_user={@current_user}
+      nav={Nav.visible(@current_user)}
+      active="<%= @path %>"
+      title="Detalhe"
+      breadcrumb={[{"Painel", "/admin"}, {"<%= @title %>", "<%= @path %>"}]}
+      flash={@flash}
+    >
+<%= if "form" in @pages do %>      <:actions>
+        <UI.button
+          :if={<%= @domain_short %>.can_update_<%= @singular %>?(@current_scope, @record)}
+          variant="outline"
+          navigate={"<%= @path %>/#{@record.id}/edit"}
+        >
+          Editar
+        </UI.button>
+      </:actions>
+<% end %>      <dl class="grid gap-4 rounded-lg border border-border p-4 md:grid-cols-2">
+<%= for field <- @columns do %>        <div class="flex flex-col gap-1">
+          <dt class="text-sm text-muted-foreground"><%= field.label %></dt>
+          <dd>{UI.value(@record.<%= field.name %>)}</dd>
+        </div>
+<% end %>      </dl>
+    </UI.admin_shell>
+    """
+  end
+end

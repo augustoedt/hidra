@@ -40,7 +40,7 @@ action a um resource existente sem duplicar nem quebrar o arquivo.
 ## Estado (2026-11-27)
 
 Implementados: `hidra.gen.domain`, `hidra.gen.resource`, `hidra.gen.action`,
-`hidra.gen.permission`, `hidra.gen --list` e `hidra.plan`, validados num projeto gerado pelo
+`hidra.gen.permission`, `hidra.gen.admin` ([08](08-admin.md#estado-2026-11-27)), `hidra.gen --list` e `hidra.plan`, validados num projeto gerado pelo
 teste de integração (plano aplicado duas vezes sem mudança, teste de acesso gerado passando).
 Ainda não: `--format json` em cada gerador (o JSON sai do `hidra.plan`), entrada no Boundary,
 rotas JSON:API, PaperTrail e `--web` no `hidra.gen.resource`, seed dos papéis built-in no

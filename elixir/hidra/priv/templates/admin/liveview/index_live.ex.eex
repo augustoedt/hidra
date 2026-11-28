@@ -1,0 +1,111 @@
+defmodule <%= @web %>.Admin.<%= @name %>Live.Index do
+  @moduledoc "Lista de <%= @title %> no admin (gerado pelo `mix hidra.gen.admin`)."
+
+  use <%= @web %>, :live_view
+
+  alias <%= @web %>.Admin.Components, as: UI
+  alias <%= @web %>.Admin.Nav
+  alias <%= @domain %>
+  alias Phoenix.LiveView.JS
+<%= if @read_permission do %>
+  on_mount {Hidra.Access.LiveAuth, {:require_permission, <%= inspect(@read_permission) %>, "/admin"}}
+<% end %>
+  @limit 25
+
+  @impl true
+  def mount(_params, _session, socket), do: {:ok, assign(socket, :page_title, "<%= @title %>")}
+
+  @impl true
+  def handle_params(params, _url, socket), do: {:noreply, load(socket, offset(params))}
+
+  defp offset(params) do
+    case Integer.parse(params["offset"] || "0") do
+      {offset, ""} when offset >= 0 -> offset
+      _ -> 0
+    end
+  end
+
+  defp load(socket, offset) do
+    page =
+      <%= @domain_short %>.list_<%= @plural %>!(
+        page: [limit: @limit, offset: offset],
+        scope: socket.assigns.current_scope
+      )
+
+    assign(socket, page: page, offset: offset, limit: @limit)
+  end
+<%= if "destroy" in @pages do %>
+  @impl true
+  def handle_event("delete", %{"id" => id}, socket) do
+    scope = socket.assigns.current_scope
+
+    with {:ok, record} <- <%= @domain_short %>.get_<%= @singular %>(id, scope: scope),
+         :ok <- <%= @domain_short %>.destroy_<%= @singular %>(record, scope: scope) do
+      {:noreply, socket |> put_flash(:info, "Registro excluído.") |> load(socket.assigns.offset)}
+    else
+      {:error, error} -> {:noreply, put_flash(socket, :error, Exception.message(error))}
+    end
+  end
+<% end %>
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <UI.admin_shell
+      current_user={@current_user}
+      nav={Nav.visible(@current_user)}
+      active="<%= @path %>"
+      title="<%= @title %>"
+      breadcrumb={[{"Painel", "/admin"}]}
+      flash={@flash}
+    >
+<%= if "form" in @pages do %>      <:actions>
+        <UI.button :if={<%= @domain_short %>.can_create_<%= @singular %>?(@current_scope)} navigate="<%= @path %>/new">
+          Novo
+        </UI.button>
+      </:actions>
+<% end %>      <UI.empty :if={@page.results == []} title="Nenhum registro" description="Ainda não há <%= @title %>." />
+      <UI.table :if={@page.results != []} id="<%= @plural %>" rows={@page.results} row_id={&"<%= @singular %>-#{&1.id}"}>
+<%= for field <- @columns do %>        <:col :let={row} label="<%= field.label %>">{UI.value(row.<%= field.name %>)}</:col>
+<% end %><%= if "show" in @pages do %>        <:action :let={row}>
+          <UI.button variant="ghost" size="sm" navigate={"<%= @path %>/#{row.id}"}>Ver</UI.button>
+        </:action>
+<% end %><%= if "form" in @pages do %>        <:action :let={row}>
+          <UI.button
+            :if={<%= @domain_short %>.can_update_<%= @singular %>?(@current_scope, row)}
+            variant="outline"
+            size="sm"
+            navigate={"<%= @path %>/#{row.id}/edit"}
+          >
+            Editar
+          </UI.button>
+        </:action>
+<% end %><%= if "destroy" in @pages do %>        <:action :let={row}>
+          <UI.button
+            :if={<%= @domain_short %>.can_destroy_<%= @singular %>?(@current_scope, row)}
+            variant="destructive"
+            size="sm"
+            type="button"
+            phx-click={UI.show_dialog("delete-#{row.id}")}
+          >
+            Excluir
+          </UI.button>
+          <UI.confirm_dialog
+            id={"delete-#{row.id}"}
+            title="Excluir o registro?"
+            description="Esta ação não pode ser desfeita."
+            on_confirm={JS.push("delete", value: %{id: row.id})}
+          />
+        </:action>
+<% end %>      </UI.table>
+      <div class="flex justify-end gap-2">
+        <UI.button :if={@offset > 0} variant="outline" size="sm" patch={"<%= @path %>?offset=#{max(@offset - @limit, 0)}"}>
+          Anterior
+        </UI.button>
+        <UI.button :if={@page.more?} variant="outline" size="sm" patch={"<%= @path %>?offset=#{@offset + @limit}"}>
+          Próxima
+        </UI.button>
+      </div>
+    </UI.admin_shell>
+    """
+  end
+end

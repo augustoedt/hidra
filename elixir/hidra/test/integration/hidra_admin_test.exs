@@ -88,7 +88,43 @@ defmodule Hidra.Integration.HidraAdminTest do
         env: [{"MIX_ENV", "test"}]
       )
 
+    # A ordem dos testes é aleatória: as telas de outro teste podem já estar nesta pasta.
+    assert out =~ ~r/\d+ tests, 0 failures/
+  end
+
+  test "hidra.gen.admin: resource gerado, telas, rotas e os testes gerados passam" do
+    {out, 0} =
+      mix([
+        "hidra.gen.resource",
+        "Invitations.Invitation",
+        "--attrs",
+        "email:string:required,note:string",
+        "--yes"
+      ])
+
+    refute out =~ "issue", out
+    use_ets("lib/integration_admin/invitations/invitation.ex")
+    {_out, 0} = mix(["compile"])
+
+    {out, 0} = mix(["hidra.gen.admin", "Invitations.Invitation", "--nav", "Convites", "--yes"])
+    refute out =~ "Issues", out
+
+    {out, 0} = mix(["compile"])
+    refute out =~ "[rbac/", out
+
+    {out, status} =
+      System.cmd("mix", ["test", "test/integration_admin_web/admin/invitation_live_test.exs"],
+        cd: @root,
+        stderr_to_stdout: true,
+        env: [{"MIX_ENV", "test"}]
+      )
+
+    assert status == 0, out
     assert out =~ "3 tests, 0 failures"
+
+    before = snapshot()
+    {_out, 0} = mix(["hidra.gen.admin", "Invitations.Invitation", "--nav", "Convites", "--yes"])
+    assert snapshot() == before
   end
 
   test "rodar o instalador de novo não muda o código" do
@@ -104,10 +140,10 @@ defmodule Hidra.Integration.HidraAdminTest do
     unless source =~ "Ash.DataLayer.Ets" do
       File.write!(
         full,
-        String.replace(
+        Regex.replace(
+          ~r/use (Ash|Hidra)\.Resource,\n/,
           source,
-          "use Ash.Resource,\n",
-          "use Ash.Resource,\n    data_layer: Ash.DataLayer.Ets,\n",
+          "use \\1.Resource,\n    data_layer: Ash.DataLayer.Ets,\n",
           global: false
         )
       )

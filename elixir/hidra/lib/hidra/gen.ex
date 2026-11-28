@@ -36,6 +36,18 @@ defmodule Hidra.Gen do
       ]
     },
     %{
+      name: "admin",
+      task: Mix.Tasks.Hidra.Gen.Admin,
+      requires: [
+        "shell do admin (mix hidra.admin.install)",
+        "resource compilado, com a code interface do hidra.gen.resource e read paginada"
+      ],
+      generates: [
+        "telas index, show e form (LiveView) com botões por can_<define>?",
+        "rotas na live session :hidra_admin, item do menu e teste"
+      ]
+    },
+    %{
       name: "permission",
       task: Mix.Tasks.Hidra.Gen.Permission,
       requires: ["hidra.install já rodou (catálogo de permissões)"],

@@ -116,4 +116,93 @@ defmodule Mix.Tasks.Hidra.Admin.InstallTest do
     |> Igniter.compose_task("hidra.admin.install", [])
     |> assert_unchanged()
   end
+
+  describe "hidra.gen.admin" do
+    @fixture "Hidra.Fixtures.Admin.Invitation"
+
+    # O domain do fixture entra no projeto para o `ash.extend ... AshPhoenix` ter o que editar.
+    defp admin_project do
+      test_project(
+        files:
+          Map.put(
+            @files,
+            "lib/hidra/fixtures/admin.ex",
+            File.read!("test/support/admin_fixtures.ex")
+          )
+      )
+      |> Igniter.compose_task("hidra.install", ["--yes"])
+      |> apply_igniter!()
+    end
+
+    test "gera index, show e form, rotas, item do menu e teste" do
+      igniter =
+        Igniter.compose_task(admin_project(), "hidra.gen.admin", [@fixture, "--nav", "Convites"])
+
+      assert igniter.issues == []
+
+      igniter
+      |> assert_creates("lib/test_web/admin/invitation_live/index.ex")
+      |> assert_creates("lib/test_web/admin/invitation_live/show.ex")
+      |> assert_creates("lib/test_web/admin/invitation_live/form.ex")
+      |> assert_creates("test/test_web/admin/invitation_live_test.exs")
+
+      index = content(igniter, "lib/test_web/admin/invitation_live/index.ex")
+      assert index =~ ~s|{:require_permission, :users_read, "/admin"}|
+      assert index =~ "Admin.list_invitations!("
+      assert index =~ "Admin.can_create_invitation?(@current_scope)"
+      assert index =~ ~s|label="Email"|
+      refute index =~ "token"
+
+      form = content(igniter, "lib/test_web/admin/invitation_live/form.ex")
+      assert form =~ "Admin.form_to_create_invitation(scope: scope)"
+      assert form =~ ~s|:if={@live_action == :new}|
+      assert form =~ ~s|type="select"|
+
+      router = content(igniter, "lib/test_web/router.ex")
+
+      assert router =~ ~s|live("/invitations", InvitationLive.Index, :index)| or
+               router =~ ~s|live "/invitations", InvitationLive.Index, :index|
+
+      assert router =~ "InvitationLive.Form, :edit"
+
+      nav = content(igniter, "lib/test_web/admin/nav.ex")
+      assert nav =~ ~s|label: "Convites", path: "/admin/invitations", permission: :users_read|
+
+      assert content(igniter, "lib/hidra/fixtures/admin.ex") =~ "AshPhoenix"
+    end
+
+    test "rodar de novo não muda nada" do
+      admin_project()
+      |> Igniter.compose_task("hidra.gen.admin", [@fixture])
+      |> apply_igniter!()
+      |> Igniter.compose_task("hidra.gen.admin", [@fixture])
+      |> assert_unchanged()
+    end
+
+    test "diz o que falta: code interface, página desconhecida, shell" do
+      igniter =
+        Igniter.compose_task(admin_project(), "hidra.gen.admin", ["Hidra.Fixtures.Rbac.User"])
+
+      assert [issue] = igniter.issues
+      assert issue =~ ":list_users"
+      assert issue =~ "define"
+
+      igniter =
+        Igniter.compose_task(admin_project(), "hidra.gen.admin", [
+          @fixture,
+          "--pages",
+          "index,lista"
+        ])
+
+      assert [issue] = igniter.issues
+      assert issue =~ "Página desconhecida: lista"
+
+      igniter =
+        test_project(files: %{"mix.exs" => @mix_exs, "lib/test_web/router.ex" => @router})
+        |> Igniter.compose_task("hidra.gen.admin", [@fixture])
+
+      assert [issue] = igniter.issues
+      assert issue =~ "mix hidra.admin.install"
+    end
+  end
 end

@@ -1,0 +1,69 @@
+defmodule <%= @web %>.Admin.<%= @name %>LiveTest do
+  @moduledoc false
+  # Gerado pelo `mix hidra.gen.admin`: quem não tem a permissão de leitura não entra na lista;
+  # quem tem vê os registros; quem pode criar vê o botão e salva pelo formulário.
+  use <%= @conn_case %>, async: false
+
+  import Phoenix.LiveViewTest
+
+  alias <%= @app %>.Access.Role
+  alias <%= @app %>.Accounts.User
+  alias <%= @resource %>
+
+  @password "senha-forte-123"
+
+  setup do
+    :ok = <%= @app %>.Access.Seeds.run()
+    :ok
+  end
+
+  defp sign_in(conn, permissions) do
+    email = "admin#{System.unique_integer([:positive])}@x.com"
+    strategy = AshAuthentication.Info.strategy!(User, :password)
+    params = %{"email" => email, "password" => @password, "password_confirmation" => @password}
+    {:ok, user} = AshAuthentication.Strategy.action(strategy, :register, params)
+
+    role =
+      Ash.Seed.seed!(Role, %{
+        key: :"admin_test_#{System.unique_integer([:positive])}",
+        name: "Teste",
+        realm: :internal,
+        permissions: [:admin_access | permissions]
+      })
+
+    Ash.Seed.update!(user, %{realm: :internal, role_id: role.id})
+
+    {:ok, user} =
+      AshAuthentication.Strategy.action(strategy, :sign_in, %{"email" => email, "password" => @password})
+
+    conn
+    |> Phoenix.ConnTest.init_test_session(%{})
+    |> AshAuthentication.Plug.Helpers.store_in_session(user)
+  end
+
+  defp input, do: <%= @resource_short %> |> Ash.Generator.action_input(:create) |> Enum.at(0)
+<%= if @read_permission do %>
+  test "sem <%= @read_permission %>, a lista volta para o painel", %{conn: conn} do
+    assert {:error, {:redirect, %{to: "/admin"}}} = conn |> sign_in([]) |> live("<%= @path %>")
+  end
+<% end %>
+  test "com <%= @read_permission || "acesso" %>, vê a lista e não o botão de criar", %{conn: conn} do
+    record = Ash.Seed.seed!(<%= @resource_short %>, input())
+    {:ok, _view, html} = conn |> sign_in(<%= inspect(List.wrap(@read_permission)) %>) |> live("<%= @path %>")
+
+    assert html =~ "<%= @singular %>-#{record.id}"
+    refute html =~ "Novo"
+  end
+<%= if "form" in @pages and @create_permission do %>
+  test "com <%= @create_permission %>, cria pelo formulário", %{conn: conn} do
+    conn = sign_in(conn, <%= inspect(Enum.uniq(List.wrap(@read_permission) ++ [@create_permission])) %>)
+    {:ok, index, _html} = live(conn, "<%= @path %>")
+    assert render(index) =~ "Novo"
+
+    {:ok, view, _html} = live(conn, "<%= @path %>/new")
+    params = Map.new(input(), fn {key, value} -> {to_string(key), value} end)
+
+    assert {:error, {:live_redirect, %{to: "<%= @path %>" <> _}}} =
+             view |> form("#<%= @singular %>-form", form: params) |> render_submit()
+  end
+<% end %>end

@@ -62,6 +62,7 @@ defmodule Mix.Tasks.Hidra.GenTest do
     assert resource =~ "action:read,:invitations_read"
     assert resource =~ "action[:create,:update,:destroy],:invitations_manage"
     assert resource =~ "realm:internal"
+    assert resource =~ "paginationoffset?:true,required?:false"
 
     catalog = content(igniter, "lib/test/access/permission.ex")
     assert catalog =~ "invitations_read"
@@ -128,7 +129,7 @@ defmodule Mix.Tasks.Hidra.GenTest do
     @tag :tmp_dir
     test "hidra.gen lista os geradores com flags e pré-condições" do
       names = Enum.map(Hidra.Gen.list(), & &1.name)
-      assert names == ~w(domain resource action permission)
+      assert names == ~w(domain resource action admin permission)
 
       {:ok, action} = Hidra.Gen.fetch("action")
       assert %{args: [%{name: :resource}, %{name: :name}]} = action

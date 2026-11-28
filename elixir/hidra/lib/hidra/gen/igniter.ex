@@ -109,6 +109,66 @@ if Code.ensure_loaded?(Igniter) do
       end
     end
 
+    @doc """
+    Acrescenta rotas `live` à live session `:hidra_admin` do router (as que ainda não estão lá).
+    """
+    @spec add_admin_routes(Igniter.t(), module(), [String.t()]) :: Igniter.t()
+    def add_admin_routes(igniter, router, routes) do
+      existing = compact(source(igniter, router))
+
+      case Enum.reject(routes, &String.contains?(existing, compact(&1))) do
+        [] ->
+          igniter
+
+        missing ->
+          ProjectModule.find_and_update_module!(igniter, router, &put_routes(&1, missing))
+      end
+    end
+
+    defp put_routes(zipper, routes) do
+      with {:ok, zipper} <-
+             Function.move_to_function_call(
+               zipper,
+               :ash_authentication_live_session,
+               [2, 3],
+               &Function.argument_equals?(&1, 0, :hidra_admin)
+             ),
+           {:ok, zipper} <- Common.move_to_do_block(zipper) do
+        {:ok, Common.add_code(zipper, Enum.join(routes, "\n"))}
+      else
+        _ ->
+          {:warning,
+           "Não achei a live session :hidra_admin; acrescente ao router:\n" <>
+             Enum.join(routes, "\n")}
+      end
+    end
+
+    @doc """
+    Acrescenta um item ao `@items` do menu do admin, se o caminho ainda não está lá.
+    """
+    @spec add_nav_item(Igniter.t(), module(), String.t(), String.t()) :: Igniter.t()
+    def add_nav_item(igniter, nav, path, item) do
+      if source(igniter, nav) =~ ~s(path: #{inspect(path)}) do
+        igniter
+      else
+        Igniter.update_file(igniter, ProjectModule.proper_location(igniter, nav), fn source ->
+          Rewrite.Source.update(
+            source,
+            :content,
+            insert_item(Rewrite.Source.get(source, :content), item)
+          )
+        end)
+      end
+    end
+
+    # Insere antes do `]` que fecha `@items [`.
+    defp insert_item(content, item) do
+      [head, tail] = String.split(content, "@items [", parts: 2)
+      [items, rest] = String.split(tail, ~r/\n\s*\]/, parts: 2, include_captures: false)
+      separator = if String.trim(items) == "", do: "\n    ", else: ",\n    "
+      head <> "@items [" <> String.trim_trailing(items) <> separator <> item <> "\n  ]" <> rest
+    end
+
     # O formatador do projeto pode pôr parênteses e quebrar linhas: compara sem eles.
     defp compact(code), do: String.replace(code, ~r/[\s()]/, "")
 

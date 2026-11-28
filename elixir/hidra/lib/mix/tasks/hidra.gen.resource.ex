@@ -10,6 +10,8 @@ if Code.ensure_loaded?(Igniter) do
     Compõe o `ash.gen.resource` (id UUID, timestamps, actions `read`, `create`, `update` e
     `destroy`, Postgres quando o projeto tem `ash_postgres`) e acrescenta:
 
+      * a read primária paginada por offset (opcional, 25 por página);
+
       * `use Hidra.Resource` (authorizer e bloco `permissions` ligados);
       * as permissões `<plural>_read` e `<plural>_manage` no catálogo (`--permissions` troca o
         prefixo);
@@ -28,6 +30,15 @@ if Code.ensure_loaded?(Igniter) do
     alias Hidra.Gen.Igniter, as: Gen
     alias Igniter.Project.Deps
     alias Mix.Tasks.Hidra.Gen.Domain
+
+    # Read primária paginada por offset, opcional: o admin e a rota index usam página; quem chama
+    # sem `page:` recebe a lista inteira. Sem preparation nem filtro (`api/primary-read-plain`).
+    @read """
+    read :read do
+      primary? true
+      pagination offset?: true, required?: false, default_limit: 25
+    end
+    """
 
     @impl Igniter.Mix.Task
     def info(_argv, _parent) do
@@ -69,7 +80,7 @@ if Code.ensure_loaded?(Igniter) do
     defp create(igniter, resource, attrs) do
       args =
         [inspect(resource), "--uuid-primary-key", "id", "--timestamps"] ++
-          ["--default-actions", "read,create,update,destroy"] ++
+          ["--default-actions", "create,update,destroy"] ++
           attribute_args(attrs) ++
           if(Deps.has_dep?(igniter, :ash_postgres),
             do: ["--extend", "postgres"],
@@ -79,6 +90,7 @@ if Code.ensure_loaded?(Igniter) do
       igniter
       |> Igniter.compose_task("ash.gen.resource", args)
       |> Gen.use_hidra_resource(resource)
+      |> Ash.Resource.Igniter.add_new_action(resource, :read, @read)
     end
 
     defp attribute_args(nil), do: []
