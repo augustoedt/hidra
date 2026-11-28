@@ -125,7 +125,7 @@ defmodule Hidra.Integration.HidraInstallTest do
     {out, 0} = mix(["run", "flow.exs"])
 
     assert out =~ "PAPEIS=member:backoffice,member:product,owner:backoffice"
-    assert out =~ "CADASTRO=client:active"
+    assert out =~ "CADASTRO=product:active"
     assert out =~ "PAPEL=member PERFIL=true"
     assert out =~ "LOGIN=true USERS_READ=false"
     assert out =~ "LEITURA=0"
