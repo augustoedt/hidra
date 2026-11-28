@@ -8,7 +8,7 @@ defmodule Hidra.Check do
      `mix compile --warnings-as-errors --all-warnings` (inclui verifiers e Boundary)
   3. `credo`: `docs/no-silent-disable` (rodada pelo Hidra) e `mix credo --strict`
   4. `codegen`: `mix ash.codegen --check`, quando o projeto usa Ash
-  5. `openapi`: `mix hidra.openapi --check` (fase 4 do roadmap; por ora `skipped`)
+  5. `openapi`: `mix hidra.openapi --check`, quando o projeto tem router do AshJsonApi
   6. `test`: `mix test` (`mix test --stale` com `changed: true`)
   7. `web`: verificações do front (fase 5 do roadmap; por ora `skipped`)
 
@@ -145,7 +145,16 @@ defmodule Hidra.Check do
     end
   end
 
-  defp run_step("openapi", _ctx), do: {:skipped, "mix hidra.openapi entra na fase 4"}
+  defp run_step("openapi", ctx) do
+    if json_api_router?(ctx.root) do
+      case ctx.runner.(["hidra.openapi", "--check"], []) do
+        {_out, 0} -> :ok
+        {out, _} -> {:error, openapi_findings(out)}
+      end
+    else
+      {:skipped, "o projeto não tem router do AshJsonApi"}
+    end
+  end
 
   defp run_step("test", ctx) do
     args = if ctx.files, do: ["test", "--stale"], else: ["test"]
@@ -161,6 +170,29 @@ defmodule Hidra.Check do
       {:skipped, "as verificações do front entram na fase 5"}
     else
       {:skipped, "o monorepo não tem web/"}
+    end
+  end
+
+  defp json_api_router?(root) do
+    root
+    |> Path.join("lib/**/*.ex")
+    |> Path.wildcard()
+    |> Enum.any?(&(File.read!(&1) =~ ~r/^\s*use AshJsonApi\.Router\b/m))
+  end
+
+  # A task imprime {"ok":false,"findings":[...]} na última linha.
+  defp openapi_findings(out) do
+    with line when is_binary(line) <- out |> String.split("\n", trim: true) |> List.last(),
+         {:ok, %{"findings" => [_ | _] = findings}} <- Jason.decode(line) do
+      Enum.map(findings, fn f ->
+        Finding.from_rule(f["rule"] || "api/contract-versioned",
+          file: f["file"],
+          message: f["message"],
+          detail: f["detail"]
+        )
+      end)
+    else
+      _ -> [Finding.from_rule("api/contract-versioned", detail: Parse.tail(out))]
     end
   end
 

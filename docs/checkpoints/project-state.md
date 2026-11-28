@@ -17,7 +17,7 @@
     (`boundary/forbidden-reference`, `check/boundary-config`) e `refs` em cada regra
     ([ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md)).
   - O catálogo único fica em `Hidra.Rules`; regras para agentes em `usage-rules.md` e `usage-rules/regras.md`.
-  - Testes: 131, incluindo três módulos de integração (`mix test --include integration`, cerca de 5 min);
+  - Testes: 135, incluindo três módulos de integração (`mix test --include integration`, cerca de 5 min);
     o pacote passa no próprio `hidra.check`.
   - Instalação: dependência git para todos os ambientes, mais Boundary ([README do pacote](../../elixir/hidra/README.md)).
 - Decisão de 2026-11-27 (guias Actors & Authorization e Policies), revista no mesmo dia: o `authorize :always` saiu, ficaram o ator de sistema e o bypass ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)); `error_message` nas policies geradas; armadilha do cálculo `profile` no ADR 0015; testes do admin esperam `NotFound` em leitura.
@@ -45,7 +45,8 @@
 
 Fase 4: parte 1 concluída (categoria `own` no bloco `permissions`, linhas juntadas por action em
 OU); parte 2 concluída (`hidra.gen.domain`, `.resource`, `.action`, `.permission`,
-`hidra.gen --list` e `hidra.plan`; pendências da parte em [09](../spec/09-geradores.md#estado-2026-11-27)).
+`hidra.gen --list` e `hidra.plan`; pendências da parte em [09](../spec/09-geradores.md#estado-2026-11-27));
+parte 3 concluída (`mix hidra.openapi` e a etapa `openapi` do `hidra.check`, [03](../spec/03-api.md#contrato-versionado)).
 
 Fase 3 (usuários e permissões) concluída: `Hidra.Dsl.Permissions` com transformer de
 policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.can?/2` e `Checks.Can`
@@ -53,8 +54,8 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 
 ## Próximo passo
 
-1. Fase 4, parte 3: `hidra.openapi` e a etapa openapi do `hidra.check`.
-2. Depois: admin LiveView (com tela de papéis e auditoria com AshPaperTrail) e `hidra.new` com Boundary.
+1. Fase 4, parte 4: admin LiveView, com tela de papéis e auditoria com AshPaperTrail ([08](../spec/08-admin.md)).
+2. Depois: `hidra.new` com Boundary (parte 5).
 3. Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
 
 ## Questões em aberto

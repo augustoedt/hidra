@@ -42,6 +42,46 @@ defmodule Hidra.CheckTest do
     assert_received {:mix, ["test"], [{"MIX_ENV", "test"}]}
   end
 
+  test "com router do AshJsonApi, a etapa openapi roda e traz o achado", %{tmp_dir: tmp_dir} do
+    root = project(tmp_dir)
+
+    File.write!(
+      Path.join(root, "lib/router.ex"),
+      "defmodule R do\n  use AshJsonApi.Router, domains: []\nend\n"
+    )
+
+    stale =
+      Jason.encode!(%{
+        ok: false,
+        findings: [
+          %{
+            rule: "api/contract-versioned",
+            file: "priv/openapi.json",
+            message: "O contrato da API está desatualizado.",
+            detail: "o contrato gerado difere do arquivo"
+          }
+        ]
+      })
+
+    result =
+      Check.run(
+        root: root,
+        runner: runner(%{"hidra.openapi" => {"Compiling\n" <> stale <> "\n", 1}}),
+        only: ["openapi"]
+      )
+
+    assert [
+             %{
+               rule: "api/contract-versioned",
+               file: "priv/openapi.json",
+               detail: "o contrato gerado difere do arquivo"
+             }
+           ] =
+             result.findings
+
+    assert_received {:mix, ["hidra.openapi", "--check"], []}
+  end
+
   test "para na primeira etapa que falha", %{tmp_dir: tmp_dir} do
     runner = runner(%{"format" => {"  * lib/a.ex\n", 1}})
     result = Check.run(root: project(tmp_dir), runner: runner)

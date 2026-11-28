@@ -70,6 +70,8 @@ end
 ```
 
 - Action nova: acrescente ao bloco na mesma mudança (`rbac/every-action-covered`).
+- Mudou a API (rota, atributo público, action exposta): rode `mix hidra.openapi` e commite o
+  `priv/openapi.json` junto (`api/contract-versioned`).
 - Permissão nova: `mix hidra.gen.permission` antes de usar (`rbac/known-permission`).
 - Domain, resource, action e permissão nascem dos geradores (`mix hidra.gen --list --format json`),
   não à mão. Vários de uma vez: um plano JSON e `mix hidra.plan apply plano.json --yes`; depois,

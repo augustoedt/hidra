@@ -32,6 +32,13 @@ use Ash.Domain, otp_app: :meu_app, extensions: [AshJsonApi.Domain, Hidra.Domain]
 4. O front lê esse arquivo pelo caminho relativo no monorepo (`../api/priv/openapi.json`, em `web/hidra.config.ts`), não pela URL do servidor,
    e regenera o SDK com `bun run api:gen`. O check do front também falha se o SDK estiver desatualizado.
 
+Estado (2026-11-27): `mix hidra.openapi` usa o `spec/0` do router (`use AshJsonApi.Router`),
+com o título, a versão e o `modify_open_api` dele, e grava o JSON com as chaves em ordem, para o
+diff mostrar só o que mudou. `--check` compara com o arquivo em vez do `git diff`: o efeito é o
+mesmo com o arquivo commitado, e funciona fora de um repositório git. Precisa de
+`open_api_spex`; sem router ou sem a dependência, o erro é `check/openapi-config`. O passo 4
+(front) entra na fase 5.
+
 Como back e front estão no mesmo repositório, a mudança de contrato, o SDK regenerado e o ajuste
 nas páginas entram no mesmo commit. Um PR que muda a API sem ajustar o front não passa no check.
 

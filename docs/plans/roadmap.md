@@ -6,7 +6,7 @@
 - **Fase atual:** 4, em andamento.
 - **Ordem de execução:** 1, 2, **3 (usuários e permissões)**, 4, 5, 2b, 5b, 6. Criação de
   usuários vem primeiro; tenancy e módulos de integração vêm depois.
-- **Próximo passo:** fase 4, parte 3: `hidra.openapi` e a etapa openapi do `hidra.check`.
+- **Próximo passo:** fase 4, parte 4: admin LiveView, tela de papéis e auditoria com AshPaperTrail.
 - **Gate:** cada fase só começa com a anterior validada pelos testes de integração do pacote
   (projetos gerados no próprio teste).
 - **Proibido sem aprovação:** publicar pacotes.
@@ -106,7 +106,7 @@ Validação: `mix hidra.new` gera os dois modos de `--admin` com um e com dois r
 
 Partes: (1) categoria `own` no bloco `permissions`; (2) geradores base, `hidra.gen --list` e
 `hidra.plan`; (3) `hidra.openapi`; (4) admin LiveView, tela de papéis e auditoria com AshPaperTrail;
-(5) `hidra.new` e Boundary. Andamento (2026-11-27): partes 1 e 2 concluídas; o que a parte 2 deixou de fora está em
+(5) `hidra.new` e Boundary. Andamento (2026-11-27): partes 1, 2 e 3 concluídas; o que a parte 2 deixou de fora está em
 [09](../spec/09-geradores.md#estado-2026-11-27).
 
 ## Fase 5 — Front

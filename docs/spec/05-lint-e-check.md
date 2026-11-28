@@ -98,7 +98,9 @@ O `mix precommit` dos projetos passa a ser um alias para `mix hidra.check`.
 
 Estado em 2026-11-26 (fase 2, `Hidra.Check`):
 
-- etapas 1, 2, 3, 4 e 6 implementadas; `openapi` e `web` aparecem como `skipped` até as fases 4 e 5;
+- etapas 1 a 6 implementadas; `web` aparece como `skipped` até a fase 5. A etapa `openapi`
+  (2026-11-27) roda só quando algum arquivo de `lib/` tem `use AshJsonApi.Router` no começo de
+  uma linha; sem router, fica `skipped`;
 - o projeto é tratado como projeto Ash quando algum app tem `:ash_domains` em `config/config.exs`;
   só então rodam `codegen` e a exigência do Boundary (`check/boundary-config`);
 - na etapa `compile`, aviso de verifier com `[regra]` no texto vira achado daquela regra, e aviso
@@ -106,7 +108,8 @@ Estado em 2026-11-26 (fase 2, `Hidra.Check`):
 - roda de `api/` (ou de qualquer projeto Mix). Rodar da raiz do monorepo depende do archive
   `hidra_new`, da fase 4;
 - cada etapa que falha vira achados com regra própria (`check/format`, `check/compile`,
-  `check/credo`, `check/credo-config`, `check/boundary-config`, `check/codegen`, `check/test`), todas com
+  `check/credo`, `check/credo-config`, `check/boundary-config`, `check/codegen`, `check/test`,
+  `api/contract-versioned`, `check/openapi-config`), todas com
   texto no `hidra.explain`;
 - `docs/no-silent-disable` roda antes do Credo, lendo os comentários pelo parser do Elixir,
   porque um `# credo:disable-for-this-file` esconderia o achado dentro do próprio Credo;

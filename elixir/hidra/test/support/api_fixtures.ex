@@ -224,3 +224,11 @@ defmodule Hidra.Fixtures.Api.Bad do
     end
   end
 end
+
+defmodule Hidra.Fixtures.Api.Router do
+  @moduledoc false
+  use AshJsonApi.Router,
+    domains: [Hidra.Fixtures.Api.Good],
+    open_api_title: "Fixtures",
+    open_api_version: "1.0"
+end

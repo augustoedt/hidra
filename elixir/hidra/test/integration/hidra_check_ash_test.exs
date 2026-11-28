@@ -69,6 +69,7 @@ defmodule Hidra.Integration.HidraCheckAshTest do
               {:hidra, path: #{inspect(@hidra)}},
               {:ash_json_api, "~> 1.7"},
               {:boundary, "~> 0.12", runtime: false},
+              {:open_api_spex, "~> 3.16"},
               {:simple_sat, "~> 0.1"}
             ]
           ]
@@ -118,6 +119,12 @@ defmodule Hidra.Integration.HidraCheckAshTest do
         use Boundary, deps: [Demo], exports: []
       end
       """,
+      "lib/demo_web/api_router.ex" => """
+      defmodule DemoWeb.ApiRouter do
+        @moduledoc "API."
+        use AshJsonApi.Router, domains: [Demo.Accounts], open_api_title: "Demo", open_api_version: "1.0"
+      end
+      """,
       "lib/demo_web/user_live.ex" => """
       defmodule DemoWeb.UserLive do
         @moduledoc "Tela."
@@ -130,6 +137,7 @@ defmodule Hidra.Integration.HidraCheckAshTest do
     {_out, 0} = mix(["deps.get"])
     {_out, 0} = mix(["format"])
     {_out, _status} = mix(["compile"])
+    {_out, 0} = mix(["hidra.openapi"])
     :ok
   end
 
@@ -178,6 +186,27 @@ defmodule Hidra.Integration.HidraCheckAshTest do
     assert finding["rule"] == "boundary/forbidden-reference"
     assert {finding["file"], finding["line"]} == {"lib/demo_web/new_user.ex", 3}
     assert finding["fix"] =~ "code interface"
+  end
+
+  test "contrato: hidra.openapi grava o arquivo e o check acusa a API que mudou sem ele" do
+    {out, 0} = mix(["hidra.openapi", "--check"])
+    assert %{"ok" => true, "file" => "priv/openapi.json", "operations" => 1} = json(out)
+    assert File.read!(Path.join(@root, "priv/openapi.json")) =~ ~s("/users")
+
+    plant(
+      "lib/demo/accounts/user.ex",
+      String.replace(
+        @user,
+        "attribute :email, :string, public?: true",
+        "attribute :email, :string, public?: true\n      attribute :name, :string, public?: true"
+      )
+    )
+
+    {out, 1} = mix(["hidra.check", "--format", "json"])
+    assert [finding] = json(out)["findings"]
+    assert finding["rule"] == "api/contract-versioned"
+    assert finding["file"] == "priv/openapi.json"
+    assert finding["fix"] =~ "mix hidra.openapi"
   end
 
   # Grava o arquivo e agenda a restauração (ou remoção) ao fim do teste.

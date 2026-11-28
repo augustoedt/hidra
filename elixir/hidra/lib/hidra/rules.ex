@@ -538,6 +538,31 @@ defmodule Hidra.Rules do
         "Rode `mix credo --strict` e corrija o erro mostrado em `detail` (config inválida, arquivo que não compila)."
     },
     %Rule{
+      id: "api/contract-versioned",
+      refs: ["ash_json_api/documentation/topics/open-api.md"],
+      mechanism: "hidra.check: mix hidra.openapi --check",
+      origin: "padrão do framework",
+      message: "O contrato da API (priv/openapi.json) está desatualizado.",
+      why:
+        "O front gera o SDK a partir desse arquivo. Com ele velho, o front compila contra uma " <>
+          "API que não existe mais e quebra só em produção.",
+      fix:
+        "Rode `mix hidra.openapi`, regenere o SDK do front e commite os dois junto com a " <>
+          "mudança da API."
+    },
+    %Rule{
+      id: "check/openapi-config",
+      refs: ["ash_json_api/documentation/topics/open-api.md"],
+      mechanism: "mix hidra.openapi",
+      origin: "padrão do framework",
+      message: "Não deu para gerar o contrato da API.",
+      why:
+        "Sem router do AshJsonApi com `open_api_spex`, o `priv/openapi.json` não pode ser gerado.",
+      fix:
+        "Tenha um router com `use AshJsonApi.Router` e `{:open_api_spex, \"~> 3.16\"}` nas " <>
+          "dependências; com mais de um router, passe `--router`."
+    },
+    %Rule{
       id: "check/codegen",
       refs: ["ash/documentation/topics/development/generators.md"],
       mechanism: "hidra.check: mix ash.codegen --check",
