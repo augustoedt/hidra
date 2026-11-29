@@ -3,10 +3,11 @@
 ## Resumo
 
 - **Status:** fase 2 implementada em 2026-11-26.
-- **Fase atual:** 4 concluída em 2026-11-28; próxima, a 5.
-- **Ordem de execução:** 1, 2, **3 (usuários e permissões)**, 4, 5, 2b, 5b, 6. Criação de
+- **Fase atual:** 4 concluída em 2026-11-28; próxima, a modularização (4b), antes da 5.
+- **Ordem de execução:** 1, 2, **3 (usuários e permissões)**, 4, **4b (modularização)**, 5, 2b, 5b, 6. Criação de
   usuários vem primeiro; tenancy e módulos de integração vêm depois.
-- **Próximo passo:** fase 5 (front SvelteKit: `web/` no monorepo e `--front svelte` no `hidra.new`).
+- **Próximo passo:** fase 4b, [plano de modularização](modularizacao.md): núcleo de lint e módulos
+  opcionais escolhidos no `hidra.new` ([ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)).
 - **Gate:** cada fase só começa com a anterior validada pelos testes de integração do pacote
   (projetos gerados no próprio teste).
 - **Proibido sem aprovação:** publicar pacotes.
@@ -110,6 +111,14 @@ Partes: (1) categoria `own` no bloco `permissions`; (2) geradores base, `hidra.g
 `hidra.gen.audit`, [08](../spec/08-admin.md#estado-2026-11-27)); parte 5 concluída em 2026-11-28 (Boundary pelo
 `hidra.install` e `hidra.new` só com `api/`, [ADR 0020](../decisions/0020-hidra-new-e-codigo-gerado-no-credo-estrito.md)); o que a parte 2 deixou de fora está em
 [09](../spec/09-geradores.md#estado-2026-11-27).
+
+## Fase 4b — Modularização
+
+O Hidra vira um núcleo de lint com módulos opcionais (`hidra_accounts`, `hidra_rbac`,
+`hidra_admin`, `hidra_tenant`, `hidra_api`, `hidra_audit`), escolhidos com `mix hidra.new --with`.
+Etapas e viabilidade do caminho Ash puro no [plano](modularizacao.md); decisão na
+[ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md). A fase 2b
+(tenancy) entra depois já como módulo, e o front da fase 5 também.
 
 ## Fase 5 — Front
 

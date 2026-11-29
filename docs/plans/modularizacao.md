@@ -1,0 +1,112 @@
+# Plano — Hidra modular
+
+## Resumo
+
+- **Status:** aprovado como direção em 2026-11-28; implementação não começou.
+- **Decidido por:** [ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md).
+- **Objetivo:** um núcleo de lint e módulos opcionais (`hidra_accounts`, `hidra_rbac`,
+  `hidra_admin`, `hidra_tenant`, `hidra_api`, `hidra_audit`), escolhidos no `mix hidra.new`. O
+  núcleo existe para segurar a IA ao criar módulos novos: ela pergunta as escolhas ao usuário,
+  usa os geradores, e o lint de estrutura acusa o que foge do padrão Ash.
+- **Quando:** antes da fase 5 (o front também vira módulo).
+- **Tipo de trabalho:** reorganização, não reescrita: a lógica e os testes existentes mudam de
+  pacote.
+- **Gate:** cada etapa termina com os testes de integração (projetos reais) passando e o
+  `hidra.check` limpo, como nas fases anteriores.
+- **Proibido sem aprovação:** publicar pacotes no Hex; quebrar um projeto já gerado sem caminho
+  de migração.
+
+Detalhes abaixo, só para quem vai executar o plano.
+
+---
+
+## Onde está cada parte hoje
+
+| Módulo | Código atual (no pacote `hidra`) |
+|---|---|
+| núcleo | `Hidra.Check`, `Hidra.Credo`, `Hidra.Rules`, `Hidra.Domain` (regras de API), `hidra.check`, `hidra.explain`, `hidra.info`, `hidra.plan`, `hidra.gen` (catálogo), `hidra.gen.domain`, `hidra.gen.resource`, `hidra.gen.action`, `hidra.tidy`, `hidra.boundary.install`, `Hidra.Gen.*` |
+| accounts | `Hidra.Dsl.Account`, `Hidra.Account.*` (perfil, `assign_role`, papel padrão), a parte de contas do `hidra.install` (AshAuthentication, Google, perfis) |
+| rbac | `Hidra.Dsl.Permissions`, `Hidra.Access.*`, `Hidra.Resource`, `Hidra.Account.Validations.*` (escalada, papel em uso), `Role`, `Permission` e `Seeds` do `hidra.install`, `hidra.gen.permission`, regras `rbac/*` |
+| admin | `hidra.admin.install`, `hidra.gen.admin`, `priv/templates/admin` |
+| api | `hidra.openapi` e a etapa `openapi` do `hidra.check`, regras `api/*` de rota |
+| audit | `hidra.gen.audit` |
+| tenant | ainda não existe (fase 2b) |
+
+## Etapas
+
+1. **Regras por módulo no núcleo.** O núcleo passa a montar o catálogo de regras a partir dos
+   módulos carregados (cada módulo declara as próprias regras e etapas do `hidra.check`). Ainda
+   num pacote só; nada muda para o usuário.
+2. **Instaladores por módulo.** O `hidra.install` vira a composição de `hidra.accounts.install`,
+   `hidra.rbac.install`, `hidra.admin.install`, `hidra.audit.install`, `hidra.api.install`, com as
+   dependências entre eles. Admin e Boundary ficam opcionais. Ainda num pacote só.
+3. **`hidra.new --with`.** O `hidra.new` recebe a lista de módulos e resolve as dependências. Testes
+   de integração para `accounts,api`, `accounts,rbac,admin,audit` e o conjunto completo.
+4. **Pacotes separados.** Cada módulo vai para `elixir/hidra_<módulo>` com o próprio `mix.exs`,
+   testes e versão; o `hidra.new` aponta cada dependência para o seu pacote. O núcleo não depende
+   dos módulos.
+5. **Tenant como módulo.** A fase 2b entra já como `hidra_tenant`, com as regras `tenant/*` e o
+   teste de isolamento.
+6. **Lint de estrutura para módulos novos.** Família `struct/*` no núcleo, para o pedido "crie um
+   blog" não terminar em código fora do padrão Ash:
+
+   | Regra candidata | Acusa | Correção aponta |
+   |---|---|---|
+   | `struct/no-ecto-schema` | `use Ecto.Schema` no código do app | `mix hidra.gen.resource` |
+   | `struct/no-repo-outside-ash` | `Repo.*`, `Ecto.Query` ou SQL cru fora do repo e das migrações | uma action e a code interface |
+   | `struct/known-module-kind` | módulo de negócio que não é domain, resource, tipo, change, validation, preparation, calculation, reactor ou worker do AshOban (um "service" solto) | o gerador do tipo certo; exceção só com ADR |
+   | `struct/resource-has-access-test` | resource sem o teste de acesso que o gerador cria | `mix hidra.gen.resource` |
+   | `struct/domain-wired` | domain fora do `:ash_domains` ou das exports do Boundary | `mix hidra.gen.domain` |
+
+   Limite: o lint confere a forma do resultado, não a origem. O hook do agente já roda o lint a
+   cada arquivo editado, então o desvio aparece na hora.
+7. **Documentação.** Specs, regras de uso e ADRs revistas para o formato modular; README com o
+   `--with`.
+8. **Perguntas antes de gerar (por último).** Ilustra o objetivo do lint; só entra depois de tudo.
+   Catálogo de perguntas em formato de máquina
+   (`mix hidra.new --questions --format json` ou parte do `hidra.gen --list`): cada pergunta com o
+   texto para o usuário, as respostas possíveis e o módulo ou a flag que cada resposta liga. O
+   `AGENTS.md` gerado e as regras de uso mandam a IA fazer essas perguntas quando o pedido for
+   genérico, e só então montar o `hidra.new` ou o `hidra.plan`. Perguntas iniciais:
+
+   | Pergunta | Liga |
+   |---|---|
+   | Vários clientes (empresas) usando o mesmo sistema, com dados separados? | `tenant` |
+   | Precisa de área administrativa? Em LiveView ou numa API para um front? | `admin` (`liveview` ou `api`) |
+   | Os usuários do produto (leitores, clientes) têm conta própria? | realm `product` em `accounts` |
+   | Como entram: senha, Google? | `--auth` |
+   | Outro sistema ou um front consome os dados por API? | `api` |
+   | Precisa saber quem mudou o quê e quando? | `audit` |
+
+Começa pelas etapas 1 a 5 (módulos com `hidra.new --with`). O lint de estrutura (6) não depende
+dos pacotes separados e pode vir antes se o uso real pedir; as perguntas (8) ficam por último.
+
+## Dependências entre módulos
+
+```
+accounts ──► rbac ──► admin
+   │
+api, audit, tenant: só o núcleo
+```
+
+Pedir `admin` traz `accounts` e `rbac`; pedir `rbac` traz `accounts`.
+
+## Caminho Ash puro (avaliado, não agendado)
+
+Viabilidade avaliada em 2026-11-28: um módulo pode, no futuro, gerar código Ash puro no projeto
+em vez de ser extensão, sem mudar a ADR 0021.
+
+- O bloco `permissions` já compila para policies Ash comuns; se as regras `rbac/*`, o manifest e o
+  `hidra.info` lerem as policies compiladas (`Ash.Policy.Info`) em vez do bloco, a mesma checagem
+  vale para os dois modos e para projeto misto. É o primeiro passo, útil mesmo sem o modo puro.
+- Um `hidra.eject <Resource>` escreveria por extenso as policies que o bloco gerou, resource por
+  resource, com o teste de acesso provando a equivalência; o `User` (conta) é o mais trabalhoso.
+- Custo: dois conjuntos de templates enquanto os dois modos convivem.
+- Ganho: o app usa só a API pública do Ash; um Ash novo não quebra a compilação do app por causa
+  do Hidra.
+
+## Acompanhar versões do Ash
+
+- Os testes de integração já criam projetos com as versões mais novas a cada rodada.
+- A entrar: CI agendado (semanal) rodando o `hidra.new` de ponta a ponta, e a faixa de versões
+  testadas declarada em cada pacote.

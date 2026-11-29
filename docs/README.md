@@ -62,6 +62,7 @@ ADRs: uma decisão por arquivo, com contexto, consequências e como verificar.
 - [0018](decisions/0018-admin-liveview-acesso-e-componentes.md): admin LiveView com `admin_access`, saída sem acesso, `web_permissions` e componentes por alias.
 - [0019](decisions/0019-nomes-de-realms-e-termos-do-admin.md): realms `backoffice` e `product`; termos do admin (Perfil de acesso, Aplicação, Criação/Edição).
 - [0020](decisions/0020-hidra-new-e-codigo-gerado-no-credo-estrito.md): `hidra.new` só com `api/` por ora; `hidra.tidy` ajusta o código gerado para o Credo estrito.
+- [0021](decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md): Hidra modular, com núcleo de lint e módulos opcionais (accounts, rbac, admin, tenant, api, audit) escolhidos no `hidra.new`.
 
 ## `referencias/`
 
@@ -72,6 +73,7 @@ Mapas de documentação externa: onde consultar e quais páginas cada área do H
 ## `plans/`
 
 - [Roadmap](plans/roadmap.md): fases de construção, cada uma entregando valor sozinha.
+- [Modularização](plans/modularizacao.md): núcleo de lint e módulos opcionais (fase 4b).
 
 ## `checkpoints/`
 

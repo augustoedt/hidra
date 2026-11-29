@@ -55,7 +55,8 @@ Ajustes de nomes (2026-11-28): realms `backoffice` e `product` e termos do admin
 Parte 5 concluída: o `hidra.install` liga o Boundary (`mix hidra.boundary.install`, ADR 0013) e
 o `mix hidra.new` (archive `elixir/hidra_new`) cria o monorepo com `api/`, que nasce passando no
 `hidra.check` com Postgres ([ADR 0020](../decisions/0020-hidra-new-e-codigo-gerado-no-credo-estrito.md)).
-**Fase 4 concluída.**
+**Fase 4 concluída.** Nova direção (2026-11-28): o Hidra vira núcleo de lint com módulos
+opcionais ([ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)).
 Multitenancy (2b) ainda sem teste: o `Scope` repassa `current_tenant`, mas nada o preenche.
 
 Fase 3 (usuários e permissões) concluída: `Hidra.Dsl.Permissions` com transformer de
@@ -64,9 +65,10 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 
 ## Próximo passo
 
-1. Fase 5: front SvelteKit (`web/` no monorepo, `--front svelte` no `hidra.new`, hey-api ou
-   `ash_typescript`, regras `front/*`).
-2. Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
+1. Fase 4b: modularização ([plano](../plans/modularizacao.md), [ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)):
+   núcleo de lint e módulos opcionais escolhidos no `hidra.new --with`.
+2. Fase 5: front SvelteKit, já como módulo.
+3. Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
 
 ## Questões em aberto
 
