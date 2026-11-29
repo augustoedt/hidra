@@ -6,7 +6,19 @@ defmodule HidraNew do
   executor é injetável para os testes. Para no primeiro passo que falha e diz qual foi.
   """
 
-  @install ~w(ash ash_postgres ash_phoenix ash_json_api ash_authentication ash_authentication_phoenix ash_paper_trail)
+  # Módulos do Hidra (ADR 0021): dependências entre eles e o que cada um instala no `igniter.new`.
+  # O archive não carrega o pacote `hidra`, então a tabela é repetida aqui; o `hidra.install`
+  # confere de novo com `Hidra.Modules`.
+  @base ~w(ash ash_postgres ash_phoenix)
+  @modules %{
+    "accounts" => %{requires: [], deps: ~w(ash_authentication)},
+    "rbac" => %{requires: ~w(accounts), deps: []},
+    "admin" => %{requires: ~w(accounts rbac), deps: ~w(ash_authentication_phoenix)},
+    "api" => %{requires: [], deps: ~w(ash_json_api)},
+    "audit" => %{requires: [], deps: ~w(ash_paper_trail)}
+  }
+  @order ~w(accounts rbac admin api audit)
+  @default ~w(accounts rbac admin api audit)
 
   @type opts :: %{
           name: String.t(),
@@ -16,6 +28,7 @@ defmodule HidraNew do
           auth: String.t(),
           hidra: {:path, String.t()} | {:github, String.t()},
           db_port: pos_integer(),
+          modules: [String.t()],
           setup?: boolean()
         }
 
@@ -39,8 +52,35 @@ defmodule HidraNew do
           else: {:github, "augustoedt/hidra"}
         ),
       db_port: parsed[:db_port] || 5432,
+      modules: parsed[:with] |> split_with() |> resolve(),
       setup?: Keyword.get(parsed, :setup, true)
     }
+  end
+
+  defp split_with(nil), do: @default
+  defp split_with(csv), do: csv |> String.split(",", trim: true) |> Enum.map(&String.trim/1)
+
+  @doc """
+  Módulos pedidos com as dependências, na ordem de instalação. Nome desconhecido fica na lista
+  para o `validate/1` recusar com a lista dos que existem.
+  """
+  @spec resolve([String.t()]) :: [String.t()]
+  def resolve(names) do
+    known = Enum.flat_map(names, &[&1 | get_in(@modules, [&1, :requires]) || []]) |> Enum.uniq()
+    Enum.filter(@order, &(&1 in known)) ++ Enum.reject(known, &(&1 in @order))
+  end
+
+  @doc "Erro com a correção quando `--with` tem módulo desconhecido."
+  @spec validate(opts()) :: :ok | {:error, String.t()}
+  def validate(opts) do
+    case Enum.reject(opts.modules, &Map.has_key?(@modules, &1)) do
+      [] ->
+        :ok
+
+      unknown ->
+        {:error,
+         "--with não conhece #{Enum.join(unknown, ", ")}. Módulos: #{Enum.join(@order, ", ")}."}
+    end
   end
 
   @doc """
@@ -52,23 +92,19 @@ defmodule HidraNew do
 
     steps =
       [
+        {"módulos", fn -> validate(opts) end},
         {"raiz do monorepo", fn -> root(opts) end},
         {"phoenix e ash", fn -> cmd(runner, "mix", igniter_new(opts), opts.path) end},
         {"porta do banco", fn -> db_port(api, opts.db_port) end},
         {"dependência hidra", fn -> add_hidra(api, opts.hidra) end},
         {"deps.get", fn -> cmd(runner, "mix", ["deps.get"], api) end},
-        {"hidra.install",
-         fn ->
-           cmd(
-             runner,
-             "mix",
-             ["hidra.install", "--realms", opts.realms, "--auth", opts.auth, "--yes"],
-             api
-           )
-         end},
+        {"hidra.install", fn -> cmd(runner, "mix", hidra_install(opts), api) end},
         {"ash.codegen", fn -> cmd(runner, "mix", ["ash.codegen", "initial"], api) end},
         {"hidra.tidy", fn -> cmd(runner, "mix", ["hidra.tidy"], api) end},
-        {"hidra.openapi", fn -> cmd(runner, "mix", ["hidra.openapi"], api) end},
+        {"hidra.openapi",
+         fn ->
+           if "api" in opts.modules, do: cmd(runner, "mix", ["hidra.openapi"], api), else: :ok
+         end},
         {"format", fn -> cmd(runner, "mix", ["format"], api) end},
         {"git", fn -> git(runner, opts.path) end}
       ] ++ if(opts.setup?, do: setup_steps(runner, opts, api), else: [])
@@ -99,6 +135,7 @@ defmodule HidraNew do
       ok: true,
       path: opts.path,
       app: opts.app,
+      modules: opts.modules,
       steps: done,
       next:
         if opts.setup? do
@@ -116,19 +153,21 @@ defmodule HidraNew do
 
   @doc false
   def igniter_new(opts) do
-    [
-      "igniter.new",
-      "api",
-      "--with",
-      "phx.new",
-      "--with-args=--app #{opts.app}",
-      "--install",
-      Enum.join(@install, ","),
-      "--auth-strategy",
-      "password",
-      "--no-git",
-      "--yes"
-    ]
+    deps = @base ++ Enum.flat_map(opts.modules, &(get_in(@modules, [&1, :deps]) || []))
+    auth = if "accounts" in opts.modules, do: ["--auth-strategy", "password"], else: []
+
+    ["igniter.new", "api", "--with", "phx.new", "--with-args=--app #{opts.app}"] ++
+      ["--install", Enum.join(deps, ",")] ++ auth ++ ["--no-git", "--yes"]
+  end
+
+  @doc false
+  def hidra_install(opts) do
+    modules = if opts.modules == [], do: "core", else: Enum.join(opts.modules, ",")
+
+    accounts =
+      if "accounts" in opts.modules, do: ["--realms", opts.realms, "--auth", opts.auth], else: []
+
+    ["hidra.install", "--with", modules] ++ accounts ++ ["--yes"]
   end
 
   defp cmd(runner, command, args, cd) do

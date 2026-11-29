@@ -2,7 +2,7 @@
 
 ## Resumo
 
-- **Status:** em andamento; etapas 1 e 2 concluídas em 2026-11-29.
+- **Status:** em andamento; etapas 1, 2 e 3 concluídas em 2026-11-29.
 - **Decidido por:** [ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md).
 - **Objetivo:** um núcleo de lint e módulos opcionais (`hidra_accounts`, `hidra_rbac`,
   `hidra_admin`, `hidra_tenant`, `hidra_api`, `hidra_audit`), escolhidos no `mix hidra.new`. O
@@ -53,6 +53,13 @@ Detalhes abaixo, só para quem vai executar o plano.
    do núcleo); torná-lo opcional fica para o `hidra.new --with`.
 3. **`hidra.new --with`.** O `hidra.new` recebe a lista de módulos e resolve as dependências. Testes
    de integração para `accounts,api`, `accounts,rbac,admin,audit` e o conjunto completo.
+   Feito (2026-11-29): `mix hidra.new --with` (padrão: todos), com a tabela de módulos no archive;
+   cada módulo instala só as próprias dependências no `igniter.new`, o `hidra.openapi` só roda com
+   `api`, e o `AGENTS.md`, o README e o checkpoint do projeto citam só os módulos instalados.
+   Cenários com Docker: o conjunto completo e o serviço (`accounts,api`). O serviço revelou que,
+   sem o AshAuthentication.Phoenix, os senders de email apontam para rotas que não existem: o
+   `accounts` reescreve o link como `"#{MeuAppWeb.Endpoint.url()}/caminho"`, o caminho na
+   aplicação que recebe o usuário (o front).
 4. **Pacotes separados.** Cada módulo vai para `elixir/hidra_<módulo>` com o próprio `mix.exs`,
    testes e versão; o `hidra.new` aponta cada dependência para o seu pacote. O núcleo não depende
    dos módulos.

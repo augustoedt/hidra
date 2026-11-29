@@ -35,6 +35,7 @@ responder prompts do `sv` e do Igniter.
 
 | Flag | Valores | Padrão | Efeito |
 |---|---|---|---|
+| `--with` | lista: `accounts`, `rbac`, `admin`, `api`, `audit` | todos | Módulos do Hidra ([ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)): cada um instala só as próprias dependências (`accounts` → `ash_authentication`; `admin` → `ash_authentication_phoenix`; `api` → `ash_json_api`; `audit` → `ash_paper_trail`); `rbac` traz `accounts`, e `admin` traz `accounts` e `rbac`. |
 | `--admin` | `liveview`, `api` | `liveview` | Escolhe o template do admin ([08](08-admin.md)). `liveview`: shell e páginas em Phoenix LiveView. `api`: sem LiveView de produto; o mesmo shell e as mesmas páginas no SvelteKit, em `web/src/routes/(app)/admin/`. |
 | `--realms` | lista de átomos | `backoffice,product` | Tipos de conta. Gera um `User` único para autenticação e um perfil por realm com os campos próprios (`BackofficeProfile`, `ProductProfile`), cada realm com os próprios papéis ([ADR 0015](../decisions/0015-usuario-unico-com-perfil-por-realm.md)). |
 | `--tenancy` | `none`, `attribute` | `none` | `attribute`: multitenancy por `tenant_id`, com o resource `Tenant`, plug de tenant, testes de isolamento e as regras `tenant/*` ligadas ([07](07-multitenancy.md)). |

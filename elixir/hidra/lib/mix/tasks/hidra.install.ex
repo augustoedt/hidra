@@ -182,6 +182,56 @@ if Code.ensure_loaded?(Igniter) do
       |> create_scope(ctx)
       |> install_accounts(ctx, auth)
       |> add_account_interfaces(ctx)
+      |> unverified_sender_links(ctx)
+    end
+
+    # Sem o AshAuthentication.Phoenix não existem as rotas de confirmação e de nova senha: o link
+    # do email vai para a aplicação que recebe o usuário (o front, outra web), com o caminho do
+    # sender. Sem isso, `~p` não acha a rota e a compilação estrita falha.
+    defp unverified_sender_links(igniter, ctx) do
+      if Deps.has_dep?(igniter, :ash_authentication_phoenix) do
+        igniter
+      else
+        prefix = inspect(ctx.user) <> ".Senders."
+        web = Phoenix.web_module(igniter)
+
+        {igniter, senders} =
+          ProjectModule.find_all_matching_modules(igniter, fn module, _zipper ->
+            String.starts_with?(inspect(module), prefix)
+          end)
+
+        Enum.reduce(senders, igniter, fn sender, igniter ->
+          Igniter.update_file(
+            igniter,
+            ProjectModule.proper_location(igniter, sender),
+            &rewrite_links(&1, web)
+          )
+        end)
+      end
+    end
+
+    defp rewrite_links(source, web),
+      do:
+        Rewrite.Source.update(
+          source,
+          :content,
+          plain_links(Rewrite.Source.get(source, :content), web)
+        )
+
+    @doc false
+    def plain_links(content, web) do
+      if content =~ "~p\"" do
+        content
+        |> String.replace(~r/^\s*use [\w.]+, :verified_routes\n/m, "")
+        |> String.replace(
+          "  use AshAuthentication.Sender\n",
+          "  use AshAuthentication.Sender\n\n  # Links do email: caminho na aplicação que recebe o usuário (o front ou outra web).\n",
+          global: false
+        )
+        |> String.replace(~r/url\(~p"([^"]*)"\)/, "\"\#{#{inspect(web)}.Endpoint.url()}\\1\"")
+      else
+        content
+      end
     end
 
     @doc false

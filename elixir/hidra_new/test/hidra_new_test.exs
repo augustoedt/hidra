@@ -67,6 +67,8 @@ defmodule HidraNewTest do
     assert_received {:cmd, "mix",
                      [
                        "hidra.install",
+                       "--with",
+                       "accounts,rbac,admin,api,audit",
                        "--realms",
                        "backoffice,product",
                        "--auth",
@@ -118,5 +120,44 @@ defmodule HidraNewTest do
 
   test "sem --hidra-path, o Hidra vem do GitHub" do
     assert HidraNew.options("meu_app", []).hidra == {:github, "augustoedt/hidra"}
+  end
+
+  describe "--with" do
+    test "accounts,api: só as dependências desses módulos", %{tmp_dir: dir} do
+      assert {:ok, summary} =
+               HidraNew.run(opts(dir, with: "accounts,api", setup: false), runner())
+
+      assert summary.modules == ["accounts", "api"]
+
+      assert_received {:cmd, "mix", ["igniter.new" | args], _}
+      install = Enum.at(args, Enum.find_index(args, &(&1 == "--install")) + 1)
+      assert install == "ash,ash_postgres,ash_phoenix,ash_authentication,ash_json_api"
+      assert "--auth-strategy" in args
+
+      assert_received {:cmd, "mix", ["hidra.install", "--with", "accounts,api" | _], _}
+      assert_received {:cmd, "mix", ["hidra.openapi"], _}
+    end
+
+    test "admin traz accounts e rbac; sem api, não roda hidra.openapi", %{tmp_dir: dir} do
+      assert {:ok, summary} = HidraNew.run(opts(dir, with: "admin", setup: false), runner())
+      assert summary.modules == ["accounts", "rbac", "admin"]
+      refute_received {:cmd, "mix", ["hidra.openapi"], _}
+    end
+
+    test "sem accounts, nada de autenticação no igniter.new", %{tmp_dir: dir} do
+      assert {:ok, _} = HidraNew.run(opts(dir, with: "api", setup: false), runner())
+      assert_received {:cmd, "mix", ["igniter.new" | args], _}
+      refute "--auth-strategy" in args
+      refute Enum.any?(args, &(&1 =~ "ash_authentication"))
+      assert_received {:cmd, "mix", ["hidra.install", "--with", "api", "--yes"], _}
+    end
+
+    test "módulo desconhecido para antes de criar qualquer coisa", %{tmp_dir: dir} do
+      assert {:error, "módulos", message} =
+               HidraNew.run(opts(dir, with: "accounts,blog"), runner())
+
+      assert message =~ "--with não conhece blog"
+      refute File.exists?(Path.join(dir, "meu_app"))
+    end
   end
 end

@@ -3,6 +3,8 @@ defmodule Mix.Tasks.Hidra.InstallTest do
 
   import Igniter.Test
 
+  alias Mix.Tasks.Hidra.Install
+
   # O projeto de teste já declara um SAT solver: sem ele, o instalador do Ash tentaria baixar
   # dependências, o que o modo de teste do Igniter não permite.
   @mix_exs """
@@ -195,6 +197,27 @@ defmodule Mix.Tasks.Hidra.InstallTest do
       config = content(igniter, "config/config.exs")
       assert config =~ "modules: [:accounts]"
       refute config =~ "permission_catalog"
+    end
+
+    test "sem AshAuthentication.Phoenix, o link do email não usa rota verificada" do
+      sender = ~S"""
+      defmodule MeuApp.Accounts.User.Senders.SendPasswordResetEmail do
+        use AshAuthentication.Sender
+        use MeuAppWeb, :verified_routes
+
+        def body(token), do: url(~p"/password-reset/#{token}")
+
+        def html(token), do: "<a href=\"#{url(~p"/confirm/#{token}")}\">x</a>"
+      end
+      """
+
+      fixed = Install.plain_links(sender, MeuAppWeb)
+
+      refute fixed =~ "~p"
+      refute fixed =~ ":verified_routes"
+      assert fixed =~ ~S|"#{MeuAppWeb.Endpoint.url()}/password-reset/#{token}"|
+      assert fixed =~ "Links do email"
+      assert {:ok, _} = Code.string_to_quoted(fixed)
     end
 
     test "rbac traz accounts e liga papel e permissões no User" do

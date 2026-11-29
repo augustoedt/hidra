@@ -11,7 +11,8 @@ verifiers Spark e checagens de CI) mantém o código dentro do padrão depois da
 
 ```bash
 mix archive.install git https://github.com/augustoedt/hidra.git sparse elixir/hidra_new
-mix hidra.new meu_app            # monorepo com api/, Postgres pelo docker compose
+mix hidra.new meu_app                          # monorepo com api/ e todos os módulos
+mix hidra.new servico --with accounts,api      # só API e autenticação
 ```
 
 ## Por que existe

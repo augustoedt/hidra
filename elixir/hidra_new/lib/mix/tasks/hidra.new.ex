@@ -7,12 +7,17 @@ defmodule Mix.Tasks.Hidra.New do
       mix hidra.new meu_app
       mix hidra.new meu_app --realms backoffice,product --auth password,google --db-port 5433
       mix hidra.new meu_app --no-setup            # sem subir o Postgres nem rodar o check
+      mix hidra.new loja    --with accounts,rbac,admin,audit
+      mix hidra.new servico --with accounts,api   # só API, autenticação e regra de negócio
 
   Faz, sem perguntas: a raiz (`AGENTS.md`, `README.md`, `docs/`, `docker-compose.yml`); o
   `api/` pelo `igniter.new` com `phx.new` e as dependências do Ash; o `hidra.install` (contas,
   perfis de acesso, permissões, admin LiveView, Boundary); a migração inicial; o repositório git.
   Com setup (padrão), sobe o Postgres pelo `docker compose`, roda `mix ash.setup` e o
   `mix hidra.check`.
+
+  `--with` escolhe os módulos (ADR 0021): `accounts`, `rbac` (traz accounts), `admin` (traz
+  accounts e rbac), `api`, `audit`. Padrão: todos. Cada módulo instala só as dependências dele.
 
   Opções: `--app` (nome OTP; padrão, o nome do diretório), `--realms` (padrão
   `backoffice,product`), `--auth` (padrão `password`), `--db-port` (padrão 5432), `--hidra-path`
@@ -30,6 +35,7 @@ defmodule Mix.Tasks.Hidra.New do
     auth: :string,
     db_port: :integer,
     hidra_path: :string,
+    with: :string,
     setup: :boolean
   ]
 

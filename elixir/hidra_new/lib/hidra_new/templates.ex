@@ -49,18 +49,27 @@ defmodule HidraNew.Templates do
     docker compose up -d --wait      # Postgres na porta #{opts.db_port}
     cd api
     mix ash.setup
-    mix phx.server                   # http://localhost:4000, admin em /admin
+    mix phx.server                   # http://localhost:4000#{if "admin" in opts.modules, do: ", admin em /admin", else: ""}
     ```
-
-    O primeiro dono do sistema: registre a conta em `/register` e dê a ela o perfil de acesso
-    `owner` do realm `backoffice` pelo console (`iex -S mix`), com o ator de sistema do Hidra.
-
+    #{owner(opts)}
     ## Verificar
 
     ```bash
     cd api && mix hidra.check
     ```
     """
+  end
+
+  defp owner(opts) do
+    if "rbac" in opts.modules do
+      """
+
+      O primeiro dono do sistema: registre a conta em `/register` e dê a ela o perfil de acesso
+      `owner` do realm `backoffice` pelo console (`iex -S mix`), com o ator de sistema do Hidra.
+      """
+    else
+      ""
+    end
   end
 
   defp docs_index(opts) do
@@ -84,16 +93,25 @@ defmodule HidraNew.Templates do
 
     ## Onde estamos
 
-    Projeto criado pelo `mix hidra.new`: contas (realms #{opts.realms}), perfis de acesso,
-    permissões, admin LiveView em `/admin` e Boundary ligados.
+    Projeto criado pelo `mix hidra.new` com os módulos do Hidra: #{modules_text(opts)}.
+    Boundary ligado. Novo módulo: `mix hidra.install --with <módulo> --yes` (ADR 0021 do Hidra).
 
     ## Próximo passo
 
-    1. Configurar o envio de email: os senders do AshAuthentication
-       (`api/lib/*/accounts/user/senders/`) só registram no log; procure "Pendente".
-    2. Criar o primeiro domain e resources com `mix hidra.gen.resource`.
+    #{email_step(opts)}- Criar o primeiro domain e resources com `mix hidra.gen.resource`.
     """
   end
+
+  defp email_step(opts) do
+    if "accounts" in opts.modules,
+      do:
+        "- Configurar o envio de email: os senders do AshAuthentication " <>
+          "(`api/lib/*/accounts/user/senders/`) só registram no log; procure \"Pendente\".\n",
+      else: ""
+  end
+
+  defp modules_text(%{modules: []}), do: "nenhum (só o núcleo de lint)"
+  defp modules_text(opts), do: Enum.join(opts.modules, ", ")
 
   defp compose(opts) do
     """
