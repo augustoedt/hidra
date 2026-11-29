@@ -43,6 +43,16 @@ aplicado, com as exceções (Scope, User, catálogo, senders), está no
 [ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md#desdobramento-2026-11-28-o-hidrainstall-liga-o-boundary).
 `Ash.Query` na web continua coberto pelo Credo (`ash/no-ash-in-web`).
 
+## Regras por módulo
+
+Cada regra pertence a um módulo do Hidra ([ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)):
+`rbac/*` ao `rbac`; as regras de rota JSON:API e do contrato (`api/routes-in-domain`,
+`api/index-paginated`, `api/no-aggregates-in-bulk-routes`, `api/authorizer-required`,
+`api/explicit-public-fields`, `api/contract-versioned`, `check/openapi-config`) ao `api`; o resto
+ao núcleo. O projeto liga módulos com `config :hidra, modules: [...]` (sem a config, todos);
+`mix hidra.explain --list` mostra só as regras ligadas e `--all` todas, com o módulo; a etapa
+`openapi` do `hidra.check` fica `skipped` sem o módulo `api`.
+
 ## Catálogo inicial (backend)
 
 | ID | Regra | Mecanismo | Motivo |

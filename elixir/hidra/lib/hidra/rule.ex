@@ -8,10 +8,24 @@ defmodule Hidra.Rule do
   `refs` lista as páginas da documentação em que a regra se apoia, como caminhos relativos a
   `deps/` (por exemplo `ash/documentation/topics/security/policies.md`), na versão fixada pelo
   Hidra (ADR 0011).
+
+  `module` é o módulo do Hidra a que a regra pertence (`Hidra.Modules`, ADR 0021): a regra só vale
+  em projeto com o módulo ligado.
   """
 
   @enforce_keys [:id, :message, :why, :fix, :mechanism, :origin]
-  defstruct [:id, :message, :why, :fix, :mechanism, :origin, bad: nil, good: nil, refs: []]
+  defstruct [
+    :id,
+    :message,
+    :why,
+    :fix,
+    :mechanism,
+    :origin,
+    bad: nil,
+    good: nil,
+    refs: [],
+    module: :core
+  ]
 
   @type t :: %__MODULE__{
           id: String.t(),
@@ -22,7 +36,8 @@ defmodule Hidra.Rule do
           origin: String.t(),
           bad: String.t() | nil,
           good: String.t() | nil,
-          refs: [String.t()]
+          refs: [String.t()],
+          module: atom()
         }
 
   @doc "Comando que imprime a explicação completa da regra."

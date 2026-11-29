@@ -2,7 +2,7 @@
 
 ## Resumo
 
-- **Status:** aprovado como direção em 2026-11-28; implementação não começou.
+- **Status:** em andamento; etapa 1 concluída em 2026-11-29.
 - **Decidido por:** [ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md).
 - **Objetivo:** um núcleo de lint e módulos opcionais (`hidra_accounts`, `hidra_rbac`,
   `hidra_admin`, `hidra_tenant`, `hidra_api`, `hidra_audit`), escolhidos no `mix hidra.new`. O
@@ -37,6 +37,10 @@ Detalhes abaixo, só para quem vai executar o plano.
 1. **Regras por módulo no núcleo.** O núcleo passa a montar o catálogo de regras a partir dos
    módulos carregados (cada módulo declara as próprias regras e etapas do `hidra.check`). Ainda
    num pacote só; nada muda para o usuário.
+   Feito (2026-11-29): `Hidra.Modules` (módulos e dependências), `config :hidra, :modules`
+   (sem a config, todos ligados), campo `module` em cada regra (`rbac/*` do rbac; rotas JSON:API e
+   contrato do api; o resto do núcleo), `hidra.explain --list` só com as regras ligadas (`--all`
+   mostra todas) e a etapa `openapi` do `hidra.check` pulada sem o módulo api.
 2. **Instaladores por módulo.** O `hidra.install` vira a composição de `hidra.accounts.install`,
    `hidra.rbac.install`, `hidra.admin.install`, `hidra.audit.install`, `hidra.api.install`, com as
    dependências entre eles. Admin e Boundary ficam opcionais. Ainda num pacote só.

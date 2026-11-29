@@ -82,6 +82,22 @@ defmodule Hidra.CheckTest do
     assert_received {:mix, ["hidra.openapi", "--check"], []}
   end
 
+  test "sem o módulo api, a etapa openapi fica skipped mesmo com router", %{tmp_dir: tmp_dir} do
+    root = project(tmp_dir)
+
+    File.write!(
+      Path.join(root, "lib/router.ex"),
+      "defmodule R do\n  use AshJsonApi.Router, domains: []\nend\n"
+    )
+
+    result =
+      Check.run(root: root, runner: runner(%{}), only: ["openapi"], modules: [:core, :accounts])
+
+    assert %{status: "skipped", detail: detail} = Enum.find(result.steps, &(&1.name == "openapi"))
+    assert detail =~ "módulo api"
+    refute_received {:mix, ["hidra.openapi" | _], _}
+  end
+
   test "para na primeira etapa que falha", %{tmp_dir: tmp_dir} do
     runner = runner(%{"format" => {"  * lib/a.ex\n", 1}})
     result = Check.run(root: project(tmp_dir), runner: runner)

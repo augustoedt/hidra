@@ -583,11 +583,32 @@ defmodule Hidra.Rules do
     }
   ]
 
+  # Dono de cada regra (ADR 0021): `rbac/*` é do módulo rbac; as regras de rota JSON:API e do
+  # contrato são do módulo api; o resto (uso do Ash, Boundary, docs, etapas do check) é do núcleo.
+  @api_rules ~w(api/routes-in-domain api/index-paginated api/no-aggregates-in-bulk-routes
+                api/authorizer-required api/explicit-public-fields api/contract-versioned
+                check/openapi-config)
+
+  @rules Enum.map(@rules, fn rule ->
+           module =
+             cond do
+               String.starts_with?(rule.id, "rbac/") -> :rbac
+               rule.id in @api_rules -> :api
+               true -> :core
+             end
+
+           %{rule | module: module}
+         end)
+
   @by_id Map.new(@rules, &{&1.id, &1})
 
   @doc "Todas as regras, na ordem do catálogo."
   @spec all() :: [Rule.t()]
   def all, do: @rules
+
+  @doc "Regras dos módulos ligados (`Hidra.Modules.resolve/1`), na ordem do catálogo."
+  @spec for_modules([atom()]) :: [Rule.t()]
+  def for_modules(modules), do: Enum.filter(@rules, &(&1.module in modules))
 
   @doc "Busca uma regra pelo id."
   @spec fetch(String.t()) :: {:ok, Rule.t()} | :error

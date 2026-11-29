@@ -50,6 +50,7 @@ defmodule Mix.Tasks.Hidra.Check do
         only: split(opts[:only]),
         skip: split(opts[:skip]),
         ash?: Hidra.Project.ash_domains?(File.cwd!()),
+        modules: Hidra.Modules.enabled(File.cwd!()),
         boundary?: boundary_compiler?(),
         on_step: if(json?, do: fn _ -> :ok end, else: &Mix.shell().info("==> " <> &1))
       )

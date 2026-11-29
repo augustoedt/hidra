@@ -39,6 +39,8 @@ defmodule Hidra.Check do
     * `:only` / `:skip` — nomes de etapas.
     * `:ash?` — se o projeto define domains Ash (liga `codegen` e a exigência do Boundary).
     * `:boundary?` — se o `mix.exs` tem o compilador `:boundary`.
+    * `:modules` — módulos ligados no projeto (`Hidra.Modules`); padrão, todos. A etapa de um
+      módulo desligado fica `skipped` (`openapi` é do módulo `api`).
     * `:root` — diretório do projeto Elixir (padrão: o atual).
     * `:runner` — função `(args, env) -> {saída, status}` que roda `mix`; usada nos testes.
     * `:on_step` — função chamada com o nome de cada etapa antes de ela rodar.
@@ -51,6 +53,7 @@ defmodule Hidra.Check do
       files: opts[:files],
       ash?: Keyword.get(opts, :ash?, false),
       boundary?: Keyword.get(opts, :boundary?, false),
+      modules: opts[:modules] || Hidra.Modules.names(),
       root: root,
       runner: opts[:runner] || fn args, env -> mix(args, env, root) end,
       on_step: opts[:on_step] || fn _ -> :ok end
@@ -146,13 +149,15 @@ defmodule Hidra.Check do
   end
 
   defp run_step("openapi", ctx) do
-    if json_api_router?(ctx.root) do
-      case ctx.runner.(["hidra.openapi", "--check"], []) do
-        {_out, 0} -> :ok
-        {out, _} -> {:error, openapi_findings(out)}
-      end
-    else
-      {:skipped, "o projeto não tem router do AshJsonApi"}
+    cond do
+      :api not in ctx.modules ->
+        {:skipped, "o módulo api não está ligado (config :hidra, :modules)"}
+
+      json_api_router?(ctx.root) ->
+        openapi_check(ctx)
+
+      true ->
+        {:skipped, "o projeto não tem router do AshJsonApi"}
     end
   end
 
@@ -170,6 +175,13 @@ defmodule Hidra.Check do
       {:skipped, "as verificações do front entram na fase 5"}
     else
       {:skipped, "o monorepo não tem web/"}
+    end
+  end
+
+  defp openapi_check(ctx) do
+    case ctx.runner.(["hidra.openapi", "--check"], []) do
+      {_out, 0} -> :ok
+      {out, _} -> {:error, openapi_findings(out)}
     end
   end
 

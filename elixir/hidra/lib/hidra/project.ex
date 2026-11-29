@@ -20,6 +20,19 @@ defmodule Hidra.Project do
     end
   end
 
+  @doc "Config de `:hidra` no `config/config.exs` do projeto em `root` (ou `[]`)."
+  @spec hidra_config(String.t()) :: keyword()
+  def hidra_config(root) do
+    path = Path.join(root, "config/config.exs")
+
+    with true <- File.regular?(path),
+         {:ok, config} <- read(path) do
+      Keyword.get(config, :hidra, [])
+    else
+      _ -> []
+    end
+  end
+
   defp read(path) do
     {:ok, Config.Reader.read!(path, env: :dev, target: :host)}
   rescue

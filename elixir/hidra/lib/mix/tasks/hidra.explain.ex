@@ -5,7 +5,8 @@ defmodule Mix.Tasks.Hidra.Explain do
   Imprime a explicação completa de uma regra. Funciona offline.
 
       mix hidra.explain ash/no-ash-in-web
-      mix hidra.explain --list
+      mix hidra.explain --list          # regras dos módulos ligados no projeto
+      mix hidra.explain --list --all    # todas as regras, com o módulo de cada uma
       mix hidra.explain ash/no-ash-in-web --format json
 
   Id desconhecido sai com código `1` e sugere ids parecidos.
@@ -16,7 +17,7 @@ defmodule Mix.Tasks.Hidra.Explain do
   alias Hidra.Rule
 
   @requirements []
-  @switches [list: :boolean, format: :string]
+  @switches [list: :boolean, all: :boolean, format: :string]
 
   @impl Mix.Task
   def run(argv) do
@@ -24,20 +25,30 @@ defmodule Mix.Tasks.Hidra.Explain do
     json? = opts[:format] == "json"
 
     cond do
-      opts[:list] -> list(json?)
+      opts[:list] -> list(rules(opts[:all]), json?)
       match?([_], args) -> explain(hd(args), json?)
       true -> Mix.raise("uso: mix hidra.explain <regra> | --list")
     end
   end
 
-  defp list(true) do
-    IO.puts(JSON.encode!(Enum.map(Hidra.Rules.all(), &%{"id" => &1.id, "message" => &1.message})))
+  # Sem `--all`, só as regras dos módulos ligados (`config :hidra, :modules`, ADR 0021).
+  defp rules(true), do: Hidra.Rules.all()
+  defp rules(_all), do: Hidra.Rules.for_modules(Hidra.Modules.enabled(File.cwd!()))
+
+  defp list(rules, true) do
+    IO.puts(
+      JSON.encode!(
+        Enum.map(rules, &%{"id" => &1.id, "message" => &1.message, "module" => &1.module})
+      )
+    )
   end
 
-  defp list(false) do
+  defp list(rules, false) do
     Enum.each(
-      Hidra.Rules.all(),
-      &Mix.shell().info("#{String.pad_trailing(&1.id, 32)} #{&1.message}")
+      rules,
+      &Mix.shell().info(
+        "#{String.pad_trailing(&1.id, 32)} #{String.pad_trailing(to_string(&1.module), 6)} #{&1.message}"
+      )
     )
   end
 

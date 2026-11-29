@@ -17,7 +17,7 @@
     (`boundary/forbidden-reference`, `check/boundary-config`) e `refs` em cada regra
     ([ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md)).
   - O catálogo único fica em `Hidra.Rules`; regras para agentes em `usage-rules.md` e `usage-rules/regras.md`.
-  - Testes: 146, incluindo três módulos de integração (`mix test --include integration`, cerca de 5 min);
+  - Testes: 162, incluindo três módulos de integração (`mix test --include integration`, cerca de 5 min);
     o pacote passa no próprio `hidra.check`.
   - Instalação: dependência git para todos os ambientes, mais Boundary ([README do pacote](../../elixir/hidra/README.md)).
 - Decisão de 2026-11-27 (guias Actors & Authorization e Policies), revista no mesmo dia: o `authorize :always` saiu, ficaram o ator de sistema e o bypass ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)); `error_message` nas policies geradas; armadilha do cálculo `profile` no ADR 0015; testes do admin esperam `NotFound` em leitura.
@@ -66,7 +66,7 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 ## Próximo passo
 
 1. Fase 4b: modularização ([plano](../plans/modularizacao.md), [ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)):
-   núcleo de lint e módulos opcionais escolhidos no `hidra.new --with`.
+   etapa 1 (regras por módulo) concluída; próxima, a etapa 2 (instaladores por módulo).
 2. Fase 5: front SvelteKit, já como módulo.
 3. Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
 
@@ -81,6 +81,8 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 
 ## Armadilhas conhecidas
 
+- O Credo (`TagTODO`) lê "Todos ..." no começo de um `@doc` ou comentário como tag TODO: em
+  português, comece a frase de outro jeito.
 - O gerador do Phoenix deixa `api/.git` vazio mesmo com `--no-git`; o `hidra.new` o apaga antes do
   git da raiz. A porta 5432 costuma estar ocupada na máquina: use `--db-port`.
 - O Igniter não acrescenta dependência num `defp deps, do: [...]` de uma linha; fixtures de teste
