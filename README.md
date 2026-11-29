@@ -4,9 +4,15 @@ Framework para padronizar aplicações fullstack **Phoenix + Ash** com frontend 
 Uma CLI gera o projeto a partir de templates configuráveis. Um conjunto de regras (lint,
 verifiers Spark e checagens de CI) mantém o código dentro do padrão depois da geração.
 
-> **Status:** fases 1 e 2 implementadas: `mix hidra.check`, `mix hidra.explain`, o hook de
-> agente, os Credo checks, a extensão `Hidra.Domain` com as regras de API e o Boundary, em
-> [`elixir/hidra`](elixir/hidra/README.md). As fases seguintes estão no [roadmap](docs/plans/roadmap.md).
+> **Status:** fases 1 a 4 implementadas (backend): `mix hidra.new` (archive em
+> [`elixir/hidra_new`](elixir/hidra_new)), contas e perfis de acesso com RBAC, admin LiveView,
+> geradores, auditoria, Boundary e `mix hidra.check`, em [`elixir/hidra`](elixir/hidra/README.md).
+> O front SvelteKit é a fase 5 ([roadmap](docs/plans/roadmap.md)).
+
+```bash
+mix archive.install git https://github.com/augustoedt/hidra.git sparse elixir/hidra_new
+mix hidra.new meu_app            # monorepo com api/, Postgres pelo docker compose
+```
 
 ## Por que existe
 

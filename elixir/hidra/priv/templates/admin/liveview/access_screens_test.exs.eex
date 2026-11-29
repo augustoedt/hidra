@@ -5,13 +5,15 @@ defmodule <%= @web %>.Admin.AccessScreensTest do
 
   import Phoenix.LiveViewTest
 
-  alias <%= @app %>.Access.Role
+  alias AshAuthentication.Plug.Helpers
+
+  alias <%= @app %>.Access.{Role, Seeds}
   alias <%= @app %>.Accounts.User
 
   @password "senha-forte-123"
 
   setup do
-    :ok = <%= @app %>.Access.Seeds.run()
+    :ok = Seeds.run()
     :ok
   end
 
@@ -43,7 +45,7 @@ defmodule <%= @web %>.Admin.AccessScreensTest do
 
     conn
     |> Phoenix.ConnTest.init_test_session(%{})
-    |> AshAuthentication.Plug.Helpers.store_in_session(user)
+    |> Helpers.store_in_session(user)
   end
 
   describe "papéis" do

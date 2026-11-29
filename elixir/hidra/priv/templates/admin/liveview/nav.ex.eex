@@ -9,7 +9,7 @@ defmodule <%= @web %>.Admin.Nav do
     %{label: "Painel", path: "/admin", permission: :admin_access, group: nil}
   ]
 
-  @doc "Todos os itens, na ordem do menu."
+  @doc "Itens do menu, na ordem."
   def items, do: @items
 
   @doc "Itens que o usuário pode ver."

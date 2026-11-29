@@ -1,0 +1,64 @@
+defmodule Mix.Tasks.Hidra.New do
+  @shortdoc "Cria um projeto Hidra (monorepo com api/)"
+
+  @moduledoc """
+  Cria um projeto Hidra: monorepo com o backend Phoenix, Ash e Hidra em `api/`.
+
+      mix hidra.new meu_app
+      mix hidra.new meu_app --realms backoffice,product --auth password,google --db-port 5433
+      mix hidra.new meu_app --no-setup            # sem subir o Postgres nem rodar o check
+
+  Faz, sem perguntas: a raiz (`AGENTS.md`, `README.md`, `docs/`, `docker-compose.yml`); o
+  `api/` pelo `igniter.new` com `phx.new` e as dependências do Ash; o `hidra.install` (contas,
+  perfis de acesso, permissões, admin LiveView, Boundary); a migração inicial; o repositório git.
+  Com setup (padrão), sobe o Postgres pelo `docker compose`, roda `mix ash.setup` e o
+  `mix hidra.check`.
+
+  Opções: `--app` (nome OTP; padrão, o nome do diretório), `--realms` (padrão
+  `backoffice,product`), `--auth` (padrão `password`), `--db-port` (padrão 5432), `--hidra-path`
+  (usa um checkout local do Hidra em vez do GitHub), `--no-setup`.
+
+  Termina com uma linha JSON: `{"ok":true,"path":...,"steps":[...],"next":[...]}` ou, no erro,
+  `{"ok":false,"step":...,"output":...}` e status 1.
+  """
+
+  use Mix.Task
+
+  @switches [
+    app: :string,
+    realms: :string,
+    auth: :string,
+    db_port: :integer,
+    hidra_path: :string,
+    setup: :boolean
+  ]
+
+  @impl Mix.Task
+  def run(argv) do
+    case OptionParser.parse(argv, strict: @switches) do
+      {parsed, [name], []} ->
+        name |> HidraNew.options(parsed) |> HidraNew.run() |> report()
+
+      {_parsed, _args, [{flag, _} | _]} ->
+        fail("opção desconhecida: #{flag}", "use mix help hidra.new")
+
+      _ ->
+        fail("informe o nome do projeto", "mix hidra.new meu_app")
+    end
+  end
+
+  defp report({:ok, summary}), do: Mix.shell().info(json(summary))
+
+  defp report({:error, step, output}) do
+    Mix.shell().error(json(%{ok: false, step: step, output: output}))
+    exit({:shutdown, 1})
+  end
+
+  defp fail(message, fix) do
+    Mix.shell().error(json(%{ok: false, step: "argumentos", output: message, fix: fix}))
+    exit({:shutdown, 1})
+  end
+
+  # O archive não tem dependências: JSON pelo módulo nativo do Elixir 1.18.
+  defp json(term), do: JSON.encode!(term)
+end

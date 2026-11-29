@@ -52,7 +52,10 @@ parte 4 em andamento: shell do admin LiveView (`mix hidra.admin.install`,
 (`mix hidra.gen.audit`, histórico no detalhe). Parte 4 concluída.
 Ajustes de nomes (2026-11-28): realms `backoffice` e `product` e termos do admin
 ([ADR 0019](../decisions/0019-nomes-de-realms-e-termos-do-admin.md)).
-Parte 5a concluída: o `hidra.install` liga o Boundary (`mix hidra.boundary.install`, ADR 0013).
+Parte 5 concluída: o `hidra.install` liga o Boundary (`mix hidra.boundary.install`, ADR 0013) e
+o `mix hidra.new` (archive `elixir/hidra_new`) cria o monorepo com `api/`, que nasce passando no
+`hidra.check` com Postgres ([ADR 0020](../decisions/0020-hidra-new-e-codigo-gerado-no-credo-estrito.md)).
+**Fase 4 concluída.**
 Multitenancy (2b) ainda sem teste: o `Scope` repassa `current_tenant`, mas nada o preenche.
 
 Fase 3 (usuários e permissões) concluída: `Hidra.Dsl.Permissions` com transformer de
@@ -61,8 +64,9 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 
 ## Próximo passo
 
-1. Fase 4, parte 5b: `hidra.new` (monorepo com `api/`; o `web/` entra na fase 5).
-3. Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
+1. Fase 5: front SvelteKit (`web/` no monorepo, `--front svelte` no `hidra.new`, hey-api ou
+   `ash_typescript`, regras `front/*`).
+2. Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
 
 ## Questões em aberto
 
@@ -75,6 +79,8 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 
 ## Armadilhas conhecidas
 
+- O gerador do Phoenix deixa `api/.git` vazio mesmo com `--no-git`; o `hidra.new` o apaga antes do
+  git da raiz. A porta 5432 costuma estar ocupada na máquina: use `--db-port`.
 - O Igniter não acrescenta dependência num `defp deps, do: [...]` de uma linha; fixtures de teste
   declaram `deps` em várias linhas, como o `mix new` e o `phx.new`.
 - `changes` do AshPaperTrail tem chaves átomo no ETS e texto no Postgres; o atributo sensível

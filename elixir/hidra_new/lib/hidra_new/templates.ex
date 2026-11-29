@@ -1,0 +1,120 @@
+defmodule HidraNew.Templates do
+  @moduledoc "Arquivos da raiz do monorepo gerado pelo `mix hidra.new`."
+
+  @doc "Lista de `{caminho relativo, conteúdo}`."
+  @spec root(map()) :: [{String.t(), String.t()}]
+  def root(opts) do
+    [
+      {"AGENTS.md", agents(opts)},
+      {"README.md", readme(opts)},
+      {"docs/README.md", docs_index(opts)},
+      {"docs/checkpoints/project-state.md", checkpoint(opts)},
+      {"docs/decisions/README.md",
+       "# Decisões\n\nUm arquivo por decisão (ADR): data, contexto, decisão, consequências e como verificar.\n"},
+      {"docker-compose.yml", compose(opts)},
+      {".gitignore", "/api/_build/\n/api/deps/\n.DS_Store\n"}
+    ]
+  end
+
+  defp agents(opts) do
+    """
+    # #{opts.name}
+
+    Projeto criado pelo `mix hidra.new` (Phoenix, Ash e Hidra). Backend em `api/`.
+
+    Antes de mexer: leia `docs/README.md` e `docs/checkpoints/project-state.md`.
+
+    ## Como trabalhar
+
+    - Código novo nasce dos geradores, não à mão: `cd api && mix hidra.gen --list --format json`.
+      Vários de uma vez: um plano JSON e `mix hidra.plan apply plano.json --yes`.
+    - Toda action declara quem pode chamá-la no bloco `permissions` (permissão do catálogo,
+      `public`, `own` ou `internal`).
+    - A web chama só a code interface dos domains (o Boundary barra resource e `Repo` na web).
+    - Antes de terminar: `cd api && mix hidra.check --format json`. Um achado diz a regra, o motivo
+      e como corrigir; `mix hidra.explain <regra>` dá o texto completo.
+    - Regras do Hidra para agentes: `api/deps/hidra/usage-rules/regras.md`.
+    """
+  end
+
+  defp readme(opts) do
+    """
+    # #{opts.name}
+
+    Monorepo: `api/` (Phoenix, Ash e Hidra).
+
+    ## Rodar
+
+    ```bash
+    docker compose up -d --wait      # Postgres na porta #{opts.db_port}
+    cd api
+    mix ash.setup
+    mix phx.server                   # http://localhost:4000, admin em /admin
+    ```
+
+    O primeiro dono do sistema: registre a conta em `/register` e dê a ela o perfil de acesso
+    `owner` do realm `backoffice` pelo console (`iex -S mix`), com o ator de sistema do Hidra.
+
+    ## Verificar
+
+    ```bash
+    cd api && mix hidra.check
+    ```
+    """
+  end
+
+  defp docs_index(opts) do
+    """
+    # Documentação de #{opts.name}
+
+    ## Como navegar
+
+    Comece por [checkpoints/project-state.md](checkpoints/project-state.md).
+
+    ## Pastas
+
+    - `checkpoints/`: [project-state.md](checkpoints/project-state.md), o estado atual do projeto.
+    - `decisions/`: decisões (ADRs), uma por arquivo ([índice](decisions/README.md)).
+    """
+  end
+
+  defp checkpoint(opts) do
+    """
+    # Estado do projeto
+
+    ## Onde estamos
+
+    Projeto criado pelo `mix hidra.new`: contas (realms #{opts.realms}), perfis de acesso,
+    permissões, admin LiveView em `/admin` e Boundary ligados.
+
+    ## Próximo passo
+
+    1. Configurar o envio de email: os senders do AshAuthentication
+       (`api/lib/*/accounts/user/senders/`) só registram no log; procure "Pendente".
+    2. Criar o primeiro domain e resources com `mix hidra.gen.resource`.
+    """
+  end
+
+  defp compose(opts) do
+    """
+    services:
+      postgres:
+        image: postgres:16
+        environment:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - "#{opts.db_port}:5432"
+        healthcheck:
+          test: ["CMD-SHELL", "pg_isready -U postgres"]
+          interval: 2s
+          timeout: 5s
+          retries: 15
+        volumes:
+          - pgdata:/var/lib/postgresql/data
+
+    volumes:
+      pgdata:
+    """
+  end
+end

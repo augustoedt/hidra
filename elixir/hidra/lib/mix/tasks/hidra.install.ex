@@ -673,11 +673,12 @@ if Code.ensure_loaded?(Igniter) do
         require Ash.Query
 
         alias Hidra.Access
+        alias #{seeds}
 
         @system Access.system_actor()
 
         setup do
-          :ok = #{seeds}.run()
+          :ok = Seeds.run()
           :ok
         end
 

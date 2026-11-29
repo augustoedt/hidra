@@ -7,6 +7,10 @@ mix archive.install git https://…/hidra.git sparse elixir/hidra_new   # uma ve
 mix hidra.new meu_app --admin liveview --realms backoffice,product --front svelte
 ```
 
+Estado (2026-11-28): `mix hidra.new` implementado no archive `elixir/hidra_new`, por enquanto
+só com `api/` (o `web/` entra na fase 5). Opções, ordem dos passos e o ajuste do código gerado:
+[ADR 0020](../decisions/0020-hidra-new-e-codigo-gerado-no-credo-estrito.md).
+
 O app gerado é **sempre um monorepo**: um repositório com o backend em `api/` e o front em `web/`
 ([ADR 0007](../decisions/0007-app-gerado-sempre-em-monorepo.md)). Não existe opção para gerar
 repositórios separados.
