@@ -2,7 +2,7 @@
 
 ## Resumo
 
-- **Status:** em andamento; etapa 1 concluída em 2026-11-29.
+- **Status:** em andamento; etapas 1 e 2 concluídas em 2026-11-29.
 - **Decidido por:** [ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md).
 - **Objetivo:** um núcleo de lint e módulos opcionais (`hidra_accounts`, `hidra_rbac`,
   `hidra_admin`, `hidra_tenant`, `hidra_api`, `hidra_audit`), escolhidos no `mix hidra.new`. O
@@ -44,6 +44,13 @@ Detalhes abaixo, só para quem vai executar o plano.
 2. **Instaladores por módulo.** O `hidra.install` vira a composição de `hidra.accounts.install`,
    `hidra.rbac.install`, `hidra.admin.install`, `hidra.audit.install`, `hidra.api.install`, com as
    dependências entre eles. Admin e Boundary ficam opcionais. Ainda num pacote só.
+   Feito (2026-11-29): `hidra.install --with accounts,rbac,admin,...` (sem a opção, o de antes:
+   accounts e rbac, mais admin, api e audit quando o projeto já tem o que eles precisam), grava
+   `config :hidra, modules`; `hidra.accounts.install` e `hidra.rbac.install`. No accounts sem rbac,
+   o bloco `account` não tem papel (`role_resource` ficou opcional; `default_role` sem ele é erro
+   de DSL) e os perfis usam policies Ash (o dono e o ator de sistema). O Boundary exporta só o que
+   existe. Validado num projeto real com `--with accounts`. O Boundary continua sempre ligado (é
+   do núcleo); torná-lo opcional fica para o `hidra.new --with`.
 3. **`hidra.new --with`.** O `hidra.new` recebe a lista de módulos e resolve as dependências. Testes
    de integração para `accounts,api`, `accounts,rbac,admin,audit` e o conjunto completo.
 4. **Pacotes separados.** Cada módulo vai para `elixir/hidra_<módulo>` com o próprio `mix.exs`,

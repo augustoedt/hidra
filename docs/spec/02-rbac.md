@@ -164,6 +164,12 @@ Implementado em 2026-11-27 (`mix hidra.install --realms backoffice,product --aut
 Rodar de novo não muda nada. Ficam para depois: a tela de papéis ([08](08-admin.md), fase 4), a
 auditoria com AshPaperTrail (junto com a aba de histórico do admin) e o Boundary do projeto
 existente (o `hidra.new` da fase 4 gera; o `hidra.check` pede com `check/boundary-config`).
+Contas sem RBAC ([ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)):
+`mix hidra.install --with accounts` gera o `User` com realm, status e perfis, sem papel. O
+`role_resource` do bloco `account` é opcional; sem ele não há `belongs_to :role`, `assign_role` nem
+papel padrão. Os perfis usam policies Ash: o dono lê e edita o próprio perfil, e o ator de sistema
+passa. `mix hidra.rbac.install` acrescenta o papel e as permissões depois.
+
 A chave do papel (`key`) é texto com `^[a-z][a-z0-9_]*$`, não átomo: papel criado pela tela tem
 chave nova, e átomo vindo de entrada do usuário não é coletado pela VM. Ler papéis exige
 `users_read` ou `roles_manage` (a tela de contas mostra e atribui papéis); criar, editar e excluir

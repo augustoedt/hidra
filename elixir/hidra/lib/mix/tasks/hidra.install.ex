@@ -53,7 +53,7 @@ if Code.ensure_loaded?(Igniter) do
     def info(_argv, _parent) do
       %Igniter.Mix.Task.Info{
         group: :hidra,
-        schema: [realms: :csv, auth: :csv, yes: :boolean],
+        schema: [realms: :csv, auth: :csv, with: :csv, yes: :boolean],
         composes: [
           "ash_authentication.install",
           "ash.gen.domain",
@@ -73,9 +73,12 @@ if Code.ensure_loaded?(Igniter) do
 
       auth = option(igniter, :auth, ["password"])
 
-      case Enum.reject(auth, &(&1 in @supported_auth)) do
-        [] ->
-          install(igniter, realms, auth)
+      with {:ok, modules, explicit?} <- modules(igniter),
+           [] <- Enum.reject(auth, &(&1 in @supported_auth)) do
+        install(igniter, realms, auth, modules, explicit?)
+      else
+        {:error, message} ->
+          Igniter.add_issue(igniter, message)
 
         ["apple" | _] ->
           Igniter.add_issue(
@@ -92,6 +95,56 @@ if Code.ensure_loaded?(Igniter) do
       end
     end
 
+    # `--with accounts,rbac,admin` (ADR 0021). Sem a opção: contas e RBAC, mais admin, api e
+    # audit quando o projeto já tem o que eles precisam (o comportamento de antes da opção).
+    defp modules(igniter) do
+      case option(igniter, :with, nil) do
+        nil ->
+          {:ok, declared_modules(igniter) || default_modules(igniter), false}
+
+        names ->
+          case names |> Enum.map(&String.to_atom/1) |> Hidra.Modules.resolve() do
+            {:ok, modules} ->
+              {:ok, modules, true}
+
+            {:error, unknown} ->
+              {:error,
+               "--with não conhece #{Enum.map_join(unknown, ", ", &to_string/1)}. Módulos: " <>
+                 Enum.map_join(Hidra.Modules.names() -- [:core], ", ", &to_string/1) <> "."}
+          end
+      end
+    end
+
+    # Projeto que já declara `config :hidra, modules` reinstala o que declarou: rodar de novo sem
+    # `--with` não acrescenta módulo por ter achado uma dependência nova.
+    defp declared_modules(igniter) do
+      igniter = Igniter.include_existing_file(igniter, "config/config.exs")
+
+      with {:ok, source} <- Rewrite.source(igniter.rewrite, "config/config.exs"),
+           [_, list] <-
+             Regex.run(
+               ~r/config\(?\s*:hidra,[^\n]*(?:\n\s+[^\n]*)*?modules:\s*\[([^\]]*)\]/,
+               Rewrite.Source.get(source, :content)
+             ),
+           names =
+             Regex.scan(~r/:(\w+)/, list) |> Enum.map(fn [_, name] -> String.to_atom(name) end),
+           {:ok, modules} <- Hidra.Modules.resolve(names) do
+        modules
+      else
+        _ -> nil
+      end
+    end
+
+    defp default_modules(igniter) do
+      {admin?, _igniter} =
+        ProjectModule.module_exists(igniter, Phoenix.web_module_name(igniter, "LiveUserAuth"))
+
+      [:core, :accounts, :rbac] ++
+        if(admin?, do: [:admin], else: []) ++
+        if(Deps.has_dep?(igniter, :ash_json_api), do: [:api], else: []) ++
+        if(Deps.has_dep?(igniter, :ash_paper_trail), do: [:audit], else: [])
+    end
+
     defp option(igniter, key, default) do
       case igniter.args.options[key] do
         value when value in [nil, []] -> default
@@ -99,28 +152,67 @@ if Code.ensure_loaded?(Igniter) do
       end
     end
 
-    defp install(igniter, realms, auth) do
+    defp install(igniter, realms, auth, modules, explicit?) do
       app = Igniter.Project.Application.app_name(igniter)
-      ctx = context(igniter, app, realms)
+      ctx = igniter |> context(app, realms) |> Map.put(:rbac?, :rbac in modules)
 
       igniter
-      |> configure(ctx)
-      |> install_access(ctx)
-      |> create_scope(ctx)
-      |> install_accounts(ctx, auth)
-      |> add_interfaces(ctx)
-      |> wire_router(ctx)
-      |> create_access_test(ctx, "password" in auth)
-      |> maybe_admin()
+      |> configure_core()
+      |> then(&if(:accounts in modules, do: accounts(&1, ctx, auth), else: &1))
+      |> then(&if(:rbac in modules, do: rbac(&1, ctx, "password" in auth), else: &1))
+      |> then(&if(:admin in modules, do: maybe_admin(&1, explicit?), else: &1))
       |> Igniter.compose_task("hidra.boundary.install", [])
+      |> configure_modules(modules)
       |> Igniter.add_notice("""
-      Hidra: contas e RBAC instalados. Próximos passos:
+      Hidra: módulos #{Enum.map_join(modules -- [:core], ", ", &to_string/1)} instalados. Próximos passos:
         1. mix ash.codegen add_hidra_accounts && mix ash.migrate
-        2. #{inspect(ctx.access)}.Seeds.run() (papéis built-in)
+        2. #{if :rbac in modules, do: "#{inspect(ctx.access)}.Seeds.run() (papéis built-in)", else: "crie as contas pelo fluxo de autenticação"}
         3. mix hidra.check --format json
            O Boundary já foi ligado (hidra.boundary.install): rode `mix deps.get` se o boundary
            acabou de entrar no mix.exs.
       """)
+    end
+
+    @doc false
+    # Módulo accounts: realms, Scope, contas pelo AshAuthentication, perfis e a code interface
+    # das contas. `hidra.accounts.install` chama esta função.
+    def accounts(igniter, ctx, auth) do
+      igniter
+      |> Config.configure_new("config.exs", :hidra, [:realms], ctx.realms)
+      |> create_scope(ctx)
+      |> install_accounts(ctx, auth)
+      |> add_account_interfaces(ctx)
+    end
+
+    @doc false
+    # Módulo rbac: catálogo, papéis, permissões no User, plug e testes de acesso.
+    # `hidra.rbac.install` chama esta função.
+    def rbac(igniter, ctx, password?) do
+      igniter
+      |> configure_rbac(ctx)
+      |> install_access(ctx)
+      |> Igniter.compose_task("ash.extend", [inspect(ctx.user), "Hidra.Dsl.Permissions"])
+      |> add_role_to_account(ctx)
+      |> add_permissions_block(ctx)
+      |> add_role_interfaces(ctx)
+      |> wire_router(ctx)
+      |> create_access_test(ctx, password?)
+    end
+
+    @doc false
+    def context_for(igniter, realms, modules) do
+      app = Igniter.Project.Application.app_name(igniter)
+      igniter |> context(app, realms) |> Map.put(:rbac?, :rbac in modules)
+    end
+
+    @doc false
+    # Acrescenta os módulos a `config :hidra, :modules`, sem tirar os que já estão.
+    def configure_modules(igniter, modules) do
+      Enum.reduce(modules -- [:core], igniter, fn module, igniter ->
+        Config.configure(igniter, "config.exs", :hidra, [:modules], [module],
+          updater: &Igniter.Code.List.append_new_to_list(&1, module)
+        )
+      end)
     end
 
     defp context(igniter, app, realms) do
@@ -140,7 +232,23 @@ if Code.ensure_loaded?(Igniter) do
 
     # -- config -----------------------------------------------------------------------------
 
-    defp configure(igniter, ctx) do
+    # Núcleo: formatter, Credo e as configs do Ash que valem para qualquer projeto.
+    defp configure_core(igniter) do
+      igniter
+      |> Config.configure_new(
+        "config.exs",
+        :ash,
+        [:default_string_length_count],
+        :codepoints
+      )
+      # Senha e token não aparecem em mensagens de erro (guia Backwards Compatibility Config).
+      |> Config.configure_new("config.exs", :ash, [:redact_sensitive_values_in_errors?], true)
+      |> Formatter.import_dep(:hidra)
+      |> credo_config()
+    end
+
+    # RBAC: catálogo, base resource com policies e leitura negada como lista vazia.
+    defp configure_rbac(igniter, ctx) do
       igniter
       |> Config.configure_new(
         "config.exs",
@@ -148,7 +256,6 @@ if Code.ensure_loaded?(Igniter) do
         [:permission_catalog],
         Module.concat(ctx.access, Permission)
       )
-      |> Config.configure_new("config.exs", :hidra, [:realms], ctx.realms)
       |> Config.configure(
         "config.exs",
         ctx.app,
@@ -162,16 +269,6 @@ if Code.ensure_loaded?(Igniter) do
         [:policies, :no_filter_static_forbidden_reads?],
         false
       )
-      |> Config.configure_new(
-        "config.exs",
-        :ash,
-        [:default_string_length_count],
-        :codepoints
-      )
-      # Senha e token não aparecem em mensagens de erro (guia Backwards Compatibility Config).
-      |> Config.configure_new("config.exs", :ash, [:redact_sensitive_values_in_errors?], true)
-      |> Formatter.import_dep(:hidra)
-      |> credo_config()
     end
 
     defp credo_config(igniter) do
@@ -216,7 +313,7 @@ if Code.ensure_loaded?(Igniter) do
     end
 
     # Code interface que as telas do admin (papéis e contas) chamam.
-    defp add_interfaces(igniter, ctx) do
+    defp add_role_interfaces(igniter, ctx) do
       role = Module.concat(ctx.access, Role)
 
       [
@@ -225,12 +322,22 @@ if Code.ensure_loaded?(Igniter) do
         {ctx.access, role, :create_role, "define :create_role, action: :create"},
         {ctx.access, role, :update_role, "define :update_role, action: :update"},
         {ctx.access, role, :destroy_role, "define :destroy_role, action: :destroy"},
-        {ctx.accounts, ctx.user, :list_users, "define :list_users, action: :read"},
-        {ctx.accounts, ctx.user, :get_user, "define :get_user, action: :read, get_by: [:id]"},
         {ctx.accounts, ctx.user, :assign_user_role,
          "define :assign_user_role, action: :assign_role, args: [:role_id]"}
       ]
-      |> Enum.reduce(igniter, fn {domain, resource, name, code}, igniter ->
+      |> add_defines(igniter)
+    end
+
+    defp add_account_interfaces(igniter, ctx) do
+      [
+        {ctx.accounts, ctx.user, :list_users, "define :list_users, action: :read"},
+        {ctx.accounts, ctx.user, :get_user, "define :get_user, action: :read, get_by: [:id]"}
+      ]
+      |> add_defines(igniter)
+    end
+
+    defp add_defines(defines, igniter) do
+      Enum.reduce(defines, igniter, fn {domain, resource, name, code}, igniter ->
         Hidra.Gen.Igniter.add_define(igniter, domain, resource, name, code)
       end)
     end
@@ -389,13 +496,9 @@ if Code.ensure_loaded?(Igniter) do
       |> Igniter.compose_task("ash.extend", [inspect(ctx.accounts), "Hidra.Domain"])
       |> maybe_google(ctx, "google" in auth, "password" in auth)
       |> create_profiles(ctx)
-      |> Igniter.compose_task("ash.extend", [
-        inspect(ctx.user),
-        "Hidra.Dsl.Account,Hidra.Dsl.Permissions"
-      ])
+      |> Igniter.compose_task("ash.extend", [inspect(ctx.user), "Hidra.Dsl.Account"])
       |> add_account_block(ctx)
       |> add_signup_changes(ctx)
-      |> add_permissions_block(ctx)
     end
 
     # Google (ADR 0017): estratégia, `UserIdentity` (vínculo por iss/sub), `register_with_google`
@@ -512,7 +615,7 @@ if Code.ensure_loaded?(Igniter) do
           module,
           """
           @moduledoc "Perfil das contas do realm #{realm}: os campos próprios deste tipo de conta."
-          use Hidra.Resource,
+          #{profile_use(ctx)}
             domain: #{inspect(ctx.accounts)}#{data_layer(ctx, "#{realm}_profiles")}
 
           attributes do
@@ -535,16 +638,41 @@ if Code.ensure_loaded?(Igniter) do
             end
           end
 
-          permissions do
-            realm #{inspect(realm)}
-            action :read, :users_read
-            action [:create, :update], :users_manage
-            own [:read, :update], via: :user
-          end
+          #{profile_access(ctx, realm)}
           """,
           ctx.accounts
         )
       end)
+    end
+
+    # Com rbac, o perfil usa o bloco `permissions`; sem ele, policies Ash comuns: o dono lê e
+    # edita o próprio perfil, e o ator de sistema (que cria o perfil no cadastro) passa.
+    defp profile_use(%{rbac?: true}), do: "use Hidra.Resource,"
+    defp profile_use(_ctx), do: "use Ash.Resource,\n  authorizers: [Ash.Policy.Authorizer],"
+
+    defp profile_access(%{rbac?: true}, realm) do
+      """
+      permissions do
+        realm #{inspect(realm)}
+        action :read, :users_read
+        action [:create, :update], :users_manage
+        own [:read, :update], via: :user
+      end
+      """
+    end
+
+    defp profile_access(_ctx, _realm) do
+      """
+      policies do
+        bypass actor_attribute_equals(:system?, true) do
+          authorize_if always()
+        end
+
+        policy always() do
+          authorize_if relates_to_actor_via(:user)
+        end
+      end
+      """
     end
 
     defp add_account_block(igniter, ctx) do
@@ -553,11 +681,19 @@ if Code.ensure_loaded?(Igniter) do
           "profile #{inspect(realm)}, #{inspect(profile_module(ctx, realm))}"
         end)
 
-      add_block_once(igniter, ctx.user, :account, """
-      role_resource #{inspect(Module.concat(ctx.access, Role))}
-      default_role :member
-      #{profiles}
-      """)
+      add_block_once(igniter, ctx.user, :account, profiles)
+    end
+
+    # O papel entra no bloco `account` só com o módulo rbac.
+    defp add_role_to_account(igniter, ctx) do
+      if module_source(igniter, ctx.user) =~ "role_resource" do
+        igniter
+      else
+        Ash.Resource.Igniter.add_block(igniter, ctx.user, :account, """
+        role_resource #{inspect(Module.concat(ctx.access, Role))}
+        default_role :member
+        """)
+      end
     end
 
     # O auto-cadastro (senha e Google) cria a conta no realm `product`, com o perfil vazio do realm
@@ -759,19 +895,18 @@ if Code.ensure_loaded?(Igniter) do
     # Liga o `Hidra.Access.Plug` nas pipelines `:browser` e `:api` do router, sem prompt: com mais
     # de um router, só avisa o que ligar (spec 06: nada interativo).
     # O admin LiveView entra quando o projeto tem Phoenix e o login do AshAuthentication.Phoenix.
-    defp maybe_admin(igniter) do
+    # Pedido com `--with admin`, a falta do AshAuthentication.Phoenix é erro; sem `--with`, aviso.
+    defp maybe_admin(igniter, explicit?) do
       live_user_auth = Phoenix.web_module_name(igniter, "LiveUserAuth")
 
-      case ProjectModule.module_exists(igniter, live_user_auth) do
-        {true, igniter} ->
-          Igniter.compose_task(igniter, "hidra.admin.install", [])
+      message =
+        "o admin LiveView precisa de #{inspect(live_user_auth)}. Rode " <>
+          "`mix igniter.install ash_authentication_phoenix` e depois `mix hidra.admin.install --yes`."
 
-        {false, igniter} ->
-          Igniter.add_notice(
-            igniter,
-            "Hidra: o admin LiveView não foi gerado (falta #{inspect(live_user_auth)}). " <>
-              "Rode `mix igniter.install ash_authentication_phoenix` e depois `mix hidra.admin.install --yes`."
-          )
+      case ProjectModule.module_exists(igniter, live_user_auth) do
+        {true, igniter} -> Igniter.compose_task(igniter, "hidra.admin.install", [])
+        {false, igniter} when explicit? -> Igniter.add_issue(igniter, "Hidra: " <> message)
+        {false, igniter} -> Igniter.add_notice(igniter, "Hidra: " <> message)
       end
     end
 

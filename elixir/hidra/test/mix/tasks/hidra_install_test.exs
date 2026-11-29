@@ -171,4 +171,72 @@ defmodule Mix.Tasks.Hidra.InstallTest do
   defp created_paths(igniter) do
     igniter.rewrite |> Rewrite.sources() |> Enum.map(& &1.path)
   end
+
+  describe "--with (módulos, ADR 0021)" do
+    test "só accounts: contas e perfis com policies Ash, sem papéis nem permissões" do
+      igniter = install(["--with", "accounts", "--yes"])
+      assert igniter.issues == []
+
+      refute Enum.any?(
+               Rewrite.sources(igniter.rewrite),
+               &String.starts_with?(&1.path, "lib/test/access")
+             )
+
+      user = content(igniter, "lib/test/accounts/user.ex")
+      assert user =~ "Hidra.Dsl.Account"
+      refute user =~ "Hidra.Dsl.Permissions"
+      refute user =~ "role_resource"
+
+      profile = content(igniter, "lib/test/accounts/product_profile.ex")
+      assert profile =~ "use Ash.Resource"
+      assert profile =~ "relates_to_actor_via(:user)"
+      refute profile =~ "permissions do"
+
+      config = content(igniter, "config/config.exs")
+      assert config =~ "modules: [:accounts]"
+      refute config =~ "permission_catalog"
+    end
+
+    test "rbac traz accounts e liga papel e permissões no User" do
+      igniter = install(["--with", "rbac", "--yes"])
+      user = content(igniter, "lib/test/accounts/user.ex")
+
+      assert user =~ "Hidra.Dsl.Permissions"
+      assert user =~ "role_resource" and user =~ "default_role"
+      assert content(igniter, "config/config.exs") =~ "modules: [:accounts, :rbac]"
+    end
+
+    test "hidra.accounts.install e depois hidra.rbac.install chegam ao mesmo User" do
+      user =
+        test_project(files: %{"mix.exs" => @mix_exs})
+        |> Igniter.compose_task("hidra.accounts.install", ["--yes"])
+        |> apply_igniter!()
+        |> Igniter.compose_task("hidra.rbac.install", ["--yes"])
+        |> content("lib/test/accounts/user.ex")
+
+      assert user =~ "Hidra.Dsl.Permissions"
+      assert user =~ "role_resource"
+    end
+
+    test "rodar de novo sem --with mantém os módulos declarados" do
+      config =
+        install(["--with", "accounts", "--yes"])
+        |> apply_igniter!()
+        |> Igniter.compose_task("hidra.install", ["--yes"])
+        |> content("config/config.exs")
+
+      assert config =~ "modules: [:accounts]"
+      refute config =~ "permission_catalog"
+    end
+
+    test "módulo desconhecido é recusado com a lista dos que existem" do
+      assert [issue] = install(["--with", "accounts,blog", "--yes"]).issues
+      assert issue =~ "--with não conhece blog"
+      assert issue =~ "accounts, rbac, admin"
+    end
+
+    test "--with admin sem AshAuthentication.Phoenix é erro, não aviso" do
+      assert Enum.any?(install(["--with", "admin", "--yes"]).issues, &(&1 =~ "LiveUserAuth"))
+    end
+  end
 end

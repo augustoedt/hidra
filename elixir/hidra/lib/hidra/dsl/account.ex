@@ -54,7 +54,10 @@ defmodule Hidra.Dsl.Account do
     name: :account,
     describe: "Papel, realm e perfis do resource de usuário.",
     schema: [
-      role_resource: [type: :atom, required: true, doc: "Resource de papéis do projeto."],
+      role_resource: [
+        type: :atom,
+        doc: "Resource de papéis do projeto (módulo rbac). Sem ele, a conta não tem papel."
+      ],
       default_role: [type: :atom, doc: "`key` do papel dado na criação da conta."]
     ],
     entities: [@profile]

@@ -42,9 +42,17 @@ if Code.ensure_loaded?(Igniter) do
       {web?, igniter} = Gen.exists?(igniter, web)
       {domains, igniter} = domains(igniter)
 
-      exports =
-        Enum.map(domains, &relative(&1, app)) ++
-          ["Scope", "Accounts.User", "Access.Permission"]
+      # Só exporta o que existe: sem rbac não há `Access.Permission`; sem accounts, nem `User`.
+      {extras, igniter} =
+        ["Scope", "Accounts.User", "Access.Permission"]
+        |> Enum.reduce({[], igniter}, fn name, {acc, igniter} ->
+          case Gen.exists?(igniter, Module.concat(app, name)) do
+            {true, igniter} -> {acc ++ [name], igniter}
+            {false, igniter} -> {acc, igniter}
+          end
+        end)
+
+      exports = Enum.map(domains, &relative(&1, app)) ++ extras
 
       igniter
       |> add_boundary_dep()
