@@ -146,7 +146,7 @@ defmodule Hidra.Integration.HidraInstallTest do
     catalog = out |> String.split("\n", trim: true) |> List.last() |> Jason.decode!()
 
     assert Enum.map(catalog["generators"], & &1["name"]) ==
-             ~w(domain resource action audit admin permission)
+             ~w(domain resource action permission admin audit)
 
     write("ruim.json", ~s({"steps": [{"gen": "resouce", "args": []}]}))
     {out, 1} = mix(["hidra.plan", "validate", "ruim.json"])

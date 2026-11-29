@@ -49,7 +49,8 @@ Cada regra pertence a um módulo do Hidra ([ADR 0021](../decisions/0021-hidra-mo
 `rbac/*` ao `rbac`; as regras de rota JSON:API e do contrato (`api/routes-in-domain`,
 `api/index-paginated`, `api/no-aggregates-in-bulk-routes`, `api/authorizer-required`,
 `api/explicit-public-fields`, `api/contract-versioned`, `check/openapi-config`) ao `api`; o resto
-ao núcleo. O projeto liga módulos com `config :hidra, modules: [...]` (sem a config, todos);
+ao núcleo, incluindo `ash/resource-authorized` (resource sem authorizer; antes
+`rbac/resource-authorized`). Cada módulo declara as próprias regras em `rules/0` (`Hidra.Module`). O projeto liga módulos com `config :hidra, modules: [...]` (sem a config, todos);
 `mix hidra.explain --list` mostra só as regras ligadas e `--all` todas, com o módulo; a etapa
 `openapi` do `hidra.check` fica `skipped` sem o módulo `api`.
 

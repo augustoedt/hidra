@@ -7,73 +7,19 @@ defmodule Hidra.Gen do
   de comando); a descrição vem do `@shortdoc`.
   """
 
-  @generators [
-    %{
-      name: "domain",
-      task: Mix.Tasks.Hidra.Gen.Domain,
-      requires: [],
-      generates: ["domain com Hidra.Domain", "entrada em :ash_domains"]
-    },
-    %{
-      name: "resource",
-      task: Mix.Tasks.Hidra.Gen.Resource,
-      requires: ["hidra.install já rodou (catálogo de permissões)"],
-      generates: [
-        "resource com Hidra.Resource e bloco permissions",
-        "permissões <plural>_read e <plural>_manage no catálogo",
-        "code interface no domain (list_, get_, create_, update_, destroy_)",
-        "teste de acesso com Ash.Generator"
-      ]
-    },
-    %{
-      name: "action",
-      task: Mix.Tasks.Hidra.Gen.Action,
-      requires: ["o resource existe", "uma de --permission, --public ou --own"],
-      generates: [
-        "action vazia (o agente escreve o corpo)",
-        "linha no bloco permissions",
-        "define :<action>_<singular> no domain"
-      ]
-    },
-    %{
-      name: "audit",
-      task: Mix.Tasks.Hidra.Gen.Audit,
-      requires: [
-        "o resource existe",
-        "ash_paper_trail instalado (mix igniter.install ash_paper_trail)"
-      ],
-      generates: [
-        "AshPaperTrail no resource (changes_only, ator, segredo redigido, leitura pela do registro)",
-        "AshPaperTrail.Domain com include_versions? no domain",
-        "teste de auditoria"
-      ]
-    },
-    %{
-      name: "admin",
-      task: Mix.Tasks.Hidra.Gen.Admin,
-      requires: [
-        "shell do admin (mix hidra.admin.install)",
-        "resource compilado, com a code interface do hidra.gen.resource e read paginada"
-      ],
-      generates: [
-        "telas index, show e form (LiveView) com botões por can_<define>?",
-        "rotas na live session :hidra_admin, item do menu e teste"
-      ]
-    },
-    %{
-      name: "permission",
-      task: Mix.Tasks.Hidra.Gen.Permission,
-      requires: ["hidra.install já rodou (catálogo de permissões)"],
-      generates: ["entrada no catálogo de permissões, com descrição"]
-    }
-  ]
-
   @doc "Geradores com argumentos e flags, em mapas prontos para JSON."
   @spec list() :: [map()]
   def list, do: Enum.map(available(), &describe/1)
 
+  # Geradores dos módulos carregados (`Hidra.Module.generators/0`), cujas tasks existem (os
+  # geradores são tasks do Igniter, dependência opcional).
+
   # Os geradores são tasks do Igniter (dependência opcional): sem ele, a lista fica vazia.
-  defp available, do: Enum.filter(@generators, &Code.ensure_loaded?(&1.task))
+  defp available do
+    Hidra.Modules.loaded()
+    |> Enum.flat_map(&if(function_exported?(&1, :generators, 0), do: &1.generators(), else: []))
+    |> Enum.filter(&Code.ensure_loaded?(&1.task))
+  end
 
   @doc "Gerador pelo nome curto (`\"resource\"`)."
   @spec fetch(String.t()) :: {:ok, map()} | :error
@@ -128,7 +74,7 @@ defmodule Hidra.Gen do
         {:ok, gen}
 
       :error ->
-        names = Enum.map_join(@generators, ", ", & &1.name)
+        names = Enum.map_join(available(), ", ", & &1.name)
 
         {:error,
          ["gerador #{inspect(name)} não existe. Use um de: #{names} (mix hidra.gen --list)"]}

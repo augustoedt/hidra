@@ -2,7 +2,7 @@
 
 ## Resumo
 
-- **Status:** em andamento; etapas 1, 2 e 3 concluídas em 2026-11-29.
+- **Status:** em andamento; etapas 1, 2 e 3 concluídas em 2026-11-29; etapa 4, parte 1 concluída.
 - **Decidido por:** [ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md).
 - **Objetivo:** um núcleo de lint e módulos opcionais (`hidra_accounts`, `hidra_rbac`,
   `hidra_admin`, `hidra_tenant`, `hidra_api`, `hidra_audit`), escolhidos no `mix hidra.new`. O
@@ -60,7 +60,18 @@ Detalhes abaixo, só para quem vai executar o plano.
    sem o AshAuthentication.Phoenix, os senders de email apontam para rotas que não existem: o
    `accounts` reescreve o link como `"#{MeuAppWeb.Endpoint.url()}/caminho"`, o caminho na
    aplicação que recebe o usuário (o front).
-4. **Pacotes separados.** Cada módulo vai para `elixir/hidra_<módulo>` com o próprio `mix.exs`,
+4. **Pacotes separados.** Em quatro partes: (1) contrato de módulo dentro do pacote atual, para o
+   núcleo não depender de nenhum módulo; (2) extrair `hidra_accounts` e `hidra_rbac`; (3) extrair
+   `hidra_admin`; (4) o `hidra.new` põe só os pacotes dos módulos escolhidos. `api` e `audit` (uma
+   task cada, dependências já opcionais) ficam no pacote `hidra`, sem pacote próprio, e continuam
+   opcionais pelo `--with` (decidido em 2026-11-29; ajusta a tabela da ADR 0021).
+   Parte 1 feita (2026-11-29): `Hidra.Module` (behaviour) e as implementações `Hidra.Modules.*`;
+   cada módulo declara regras, geradores, anotações do manifest, problemas e o que acrescenta ao
+   `hidra.gen.resource`/`hidra.gen.action` (o rbac põe `Hidra.Resource`, permissões e o teste por
+   permissão; sem rbac, policy Ash comum e teste por ator). O ator de sistema foi para o núcleo
+   (`Hidra.Actor.system/0`); o papel no `User` passou a ser ligado por um transformer do rbac (o
+   bloco `account` não mudou); `rbac/resource-authorized` virou `ash/resource-authorized`, do núcleo.
+   Cada módulo vai para `elixir/hidra_<módulo>` com o próprio `mix.exs`,
    testes e versão; o `hidra.new` aponta cada dependência para o seu pacote. O núcleo não depende
    dos módulos.
 5. **Tenant como módulo.** A fase 2b entra já como `hidra_tenant`, com as regras `tenant/*` e o

@@ -13,7 +13,6 @@ defmodule Hidra.Manifest do
   """
 
   alias Ash.Info.Manifest
-  alias Hidra.Dsl.Permissions.Info
 
   @doc "Gera o manifest do app com `custom.hidra`."
   @spec generate(atom()) :: {:ok, Manifest.t()} | {:error, term()}
@@ -53,7 +52,7 @@ defmodule Hidra.Manifest do
     %{
       "realms" => Application.get_env(:hidra, :realms, []),
       "permission_catalog" => catalog(),
-      "unused_permissions" => problems(manifest).unused_permissions,
+      "unused_permissions" => Map.get(problems(manifest), :unused_permissions, []),
       "resources" => resources
     }
   end
@@ -162,62 +161,58 @@ defmodule Hidra.Manifest do
   end
 
   @doc """
-  Problemas que só aparecem olhando o projeto inteiro: permissões do catálogo que nenhuma action
-  usa. Devolve `%{unused_permissions: [atom]}`.
+  Problemas que só aparecem olhando o projeto inteiro, somados dos módulos carregados
+  (`Hidra.Module.problems/1`; o rbac acrescenta `unused_permissions`).
   """
-  @spec problems(Manifest.t()) :: %{unused_permissions: [atom()]}
+  @spec problems(Manifest.t()) :: map()
   def problems(%Manifest{} = manifest) do
-    used =
-      for %{action: %{custom: %{hidra: %{permission: p}}}} <- manifest.entrypoints,
-          into: MapSet.new(),
-          do: p
-
-    # As reservadas são usadas pelo bypass gerado, não por uma linha `action`; as de
-    # `:web_permissions` só são checadas na web (rota e menu, como `admin_access`).
-    skip =
-      Hidra.Access.reserved_permissions() ++ Application.get_env(:hidra, :web_permissions, [])
-
-    unused = Enum.reject(catalog(), &(MapSet.member?(used, &1) or &1 in skip))
-
-    %{unused_permissions: unused}
+    Enum.reduce(Hidra.Modules.loaded(), %{}, fn impl, acc ->
+      if function_exported?(impl, :problems, 1),
+        do: Map.merge(acc, impl.problems(manifest)),
+        else: acc
+    end)
   end
 
-  @doc "Permissões do catálogo configurado em `config :hidra, :permission_catalog`."
+  @doc "Permissões do catálogo (módulo rbac), ou `[]` sem ele."
   @spec catalog() :: [atom()]
   def catalog do
-    case Application.get_env(:hidra, :permission_catalog) do
+    case Hidra.Modules.impl(:rbac) do
       nil -> []
-      catalog -> catalog.values()
+      rbac -> rbac.catalog()
     end
   end
 
+  # Cada módulo carregado anota o que é dele (`Hidra.Module.annotate_resource/1` e
+  # `annotate_action/2`); as anotações se somam em `custom.hidra`.
   defp annotate_resource(resource) do
-    if permissions?(resource.module) do
-      put_custom(resource, %{realm: Info.permissions_realm!(resource.module)})
-    else
-      resource
+    case annotations(
+           &(function_exported?(&1, :annotate_resource, 1) &&
+               &1.annotate_resource(resource.module))
+         ) do
+      nil -> resource
+      custom -> put_custom(resource, custom)
     end
   end
 
   defp annotate_entrypoint(%{resource: resource, action: action} = entrypoint) do
-    if permissions?(resource) do
-      custom =
-        case Info.permission_for(resource, action.name) do
-          :public -> %{public?: true}
-          :internal -> %{internal?: true}
-          :own -> %{own?: true}
-          nil -> %{permission: nil}
-          permission -> %{permission: permission}
-        end
-        |> then(&if(Info.own_for(resource, action.name), do: Map.put(&1, :own?, true), else: &1))
+    case annotations(
+           &(function_exported?(&1, :annotate_action, 2) &&
+               &1.annotate_action(resource, action.name))
+         ) do
+      nil -> entrypoint
+      custom -> %{entrypoint | action: put_custom(action, custom)}
+    end
+  end
 
-      %{entrypoint | action: put_custom(action, custom)}
-    else
-      entrypoint
+  defp annotations(fun) do
+    Hidra.Modules.loaded()
+    |> Enum.map(fun)
+    |> Enum.filter(&is_map/1)
+    |> case do
+      [] -> nil
+      maps -> Enum.reduce(maps, %{}, &Map.merge(&2, &1))
     end
   end
 
   defp put_custom(struct, value), do: %{struct | custom: Map.put(struct.custom, :hidra, value)}
-
-  defp permissions?(resource), do: Hidra.Dsl.Permissions in Spark.extensions(resource)
 end

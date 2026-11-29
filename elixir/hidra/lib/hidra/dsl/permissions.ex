@@ -107,7 +107,10 @@ defmodule Hidra.Dsl.Permissions do
 
   use Spark.Dsl.Extension,
     sections: [@permissions],
-    transformers: [Hidra.Dsl.Permissions.Transformers.AddPolicies],
+    transformers: [
+      Hidra.Dsl.Permissions.Transformers.AddAccountRole,
+      Hidra.Dsl.Permissions.Transformers.AddPolicies
+    ],
     verifiers: [
       Hidra.Dsl.Permissions.Verifiers.AuthorizerPresent,
       Hidra.Dsl.Permissions.Verifiers.EveryActionCovered,

@@ -34,8 +34,7 @@ if Code.ensure_loaded?(Igniter) do
           own: :boolean,
           yes: :boolean
         ],
-        aliases: [y: :yes],
-        composes: ["hidra.gen.permission"]
+        aliases: [y: :yes]
       }
     end
 
@@ -47,14 +46,13 @@ if Code.ensure_loaded?(Igniter) do
       type = opts[:type] || "update"
 
       with :ok <- check_type(type),
-           {:ok, line, igniter} <- permission_line(igniter, name, opts),
-           {true, igniter} <- Gen.exists?(igniter, resource) do
+           {true, igniter} <- Gen.exists?(igniter, resource),
+           {:ok, igniter} <- access(igniter, %{resource: resource, name: name, opts: opts}) do
         domain = resource |> Module.split() |> Enum.drop(-1) |> Module.concat()
         {_plural, singular} = Gen.names(resource)
 
         igniter
         |> Ash.Resource.Igniter.add_new_action(resource, name, template(type, name))
-        |> Gen.add_permission_line(resource, line)
         |> Gen.add_define(
           domain,
           resource,
@@ -78,22 +76,28 @@ if Code.ensure_loaded?(Igniter) do
     defp check_type(type),
       do: {:error, "--type #{type} não existe. Use #{Enum.join(@types, ", ")}."}
 
-    defp permission_line(igniter, name, opts) do
-      cond do
-        opts[:public] ->
-          {:ok, "public [#{inspect(name)}]", igniter}
+    # Quem pode chamar a action: o módulo que implementa `gen_action` (o rbac, com
+    # `--permission`, `--public` ou `--own`); sem ele, vale a policy do resource e as flags não se
+    # aplicam.
+    defp access(igniter, ctx) do
+      case Gen.hooks(igniter, :gen_action, 2) do
+        [] ->
+          if Enum.any?([:permission, :public, :own], &ctx.opts[&1]),
+            do:
+              {:error,
+               "--permission, --public e --own são do módulo rbac, que não está ligado. " <>
+                 "Sem elas, a action segue a policy do resource; ou rode `mix hidra.rbac.install --yes`."},
+            else: {:ok, igniter}
 
-        opts[:own] ->
-          {:ok, "own [#{inspect(name)}]", igniter}
+        hooks ->
+          Enum.reduce_while(hooks, {:ok, igniter}, &run_hook(&1, &2, ctx))
+      end
+    end
 
-        permission = opts[:permission] ->
-          igniter = Igniter.compose_task(igniter, "hidra.gen.permission", [permission])
-          {:ok, "action #{inspect(name)}, :#{permission}", igniter}
-
-        true ->
-          {:error,
-           "Informe quem pode chamar #{inspect(name)}: --permission <nome>, --public ou --own " <>
-             "(rbac/every-action-covered exige toda action no bloco permissions)."}
+    defp run_hook(hook, {:ok, igniter}, ctx) do
+      case hook.gen_action(igniter, ctx) do
+        {:error, message} -> {:halt, {:error, message}}
+        igniter -> {:cont, {:ok, igniter}}
       end
     end
 

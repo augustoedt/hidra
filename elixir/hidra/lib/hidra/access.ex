@@ -22,7 +22,7 @@ defmodule Hidra.Access do
   essas operações rodam com este ator, que tem a permissão reservada `:system` e não tem `status`.
   """
   @spec system_actor() :: map()
-  def system_actor, do: %{id: nil, system?: true, role: %{permissions: [:system]}}
+  def system_actor, do: Hidra.Actor.system()
 
   @doc """
   Permissões da lista que o ator não tem. Quem tem uma permissão reservada não tem nenhuma faltando.

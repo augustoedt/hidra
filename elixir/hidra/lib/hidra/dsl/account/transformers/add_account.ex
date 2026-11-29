@@ -11,6 +11,7 @@ defmodule Hidra.Dsl.Account.Transformers.AddAccount do
 
   alias Ash.Resource.Builder
   alias Hidra.Dsl.Account.Info
+  alias Spark.Dsl.Extension
   alias Spark.Error.DslError
 
   @impl true
@@ -18,7 +19,29 @@ defmodule Hidra.Dsl.Account.Transformers.AddAccount do
 
   @impl true
   def transform(dsl_state) do
-    with :ok <- check_default_role(dsl_state), do: add(dsl_state)
+    with :ok <- check_default_role(dsl_state),
+         :ok <- check_rbac(dsl_state),
+         do: add(dsl_state)
+  end
+
+  # O papel (`role_resource`) é ligado pelo módulo rbac (transformer do `Hidra.Dsl.Permissions`);
+  # aqui só se confere que ele está presente.
+  defp check_rbac(dsl_state) do
+    rbac? = Hidra.Dsl.Permissions in Extension.get_persisted(dsl_state, :extensions, [])
+
+    case Info.account_role_resource(dsl_state) do
+      {:ok, role} when not is_nil(role) and not rbac? ->
+        {:error,
+         DslError.exception(
+           path: [:account, :role_resource],
+           message:
+             "`role_resource` precisa do módulo rbac (`Hidra.Dsl.Permissions` no resource). " <>
+               "Rode `mix hidra.rbac.install --yes` ou tire o `role_resource`."
+         )}
+
+      _ ->
+        :ok
+    end
   end
 
   defp check_default_role(dsl_state) do
@@ -53,7 +76,6 @@ defmodule Hidra.Dsl.Account.Transformers.AddAccount do
       public?: true,
       constraints: [one_of: [:active, :suspended]]
     )
-    |> add_role(Info.account_role_resource(dsl_state))
     |> add_profiles(profiles)
     |> Builder.add_new_calculation(
       :profile,
@@ -62,23 +84,7 @@ defmodule Hidra.Dsl.Account.Transformers.AddAccount do
       public?: true,
       constraints: [types: union_types(profiles)]
     )
-    |> add_default_role(Info.account_default_role(dsl_state))
   end
-
-  # Papel e `assign_role` só com `role_resource` (módulo rbac, ADR 0021).
-  defp add_role(dsl_state, {:ok, role_resource})
-       when is_atom(role_resource) and not is_nil(role_resource) do
-    dsl_state
-    |> Builder.add_new_relationship(:belongs_to, :role, role_resource, public?: true)
-    |> Builder.add_new_action(:update, :assign_role,
-      accept: [],
-      require_atomic?: false,
-      arguments: [Builder.build_action_argument(:role_id, :uuid, allow_nil?: false)],
-      changes: [Builder.build_action_change(Hidra.Account.Changes.AssignRole)]
-    )
-  end
-
-  defp add_role(dsl_state, _none), do: dsl_state
 
   defp add_profiles(dsl_state, profiles) do
     Enum.reduce(profiles, dsl_state, fn profile, dsl ->
@@ -98,10 +104,4 @@ defmodule Hidra.Dsl.Account.Transformers.AddAccount do
       {profile.realm, [type: :struct, constraints: [instance_of: profile.resource]]}
     end)
   end
-
-  defp add_default_role(dsl_state, {:ok, key}) when is_atom(key) and not is_nil(key),
-    do:
-      Builder.add_change(dsl_state, {Hidra.Account.Changes.DefaultRole, key: key}, on: [:create])
-
-  defp add_default_role(dsl_state, _none), do: dsl_state
 end

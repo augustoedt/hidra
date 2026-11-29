@@ -1,6 +1,6 @@
 defmodule Hidra.Domain.Verifiers.ResourceAuthorized do
   @moduledoc """
-  Regra `rbac/resource-authorized`: todo resource do domain usa `Ash.Policy.Authorizer`.
+  Regra `ash/resource-authorized`: todo resource do domain usa `Ash.Policy.Authorizer`.
 
   Resource sem authorizer aceita qualquer chamada (guia Actors & Authorization: "If a resource has
   no authorizers, then all requests will be allowed"). Com o authorizer e sem policy aplicável, o
@@ -20,7 +20,7 @@ defmodule Hidra.Domain.Verifiers.ResourceAuthorized do
     |> Enum.reject(&(Info.embedded?(&1) or authorized?(&1)))
     |> Enum.map(fn resource ->
       Verifier.error(
-        "rbac/resource-authorized",
+        "ash/resource-authorized",
         dsl,
         "#{inspect(resource)} não usa Ash.Policy.Authorizer",
         [:resources]

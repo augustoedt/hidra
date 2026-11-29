@@ -146,7 +146,7 @@ if Code.ensure_loaded?(Igniter) do
 
           alias #{inspect(resource)}
 
-          @system Hidra.Access.system_actor()
+          @system Hidra.Actor.system()
 
           defp user! do
             Ash.Seed.seed!(#{inspect(Module.concat(app, Accounts.User))}, %{

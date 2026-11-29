@@ -45,7 +45,7 @@ defmodule Hidra.Account.Changes.ManageProfile do
 
   defp create_profile(user, resource, params) do
     resource
-    |> Changeset.for_create(:create, params, actor: Hidra.Access.system_actor())
+    |> Changeset.for_create(:create, params, actor: Hidra.Actor.system())
     |> Changeset.force_change_attribute(:user_id, user.id)
     |> Ash.create()
     |> case do

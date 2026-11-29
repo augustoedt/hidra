@@ -134,7 +134,7 @@ defmodule Mix.Tasks.Hidra.GenTest do
     @tag :tmp_dir
     test "hidra.gen lista os geradores com flags e pré-condições" do
       names = Enum.map(Hidra.Gen.list(), & &1.name)
-      assert names == ~w(domain resource action audit admin permission)
+      assert names == ~w(domain resource action permission admin audit)
 
       {:ok, action} = Hidra.Gen.fetch("action")
       assert %{args: [%{name: :resource}, %{name: :name}]} = action
@@ -253,6 +253,61 @@ defmodule Mix.Tasks.Hidra.GenTest do
       igniter = Igniter.compose_task(project(), "hidra.gen.audit", ["Invitations.Invitation"])
       assert [issue] = igniter.issues
       assert issue =~ "mix igniter.install ash_paper_trail"
+    end
+  end
+
+  describe "sem o módulo rbac (--with accounts)" do
+    defp accounts_project do
+      test_project(files: %{"mix.exs" => @mix_exs})
+      |> Igniter.compose_task("hidra.install", ["--with", "accounts", "--yes"])
+      |> apply_igniter!()
+    end
+
+    test "hidra.gen.resource gera policy Ash comum e teste por ator, sem permissões" do
+      igniter =
+        Igniter.compose_task(accounts_project(), "hidra.gen.resource", [
+          "Notes.Note",
+          "--attrs",
+          "body:string"
+        ])
+
+      assert igniter.issues == []
+
+      resource = compact(igniter, "lib/test/notes/note.ex")
+      assert resource =~ "useAsh.Resource"
+      assert resource =~ "Ash.Policy.Authorizer"
+      assert resource =~ "authorize_ifactor_present"
+      refute resource =~ "permissionsdo"
+      refute resource =~ "Hidra.Resource"
+
+      assert content(igniter, "test/test/notes/note_test.exs") =~ "sem ator não cria"
+
+      refute Enum.any?(
+               Rewrite.sources(igniter.rewrite),
+               &(&1.path == "lib/test/access/permission.ex")
+             )
+    end
+
+    test "hidra.gen.action: sem flag segue a policy; --permission explica que é do rbac" do
+      base =
+        accounts_project()
+        |> Igniter.compose_task("hidra.gen.resource", ["Notes.Note"])
+        |> apply_igniter!()
+
+      ok = Igniter.compose_task(base, "hidra.gen.action", ["Notes.Note", "archive"])
+      assert ok.issues == []
+      assert compact(ok, "lib/test/notes/note.ex") =~ "update:archive"
+
+      denied =
+        Igniter.compose_task(base, "hidra.gen.action", [
+          "Notes.Note",
+          "archive",
+          "--permission",
+          "notes_manage"
+        ])
+
+      assert [issue] = denied.issues
+      assert issue =~ "módulo rbac"
     end
   end
 end

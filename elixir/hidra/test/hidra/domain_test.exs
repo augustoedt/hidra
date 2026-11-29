@@ -98,7 +98,7 @@ defmodule Hidra.DomainTest do
     end
   end
 
-  describe "rbac/resource-authorized" do
+  describe "ash/resource-authorized" do
     test "acusa resource do domain sem authorizer" do
       messages = messages(Verifiers.ResourceAuthorized, Bad)
 

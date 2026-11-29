@@ -63,6 +63,8 @@ ecossistema Ash (cada extensão é um pacote com o próprio instalador, como `as
 - Módulo novo do projeto (pagamento, integração, notificação) segue o mesmo formato: instalador e
   regras próprias, sempre sob o lint do núcleo.
 - Os pacotes ficam no mesmo repositório (`elixir/hidra_*`), com versão própria cada um.
+- Ajuste (2026-11-29): `api` e `audit` ficam dentro do pacote `hidra` (uma task cada, dependências
+  já opcionais), continuando opcionais pelo `--with`; viram pacote se crescerem.
 - Um módulo pode ser extensão do Ash (como o RBAC hoje): o custo de acompanhar o Ash fica isolado
   no pacote, que é opcional. A troca por código Ash puro gerado no projeto continua possível
   dentro de cada módulo, sem mudar esta decisão (ver "Caminho Ash puro" no plano).

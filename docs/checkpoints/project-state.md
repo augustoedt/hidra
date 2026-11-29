@@ -17,7 +17,7 @@
     (`boundary/forbidden-reference`, `check/boundary-config`) e `refs` em cada regra
     ([ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md)).
   - O catálogo único fica em `Hidra.Rules`; regras para agentes em `usage-rules.md` e `usage-rules/regras.md`.
-  - Testes: 173, incluindo três módulos de integração (`mix test --include integration`, cerca de 5 min);
+  - Testes: 176, incluindo três módulos de integração (`mix test --include integration`, cerca de 5 min);
     o pacote passa no próprio `hidra.check`.
   - Instalação: dependência git para todos os ambientes, mais Boundary ([README do pacote](../../elixir/hidra/README.md)).
 - Decisão de 2026-11-27 (guias Actors & Authorization e Policies), revista no mesmo dia: o `authorize :always` saiu, ficaram o ator de sistema e o bypass ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)); `error_message` nas policies geradas; armadilha do cálculo `profile` no ADR 0015; testes do admin esperam `NotFound` em leitura.
@@ -61,13 +61,14 @@ Multitenancy (2b) ainda sem teste: o `Scope` repassa `current_tenant`, mas nada 
 
 Fase 3 (usuários e permissões) concluída: `Hidra.Dsl.Permissions` com transformer de
 policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.can?/2` e `Checks.Can`
-([02](../spec/02-rbac.md)); `Hidra.Manifest` e `mix hidra.info` ([06](../spec/06-uso-por-ia.md)); `Hidra.Dsl.Account` com perfis por realm, ator de sistema, bypass reservado e conta suspensa sem acesso; `Hidra.Resource` e a regra `rbac/resource-authorized`; `mix hidra.install` (contas com senha e Google, papéis, scope, plug e `on_mount`), validado num projeto gerado. As etapas seguintes estão no [roadmap](../plans/roadmap.md#fase-3--usuários-e-permissões-próxima).
+([02](../spec/02-rbac.md)); `Hidra.Manifest` e `mix hidra.info` ([06](../spec/06-uso-por-ia.md)); `Hidra.Dsl.Account` com perfis por realm, ator de sistema, bypass reservado e conta suspensa sem acesso; `Hidra.Resource` e a regra `ash/resource-authorized`; `mix hidra.install` (contas com senha e Google, papéis, scope, plug e `on_mount`), validado num projeto gerado. As etapas seguintes estão no [roadmap](../plans/roadmap.md#fase-3--usuários-e-permissões-próxima).
 
 ## Próximo passo
 
 1. Fase 4b: modularização ([plano](../plans/modularizacao.md), [ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)):
    etapas 1 (regras por módulo), 2 (`hidra.install --with`) e 3 (`hidra.new --with`) concluídas;
-   próxima, a etapa 4 (pacotes separados).
+   etapa 4 (pacotes separados), parte 1 (contrato `Hidra.Module` no pacote atual) concluída;
+   próxima, a parte 2 (extrair `hidra_accounts` e `hidra_rbac`).
 2. Fase 5: front SvelteKit, já como módulo.
 3. Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
 
@@ -82,6 +83,9 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 
 ## Armadilhas conhecidas
 
+- O catálogo de regras é lido em tempo de compilação (checks do Credo): `Hidra.Modules.loaded/0`
+  usa `Code.ensure_compiled/1`. Com `ensure_loaded?`, o Hidra compilado do zero como dependência
+  de um projeto não acha as regras (no repositório do Hidra a compilação incremental esconde isso).
 - Sem o AshAuthentication.Phoenix, os senders do AshAuthentication usam `~p` para rotas que não
   existem e a compilação estrita falha; o `hidra.install` (accounts) troca por
   `Endpoint.url() <> caminho`.

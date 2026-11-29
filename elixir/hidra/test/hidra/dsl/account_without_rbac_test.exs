@@ -34,4 +34,26 @@ defmodule Hidra.Dsl.AccountWithoutRbacTest do
       end
     end
   end
+
+  test "role_resource sem o módulo rbac é erro de DSL com a correção" do
+    assert_raise Spark.Error.DslError, ~r/precisa do módulo rbac.*hidra.rbac.install/s, fn ->
+      defmodule RoleWithoutRbac do
+        @moduledoc false
+        use Ash.Resource,
+          domain: Hidra.Fixtures.AccountsOnly,
+          data_layer: Ash.DataLayer.Ets,
+          extensions: [Hidra.Dsl.Account],
+          validate_domain_inclusion?: false
+
+        account do
+          role_resource Hidra.Fixtures.Rbac.Role
+          profile :backoffice, Hidra.Fixtures.AccountsOnly.Profile
+        end
+
+        attributes do
+          uuid_primary_key :id
+        end
+      end
+    end
+  end
 end

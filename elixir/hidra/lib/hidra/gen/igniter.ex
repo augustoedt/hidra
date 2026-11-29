@@ -8,13 +8,53 @@ if Code.ensure_loaded?(Igniter) do
     e silenciosamente não faz nada quando a config não foi carregada.
     """
 
-    alias Ash.Resource.Igniter, as: ResourceIgniter
     alias Igniter.Code.{Common, Function}
     alias Igniter.Project.Module, as: ProjectModule
 
     @doc "Prefixo do app (`MeuApp`)."
     @spec prefix(Igniter.t()) :: module()
     def prefix(igniter), do: ProjectModule.module_name_prefix(igniter)
+
+    @doc """
+    Módulos ligados no projeto: `config :hidra, modules` lido do `config/config.exs` do projeto
+    (no rewrite do Igniter), com as dependências; sem a config, todos os carregados.
+    """
+    @spec enabled_modules(Igniter.t()) :: [atom()]
+    def enabled_modules(igniter) do
+      case declared_modules(igniter) do
+        nil -> Hidra.Modules.names()
+        modules -> modules
+      end
+    end
+
+    @doc "Módulos declarados em `config :hidra, modules` (resolvidos), ou `nil` sem a config."
+    @spec declared_modules(Igniter.t()) :: [atom()] | nil
+    def declared_modules(igniter) do
+      igniter = Igniter.include_existing_file(igniter, "config/config.exs")
+
+      with {:ok, source} <- Rewrite.source(igniter.rewrite, "config/config.exs"),
+           [_, list] <-
+             Regex.run(
+               ~r/config\(?\s*:hidra,[^\n]*(?:\n\s+[^\n]*)*?modules:\s*\[([^\]]*)\]/,
+               Rewrite.Source.get(source, :content)
+             ),
+           names =
+             Regex.scan(~r/:(\w+)/, list) |> Enum.map(fn [_, name] -> String.to_atom(name) end),
+           {:ok, modules} <- Hidra.Modules.resolve(names) do
+        modules
+      else
+        _ -> nil
+      end
+    end
+
+    @doc "Implementações dos módulos ligados que exportam `callback/arity`."
+    @spec hooks(Igniter.t(), atom(), non_neg_integer()) :: [module()]
+    def hooks(igniter, callback, arity) do
+      enabled = enabled_modules(igniter)
+
+      Hidra.Modules.loaded()
+      |> Enum.filter(&(&1.name() in enabled and function_exported?(&1, callback, arity)))
+    end
 
     @doc "Módulo do catálogo de permissões (`<App>.Access.Permission`)."
     @spec catalog(Igniter.t()) :: module()
@@ -81,31 +121,6 @@ if Code.ensure_loaded?(Igniter) do
       else
         with {:ok, zipper} <- Common.move_to_do_block(zipper),
              do: {:ok, Common.add_code(zipper, definition)}
-      end
-    end
-
-    @doc """
-    Acrescenta uma linha ao bloco `permissions` do resource (criando o bloco com `realm`, se
-    faltar). Não repete uma linha igual.
-    """
-    @spec add_permission_line(Igniter.t(), module(), String.t(), atom()) :: Igniter.t()
-    def add_permission_line(igniter, resource, line, realm \\ :backoffice) do
-      source = source(igniter, resource)
-
-      cond do
-        String.contains?(compact(source), compact(line)) ->
-          igniter
-
-        Regex.match?(~r/^\s*permissions\s+do\b/m, source) ->
-          ResourceIgniter.add_block(igniter, resource, :permissions, line)
-
-        true ->
-          ResourceIgniter.add_block(
-            igniter,
-            resource,
-            :permissions,
-            "realm #{inspect(realm)}\n#{line}"
-          )
       end
     end
 
@@ -218,22 +233,46 @@ if Code.ensure_loaded?(Igniter) do
         else: Spark.Igniter.add_extension(igniter, domain, Ash.Domain, :extensions, AshPhoenix)
     end
 
-    @doc "Troca `use Ash.Resource` por `use Hidra.Resource` no módulo."
-    @spec use_hidra_resource(Igniter.t(), module()) :: Igniter.t()
-    def use_hidra_resource(igniter, resource) do
-      ProjectModule.find_and_update_module!(igniter, resource, fn zipper ->
-        with {:ok, zipper} <-
-               Function.move_to_function_call(zipper, :use, 2, &using_ash_resource?/1),
-             {:ok, zipper} <- Function.move_to_nth_argument(zipper, 0) do
-          {:ok, Sourceror.Zipper.replace(zipper, Sourceror.parse_string!("Hidra.Resource"))}
-        else
-          _ -> {:ok, zipper}
-        end
-      end)
-    end
+    @doc """
+    Teste de acesso do resource gerado: `test/<app>/<domain>/<singular>_test.exs`, com
+    `create/1` (entrada do `Ash.Generator`) e o corpo que o módulo dono do acesso escreve.
+    """
+    @spec create_resource_test(Igniter.t(), map(), String.t()) :: Igniter.t()
+    def create_resource_test(igniter, ctx, body) do
+      app = Igniter.Project.Application.app_name(igniter)
+      domain_dir = ctx.domain |> Module.split() |> List.last() |> Macro.underscore()
+      data_case = Module.concat(prefix(igniter), DataCase)
+      {data_case?, igniter} = exists?(igniter, data_case)
 
-    defp using_ash_resource?(zipper),
-      do: Function.argument_matches_predicate?(zipper, 0, &Common.nodes_equal?(&1, Ash.Resource))
+      use_case =
+        if data_case?,
+          do: "use #{inspect(data_case)}, async: true",
+          else: "use ExUnit.Case, async: false"
+
+      Igniter.create_new_file(
+        igniter,
+        "test/#{app}/#{domain_dir}/#{ctx.singular}_test.exs",
+        """
+        defmodule #{inspect(ctx.resource)}Test do
+          @moduledoc false
+          #{use_case}
+
+          alias #{inspect(ctx.resource)}
+
+          defp input, do: #{ctx.short} |> Ash.Generator.action_input(:create) |> Enum.at(0)
+
+          defp create(actor) do
+            #{ctx.short}
+            |> Ash.Changeset.for_create(:create, input(), actor: actor)
+            |> Ash.create()
+          end
+
+        #{body}
+        end
+        """,
+        on_exists: :skip
+      )
+    end
 
     @doc "Nome no plural e no singular, em snake_case, a partir do último segmento do módulo."
     @spec names(module()) :: {String.t(), String.t()}

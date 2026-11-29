@@ -117,23 +117,7 @@ if Code.ensure_loaded?(Igniter) do
 
     # Projeto que já declara `config :hidra, modules` reinstala o que declarou: rodar de novo sem
     # `--with` não acrescenta módulo por ter achado uma dependência nova.
-    defp declared_modules(igniter) do
-      igniter = Igniter.include_existing_file(igniter, "config/config.exs")
-
-      with {:ok, source} <- Rewrite.source(igniter.rewrite, "config/config.exs"),
-           [_, list] <-
-             Regex.run(
-               ~r/config\(?\s*:hidra,[^\n]*(?:\n\s+[^\n]*)*?modules:\s*\[([^\]]*)\]/,
-               Rewrite.Source.get(source, :content)
-             ),
-           names =
-             Regex.scan(~r/:(\w+)/, list) |> Enum.map(fn [_, name] -> String.to_atom(name) end),
-           {:ok, modules} <- Hidra.Modules.resolve(names) do
-        modules
-      else
-        _ -> nil
-      end
-    end
+    defp declared_modules(igniter), do: Hidra.Gen.Igniter.declared_modules(igniter)
 
     defp default_modules(igniter) do
       {admin?, _igniter} =

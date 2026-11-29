@@ -56,7 +56,7 @@ defmodule Mix.Tasks.Hidra.Info do
             "hidra" => %{
               "realms" => Application.get_env(:hidra, :realms, []),
               "permission_catalog" => Hidra.Manifest.catalog(),
-              "unused_permissions" => problems.unused_permissions
+              "unused_permissions" => Map.get(problems, :unused_permissions, [])
             },
             "manifest" => Hidra.Manifest.to_json_map(manifest)
           })
@@ -84,7 +84,7 @@ defmodule Mix.Tasks.Hidra.Info do
       end
 
     unused =
-      case problems.unused_permissions do
+      case Map.get(problems, :unused_permissions, []) do
         [] -> []
         list -> ["", "Permissões do catálogo sem uso: " <> Enum.map_join(list, ", ", &inspect/1)]
       end

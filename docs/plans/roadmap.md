@@ -89,7 +89,7 @@ policies geradas. Etapa 2 concluída: `Hidra.Manifest` (custom.hidra em resource
 ator de sistema, bypass reservado, conta suspensa sem acesso e os ajustes de regra registrados. O
 `authorize :always` foi revisto (ADR 0016) e o `MeuApp.Scope` passou para a etapa 5. Etapa 4
 concluída: `Hidra.Resource` no pacote (registrado em `base_resources` pelo instalador) e a regra
-`rbac/resource-authorized`; a auditoria com AshPaperTrail passou para a etapa 5. Etapa 5 concluída: `mix hidra.install`
+`ash/resource-authorized`; a auditoria com AshPaperTrail passou para a etapa 5. Etapa 5 concluída: `mix hidra.install`
 (Access, Scope, contas pelo AshAuthentication com senha e Google, perfis por realm, plug e
 `on_mount`), idempotente e validado num projeto gerado de verdade (seed, cadastro, login e
 permissões), com os testes de acesso gerados no projeto passando e `RoleNotInUse` na exclusão de papéis. Ficaram para a fase 4: auditoria com AshPaperTrail (junto com a aba de histórico do

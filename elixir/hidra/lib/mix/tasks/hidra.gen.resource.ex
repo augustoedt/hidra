@@ -56,29 +56,75 @@ if Code.ensure_loaded?(Igniter) do
       resource = Domain.module(igniter, igniter.args.positional.resource)
       domain = resource |> Module.split() |> Enum.drop(-1) |> Module.concat()
       {plural, singular} = Gen.names(resource)
-      prefix = igniter.args.options[:permissions] || plural
-      realm = String.to_atom(igniter.args.options[:realm] || "backoffice")
-      read = :"#{prefix}_read"
-      manage = :"#{prefix}_manage"
-
       {exists?, igniter} = Gen.exists?(igniter, resource)
+
+      ctx = %{
+        resource: resource,
+        domain: domain,
+        plural: plural,
+        singular: singular,
+        short: resource |> Module.split() |> List.last(),
+        realm: String.to_atom(igniter.args.options[:realm] || "backoffice"),
+        permissions: igniter.args.options[:permissions] || plural,
+        created?: not exists?
+      }
 
       igniter
       |> then(&if(exists?, do: &1, else: create(&1, resource, igniter.args.options[:attrs])))
-      |> Igniter.compose_task("hidra.gen.permission", [to_string(read), "Ver #{plural}"])
-      |> Igniter.compose_task("hidra.gen.permission", [to_string(manage), "Gerenciar #{plural}"])
-      |> Gen.add_permission_line(resource, "action :read, #{inspect(read)}", realm)
-      |> Gen.add_permission_line(
-        resource,
-        "action [:create, :update, :destroy], #{inspect(manage)}",
-        realm
-      )
       |> add_defines(domain, resource, plural, singular)
       |> Gen.add_boundary_export(
         Gen.prefix(igniter),
         domain |> inspect() |> String.replace_prefix(inspect(Gen.prefix(igniter)) <> ".", "")
       )
-      |> create_test(resource, domain, singular, read, manage)
+      |> access(ctx)
+    end
+
+    # Quem decide o acesso é o módulo que implementa `gen_resource` (o rbac); sem ele, policy Ash
+    # comum: precisa de ator.
+    defp access(igniter, ctx) do
+      case Gen.hooks(igniter, :gen_resource, 2) do
+        [] -> plain_access(igniter, ctx)
+        hooks -> Enum.reduce(hooks, igniter, & &1.gen_resource(&2, ctx))
+      end
+    end
+
+    defp plain_access(igniter, ctx) do
+      source = Gen.source(igniter, ctx.resource)
+
+      igniter
+      |> then(fn igniter ->
+        if source =~ "Ash.Policy.Authorizer",
+          do: igniter,
+          else:
+            Spark.Igniter.add_extension(
+              igniter,
+              ctx.resource,
+              Ash.Resource,
+              :authorizers,
+              Ash.Policy.Authorizer
+            )
+      end)
+      |> then(fn igniter ->
+        if Regex.match?(~r/^\s*policies\s+do\b/m, source),
+          do: igniter,
+          else:
+            Ash.Resource.Igniter.add_block(igniter, ctx.resource, :policies, """
+            policy always() do
+              authorize_if actor_present()
+            end
+            """)
+      end)
+      |> Gen.create_resource_test(ctx, """
+      test "sem ator não cria" do
+        assert {:error, %Ash.Error.Forbidden{}} = create(nil)
+      end
+
+      test "com ator cria e lê" do
+        actor = %{id: Ash.UUID.generate()}
+        assert {:ok, _} = create(actor)
+        assert {:ok, [_ | _]} = Ash.read(#{ctx.short}, actor: actor)
+      end
+      """)
     end
 
     defp create(igniter, resource, attrs) do
@@ -93,7 +139,6 @@ if Code.ensure_loaded?(Igniter) do
 
       igniter
       |> Igniter.compose_task("ash.gen.resource", args)
-      |> Gen.use_hidra_resource(resource)
       |> Ash.Resource.Igniter.add_new_action(resource, :read, @read)
     end
 
@@ -123,57 +168,5 @@ if Code.ensure_loaded?(Igniter) do
         Gen.add_define(igniter, domain, resource, name, code)
       end)
     end
-
-    defp create_test(igniter, resource, domain, singular, read, manage) do
-      app = Igniter.Project.Application.app_name(igniter)
-      domain_dir = domain |> Module.split() |> List.last() |> Macro.underscore()
-      path = "test/#{app}/#{domain_dir}/#{singular}_test.exs"
-      data_case = Module.concat(Gen.prefix(igniter), DataCase)
-      {data_case?, igniter} = Gen.exists?(igniter, data_case)
-
-      use_case =
-        if data_case?,
-          do: "use #{inspect(data_case)}, async: true",
-          else: "use ExUnit.Case, async: false"
-
-      Igniter.create_new_file(
-        igniter,
-        path,
-        """
-        defmodule #{inspect(resource)}Test do
-          @moduledoc false
-          #{use_case}
-
-          alias #{inspect(resource)}
-
-          defp actor(permissions), do: %{id: Ash.UUID.generate(), role: %{permissions: permissions}}
-
-          defp input, do: #{short(resource)} |> Ash.Generator.action_input(:create) |> Enum.at(0)
-
-          defp create(actor) do
-            #{short(resource)}
-            |> Ash.Changeset.for_create(:create, input(), actor: actor)
-            |> Ash.create()
-          end
-
-          test "sem #{manage} não cria" do
-            assert {:error, %Ash.Error.Forbidden{}} = create(actor([]))
-          end
-
-          test "com #{manage} cria, e com #{read} lê" do
-            assert {:ok, _} = create(actor([#{inspect(manage)}]))
-            assert {:ok, [_ | _]} = Ash.read(#{short(resource)}, actor: actor([#{inspect(read)}]))
-          end
-
-          test "sem #{read} a leitura vem vazia" do
-            assert {:ok, []} = Ash.read(#{short(resource)}, actor: actor([]))
-          end
-        end
-        """,
-        on_exists: :skip
-      )
-    end
-
-    defp short(resource), do: resource |> Module.split() |> List.last()
   end
 end
