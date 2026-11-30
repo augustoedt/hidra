@@ -8,7 +8,9 @@ if Code.ensure_loaded?(Igniter) do
         mix hidra.tenant.install --yes
 
     Gera o domain `Platform` com o resource `Tenant` (`name`, `slug` único, `status`), grava
-    `config :hidra, tenant_resource:` e liga o módulo em `config :hidra, modules`. Depois, todo
+    `config :hidra, tenant_resource:` e liga o módulo em `config :hidra, modules`. Com `--units`,
+    gera também `Platform.Unit`, a unidade dentro do tenant (filial, setor): conta com unidade só
+    alcança a própria (`hidra.gen.resource ... --tenant --unit`). Depois, todo
     resource declara se é de tenant (`mix hidra.gen.resource ... --tenant`) ou global (com ADR).
     Normalmente chamado pelo `mix hidra.install --with tenant`.
     """
@@ -27,7 +29,7 @@ if Code.ensure_loaded?(Igniter) do
     def info(_argv, _parent) do
       %Igniter.Mix.Task.Info{
         group: :hidra,
-        schema: [yes: :boolean],
+        schema: [units: :boolean, yes: :boolean],
         aliases: [y: :yes],
         composes: ["hidra.gen.domain", "hidra.gen.resource"]
       }
@@ -69,6 +71,30 @@ if Code.ensure_loaded?(Igniter) do
         "identity :unique_slug, [:slug], pre_check?: true"
       )
       |> to_tenant(tenant)
+      |> then(&if(igniter.args.options[:units], do: units(&1), else: &1))
+    end
+
+    # A unidade é dado do tenant: gerada como resource de tenant.
+    defp units(igniter) do
+      unit = Module.concat([Gen.prefix(igniter), Platform, Unit])
+      {exists?, igniter} = Gen.exists?(igniter, unit)
+
+      igniter
+      |> Config.configure_new("config.exs", :hidra, [:unit_resource], unit)
+      |> then(fn igniter ->
+        if exists?,
+          do: igniter,
+          else:
+            Igniter.compose_task(igniter, "hidra.gen.resource", [
+              "Platform.Unit",
+              "--attrs",
+              "name:string:required",
+              "--tenant",
+              "--label",
+              "unidades",
+              "--yes"
+            ])
+      end)
     end
 
     # `Ash.ToTenant`: o struct do tenant pode ser passado como `tenant:` e vira o id.

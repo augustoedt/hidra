@@ -92,6 +92,8 @@ Detalhes abaixo, só para quem vai executar o plano.
    `tenant/declared` e `tenant/global-needs-reason`. O núcleo ganhou `gen_context/2` e
    `verify_domain/1` no contrato de módulo, e o `hidra.gen.resource` passou a criar domain novo pelo
    `hidra.gen.domain` (antes o domain saía sem `Hidra.Domain`, e as regras de domain não rodavam).
+   Na mesma parte, a unidade dentro do tenant (opcional): `hidra.tenant.install --units` e
+   `hidra.gen.resource --tenant --unit`, com as policies e o teste de unidade gerados.
 6. **Lint de estrutura para módulos novos.** Família `struct/*` no núcleo, para o pedido "crie um
    blog" não terminar em código fora do padrão Ash:
 

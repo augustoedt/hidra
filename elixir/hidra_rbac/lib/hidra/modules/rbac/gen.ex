@@ -108,6 +108,7 @@ if Code.ensure_loaded?(Igniter) do
     defp test_body(ctx, read, manage) do
       """
       defp actor(permissions), do: %{id: Ash.UUID.generate(), role: %{permissions: permissions}}
+      defp writer, do: actor([#{inspect(read)}, #{inspect(manage)}])
 
       test "sem #{manage} não cria" do
         assert {:error, %Ash.Error.Forbidden{}} = create(actor([]))

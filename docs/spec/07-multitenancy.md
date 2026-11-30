@@ -58,6 +58,22 @@ tenancy do
 end
 ```
 
+## Unidade dentro do tenant (opcional)
+
+Um segundo nível, para tenant com partes que não se veem entre si (filiais, setores): a conta
+pode ficar presa a uma unidade e só alcança os registros dela; conta sem unidade (a gestão do
+tenant) alcança o tenant todo. A separação entre tenants continua sendo a multitenancy do Ash; a
+entre unidades é policy, dentro do tenant.
+
+| Peça | Comportamento |
+|---|---|
+| `mix hidra.tenant.install --units` | Gera `MeuApp.Platform.Unit` (resource de tenant) e grava `config :hidra, unit_resource:` |
+| `mix hidra.gen.resource ... --tenant --unit` | `belongs_to :unit`, `unit_id` aceito no create e duas policies: na criação, `Hidra.Tenancy.Checks.ActorUnit` (o Ash não aceita filtro em create); na leitura, alteração e exclusão, `expr(is_nil(^actor(:unit_id)))` ou `expr(unit_id == ^actor(:unit_id))` |
+| Teste gerado | A conta da unidade A cria só em A e lê só A; a conta sem unidade lê as duas |
+
+O ator precisa ter `unit_id` (a conta, com o módulo accounts; [parte 2](../plans/modularizacao.md)).
+Ator sem o campo conta como "sem unidade".
+
 ## Contas e tenancy
 
 Há um `User` só ([ADR 0015](../decisions/0015-usuario-unico-com-perfil-por-realm.md)). Com `--tenancy attribute`, o realm de

@@ -245,7 +245,7 @@ if Code.ensure_loaded?(Igniter) do
             setup do
               tenant = Ash.Seed.seed!(#{inspect(tenant)}, %{name: "Cliente A", slug: "a-\#{System.unique_integer([:positive])}"})
               Process.put(:tenant, tenant.id)
-              :ok
+          #{Map.get(ctx, :test_setup, "")}    :ok
             end
 
             defp opts(actor), do: [actor: actor, tenant: Process.get(:tenant)]
@@ -280,7 +280,8 @@ if Code.ensure_loaded?(Igniter) do
           alias #{inspect(ctx.resource)}
 
         #{tenant_setup(ctx)}
-          defp input, do: #{ctx.short} |> Ash.Generator.action_input(:create) |> Enum.at(0)
+          defp input,
+            do: #{ctx.short} |> Ash.Generator.action_input(:create) |> Enum.at(0) |> Map.merge(#{Map.get(ctx, :input_extra, "%{}")})
 
           defp create(actor) do
             #{ctx.short}

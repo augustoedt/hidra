@@ -53,6 +53,7 @@ if Code.ensure_loaded?(Igniter) do
           permissions: :string,
           label: :string,
           tenant: :boolean,
+          unit: :boolean,
           global: :string,
           yes: :boolean
         ],
@@ -80,6 +81,8 @@ if Code.ensure_loaded?(Igniter) do
         created?: not exists?,
         options: igniter.args.options,
         test_tenant: nil,
+        test_setup: "",
+        input_extra: "%{}",
         extra_tests: ""
       }
 
@@ -101,10 +104,10 @@ if Code.ensure_loaded?(Igniter) do
     defp context(igniter, ctx) do
       hooks = Gen.hooks(igniter, :gen_context, 2)
 
-      if hooks == [] and (ctx.options[:tenant] || ctx.options[:global]) do
+      if hooks == [] and (ctx.options[:tenant] || ctx.options[:global] || ctx.options[:unit]) do
         Igniter.add_issue(
           igniter,
-          "--tenant e --global são do módulo tenant, que não está ligado: " <>
+          "--tenant, --unit e --global são do módulo tenant, que não está ligado: " <>
             "mix hidra.install --with tenant (pacote hidra_tenant)."
         )
       else
@@ -150,7 +153,7 @@ if Code.ensure_loaded?(Igniter) do
             )
       end)
       |> then(fn igniter ->
-        if Regex.match?(~r/^\s*policies\s+do\b/m, source),
+        if source =~ "actor_present()",
           do: igniter,
           else:
             Ash.Resource.Igniter.add_block(igniter, ctx.resource, :policies, """
@@ -160,6 +163,8 @@ if Code.ensure_loaded?(Igniter) do
             """)
       end)
       |> Gen.create_resource_test(ctx, """
+      defp writer, do: %{id: Ash.UUID.generate()}
+
       test "sem ator não cria" do
         assert {:error, %Ash.Error.Forbidden{}} = create(nil)
       end

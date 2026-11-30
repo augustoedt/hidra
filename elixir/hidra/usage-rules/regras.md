@@ -76,7 +76,8 @@ end
   e o campo ganha rótulo com `--labels campo:Rótulo` (ADR 0019).
 - Com o módulo tenant: todo resource novo é `--tenant` (dado de cliente) ou `--global "ADR-0003:
   motivo"` (dado da plataforma, com ADR em `docs/decisions/`). O tenant vem do scope, nunca de
-  parâmetro (`tenant/*`, ADR 0022).
+  parâmetro (`tenant/*`, ADR 0022). Partes do tenant que não se veem (filiais): `--tenant --unit`,
+  depois de `mix hidra.tenant.install --units`.
 - Resource novo com rbac: passe `--label` em português no `hidra.gen.resource`
   (`--label convites`), para as permissões e a área na tela de perfis não saírem em inglês.
 - Tela do admin para um resource: `mix hidra.gen.admin Dominio.Resource --nav Convites --yes`

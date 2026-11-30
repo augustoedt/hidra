@@ -42,8 +42,11 @@ defmodule Hidra.Module do
 
   @doc """
   Roda antes do acesso no `hidra.gen.resource`: o módulo muda o resource e o `ctx` (o tenant põe a
-  multitenancy, o tenant dos testes em `ctx.test_tenant` e testes a mais em `ctx.extra_tests`), ou
-  recusa com `{:error, msg}`. `ctx.options` traz as opções da linha de comando.
+  multitenancy, o tenant dos testes em `ctx.test_tenant`, linhas a mais no `setup` em
+  `ctx.test_setup`, um mapa somado à entrada do `create` em `ctx.input_extra` e testes a mais em
+  `ctx.extra_tests`), ou recusa com `{:error, msg}`. `ctx.options` traz as opções da linha de
+  comando. Os testes a mais podem usar `create/1`, `input/0`, `opts/1` e `writer/0` (ator que lê e
+  cria, definido pelo módulo de acesso).
   """
   @callback gen_context(Igniter.t(), map()) :: {Igniter.t(), map()} | {:error, String.t()}
 

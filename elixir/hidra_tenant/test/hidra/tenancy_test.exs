@@ -4,7 +4,7 @@ defmodule Hidra.TenancyTest do
   import ExUnit.CaptureIO
 
   alias Hidra.Fixtures.Tenancy
-  alias Hidra.Fixtures.Tenancy.{Note, Plan, Tenant}
+  alias Hidra.Fixtures.Tenancy.{Note, Plan, Report, Tenant, Unit}
   alias Hidra.Modules.Tenant, as: Module
 
   describe "declaração" do
@@ -67,6 +67,49 @@ defmodule Hidra.TenancyTest do
       assert Hidra.Tenancy.adr?("ADR-0003: planos")
       assert Hidra.Tenancy.adr?("adr 12")
       refute Hidra.Tenancy.adr?("não precisa")
+    end
+  end
+
+  describe "unidade dentro do tenant (policies geradas pelo --unit)" do
+    setup do
+      tenant = Ash.Seed.seed!(Tenant, %{name: "T", slug: "t"})
+      a = Ash.Seed.seed!(Unit, %{name: "A", tenant_id: tenant.id})
+      b = Ash.Seed.seed!(Unit, %{name: "B", tenant_id: tenant.id})
+      %{tenant: tenant.id, a: a.id, b: b.id}
+    end
+
+    defp create_in(actor, unit, tenant) do
+      Report
+      |> Ash.Changeset.for_create(:create, %{body: "x", unit_id: unit},
+        actor: actor,
+        tenant: tenant
+      )
+      |> Ash.create()
+    end
+
+    test "conta com unidade cria só na própria; sem unidade, em qualquer uma", ctx do
+      in_a = %{id: Ash.UUID.generate(), unit_id: ctx.a}
+      assert {:ok, _} = create_in(in_a, ctx.a, ctx.tenant)
+      assert {:error, %Ash.Error.Forbidden{}} = create_in(in_a, ctx.b, ctx.tenant)
+      assert {:ok, _} = create_in(%{id: Ash.UUID.generate()}, ctx.b, ctx.tenant)
+    end
+
+    test "conta com unidade lê, altera e exclui só a própria", ctx do
+      all = %{id: Ash.UUID.generate()}
+      in_a = %{id: Ash.UUID.generate(), unit_id: ctx.a}
+      {:ok, _} = create_in(all, ctx.a, ctx.tenant)
+      {:ok, of_b} = create_in(all, ctx.b, ctx.tenant)
+
+      assert [%{unit_id: unit}] = Ash.read!(Report, actor: in_a, tenant: ctx.tenant)
+      assert unit == ctx.a
+      assert length(Ash.read!(Report, actor: all, tenant: ctx.tenant)) == 2
+
+      assert {:error, _} =
+               of_b
+               |> Ash.Changeset.for_update(:update, %{body: "y"}, actor: in_a, tenant: ctx.tenant)
+               |> Ash.update()
+
+      assert {:error, _} = Ash.destroy(of_b, actor: in_a, tenant: ctx.tenant)
     end
   end
 

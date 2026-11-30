@@ -64,6 +64,72 @@ defmodule Hidra.Fixtures.Tenancy.Plan do
   end
 end
 
+defmodule Hidra.Fixtures.Tenancy.Unit do
+  @moduledoc false
+  use Ash.Resource, domain: Hidra.Fixtures.Tenancy, data_layer: Ash.DataLayer.Ets
+
+  multitenancy do
+    strategy :attribute
+    attribute :tenant_id
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :name, :string, allow_nil?: false, public?: true
+  end
+
+  relationships do
+    belongs_to :tenant, Hidra.Fixtures.Tenancy.Tenant, allow_nil?: false
+  end
+
+  actions do
+    defaults [:read, create: [:name]]
+  end
+end
+
+defmodule Hidra.Fixtures.Tenancy.Report do
+  @moduledoc false
+  use Ash.Resource,
+    domain: Hidra.Fixtures.Tenancy,
+    data_layer: Ash.DataLayer.Ets,
+    authorizers: [Ash.Policy.Authorizer]
+
+  multitenancy do
+    strategy :attribute
+    attribute :tenant_id
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :body, :string, public?: true
+  end
+
+  relationships do
+    belongs_to :tenant, Hidra.Fixtures.Tenancy.Tenant, allow_nil?: false
+    belongs_to :unit, Hidra.Fixtures.Tenancy.Unit, allow_nil?: false, public?: true
+  end
+
+  actions do
+    defaults [:read, :destroy, create: [:body, :unit_id], update: [:body]]
+  end
+
+  policies do
+    policy always() do
+      authorize_if actor_present()
+    end
+
+    # Conta com unidade só alcança a própria unidade; conta sem unidade, o tenant todo.
+    policy action_type(:create) do
+      authorize_if Hidra.Tenancy.Checks.ActorUnit
+    end
+
+    policy action_type([:read, :update, :destroy]) do
+      authorize_if expr(is_nil(^actor(:unit_id)))
+      authorize_if expr(unit_id == ^actor(:unit_id))
+    end
+  end
+end
+
 defmodule Hidra.Fixtures.Tenancy do
   @moduledoc false
   use Ash.Domain, validate_config_inclusion?: false
@@ -72,6 +138,8 @@ defmodule Hidra.Fixtures.Tenancy do
     resource Hidra.Fixtures.Tenancy.Tenant
     resource Hidra.Fixtures.Tenancy.Note
     resource Hidra.Fixtures.Tenancy.Plan
+    resource Hidra.Fixtures.Tenancy.Unit
+    resource Hidra.Fixtures.Tenancy.Report
   end
 end
 

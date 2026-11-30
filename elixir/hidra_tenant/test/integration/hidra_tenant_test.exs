@@ -1,7 +1,7 @@
 defmodule Hidra.Integration.HidraTenantTest do
   @moduledoc """
   `mix hidra.install --with tenant` num projeto Mix de verdade, só com o núcleo e o tenant
-  (ADR 0022): gera um resource de tenant e um global, roda os testes gerados (acesso e
+  (ADR 0022): gera um resource de tenant, um global e um com unidade, roda os testes gerados (acesso e
   isolamento) e confere que resource sem declaração é acusado na compilação.
 
       mix test --include integration
@@ -57,7 +57,17 @@ defmodule Hidra.Integration.HidraTenantTest do
 
     assert status == 0, out
 
-    for file <- ~w(platform/tenant blog/post catalog/plan), do: use_ets("lib/demo/#{file}.ex")
+    {out, status} = mix(~w(hidra.tenant.install --units --yes))
+    assert status == 0, out
+
+    {out, status} =
+      mix(~w(hidra.gen.resource Sales.Goal --attrs title:string --tenant --unit --yes))
+
+    assert status == 0, out
+
+    for file <- ~w(platform/tenant platform/unit blog/post catalog/plan sales/goal),
+        do: use_ets("lib/demo/#{file}.ex")
+
     :ok
   end
 

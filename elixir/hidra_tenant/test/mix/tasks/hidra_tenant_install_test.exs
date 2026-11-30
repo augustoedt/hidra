@@ -80,6 +80,48 @@ defmodule Mix.Tasks.Hidra.TenantInstallTest do
     refute plan =~ "multitenancy"
   end
 
+  test "--units cria a unidade como resource de tenant" do
+    igniter =
+      test_project(files: %{"mix.exs" => @mix_exs})
+      |> Igniter.compose_task("hidra.install", ["--with", "tenant", "--yes"])
+      |> apply_igniter!()
+      |> Igniter.compose_task("hidra.tenant.install", ["--units", "--yes"])
+
+    assert igniter.issues == []
+    assert content(igniter, "config/config.exs") =~ "unit_resource: Test.Platform.Unit"
+    assert compact(igniter, "lib/test/platform/unit.ex") =~ "multitenancydostrategy:attribute"
+  end
+
+  test "--tenant --unit: belongs_to, unit_id no create, policies e testes de unidade" do
+    igniter =
+      install()
+      |> apply_igniter!()
+      |> Igniter.compose_task("hidra.tenant.install", ["--units", "--yes"])
+      |> apply_igniter!()
+      |> Igniter.compose_task(
+        "hidra.gen.resource",
+        ~w(Sales.Goal --attrs title:string --tenant --unit)
+      )
+
+    assert igniter.issues == []
+    goal = compact(igniter, "lib/test/sales/goal.ex")
+    assert goal =~ "belongs_to:unit,Test.Platform.Unit,allow_nil?:false,public?:true"
+    assert goal =~ "create:[:unit_id,:title]"
+    assert goal =~ "authorize_ifHidra.Tenancy.Checks.ActorUnit"
+    assert goal =~ "authorize_ifexprunit_id==^actor:unit_id"
+    assert goal =~ "authorize_ifactor_present"
+
+    test = content(igniter, "test/test/sales/goal_test.exs")
+    assert test =~ ~s(describe "unidades")
+    assert test =~ "Process.put(:unit, unit.id)"
+    assert test =~ "Map.merge(%{unit_id: Process.get(:unit)})"
+  end
+
+  test "--unit sem a unidade instalada pede o --units" do
+    assert [issue] = gen(~w(Sales.Goal --tenant --unit)).issues
+    assert issue =~ "mix hidra.tenant.install --units"
+  end
+
   test "sem --tenant nem --global, recusa com a regra" do
     assert [issue] = gen(["Blog.Post"]).issues
     assert issue =~ "--tenant (dado de cliente)"

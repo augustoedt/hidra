@@ -27,6 +27,10 @@ só do núcleo: um projeto pode ter tenant sem RBAC. A declaração precisava de
   `Hidra.Domain.Verifiers.ModuleRules` do núcleo. O gerador ganhou o gancho
   `Hidra.Module.gen_context/2`, que roda antes do acesso.
 
+- Unidade dentro do tenant, opcional (`--units` no instalador, `--unit` no gerador): a
+  separação entre unidades é policy escrita no resource, não multitenancy, porque a conta sem
+  unidade precisa ler o tenant todo sem exceção ao filtro de tenant.
+
 ## Consequências
 
 - A spec 07 troca `use Hidra.Resource, tenant: ...` pela forma acima; o resto dela continua.
