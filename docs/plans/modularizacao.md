@@ -2,7 +2,7 @@
 
 ## Resumo
 
-- **Status:** em andamento; etapas 1 a 4 concluídas em 2026-11-29; próxima, a etapa 5 (tenant).
+- **Status:** em andamento; etapas 1 a 4 concluídas em 2026-11-29; etapa 5 (tenant), parte 1 concluída.
 - **Decidido por:** [ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md).
 - **Objetivo:** um núcleo de lint e módulos opcionais (`hidra_accounts`, `hidra_rbac`,
   `hidra_admin`, `hidra_tenant`, `hidra_api`, `hidra_audit`), escolhidos no `mix hidra.new`. O
@@ -30,7 +30,7 @@ Detalhes abaixo, só para quem vai executar o plano.
 | admin | `hidra.admin.install`, `hidra.gen.admin`, `priv/templates/admin` |
 | api | `hidra.openapi` e a etapa `openapi` do `hidra.check`, regras `api/*` de rota |
 | audit | `hidra.gen.audit` |
-| tenant | ainda não existe (fase 2b) |
+| tenant | pacote `hidra_tenant` (etapa 5) |
 
 ## Etapas
 
@@ -83,7 +83,15 @@ Detalhes abaixo, só para quem vai executar o plano.
    testes e versão; o `hidra.new` aponta cada dependência para o seu pacote. O núcleo não depende
    dos módulos.
 5. **Tenant como módulo.** A fase 2b entra já como `hidra_tenant`, com as regras `tenant/*` e o
-   teste de isolamento.
+   teste de isolamento ([ADR 0022](../decisions/0022-tenant-declarado-em-ash-explicito.md)). Em
+   três partes: (1) o pacote só com o núcleo; (2) tenant com accounts e rbac (`User` com
+   `tenant_id`, tenant do ator no scope, papéis por tenant, regras restantes); (3) `hidra.new
+   --with tenant`, cenário com Docker e documentação.
+   Parte 1 feita (2026-11-30): `hidra_tenant` com o `Platform.Tenant` (`hidra.tenant.install`),
+   `hidra.gen.resource --tenant`/`--global`, o teste de isolamento gerado e as regras
+   `tenant/declared` e `tenant/global-needs-reason`. O núcleo ganhou `gen_context/2` e
+   `verify_domain/1` no contrato de módulo, e o `hidra.gen.resource` passou a criar domain novo pelo
+   `hidra.gen.domain` (antes o domain saía sem `Hidra.Domain`, e as regras de domain não rodavam).
 6. **Lint de estrutura para módulos novos.** Família `struct/*` no núcleo, para o pedido "crie um
    blog" não terminar em código fora do padrão Ash:
 

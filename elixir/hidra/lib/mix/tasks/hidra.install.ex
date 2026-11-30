@@ -37,7 +37,8 @@ if Code.ensure_loaded?(Igniter) do
     @installers [
       accounts: {"hidra.accounts.install", Mix.Tasks.Hidra.Accounts.Install, :hidra_accounts},
       rbac: {"hidra.rbac.install", Mix.Tasks.Hidra.Rbac.Install, :hidra_rbac},
-      admin: {"hidra.admin.install", Mix.Tasks.Hidra.Admin.Install, :hidra_admin}
+      admin: {"hidra.admin.install", Mix.Tasks.Hidra.Admin.Install, :hidra_admin},
+      tenant: {"hidra.tenant.install", Mix.Tasks.Hidra.Tenant.Install, :hidra_tenant}
     ]
 
     @impl Igniter.Mix.Task
@@ -139,6 +140,8 @@ if Code.ensure_loaded?(Igniter) do
       if(realms in [nil, []], do: [], else: ["--realms", Enum.join(realms, ",")]) ++
         if(auth in [nil, []] or "password" in auth, do: [], else: ["--no-password"])
     end
+
+    defp installer_args(_igniter, _name, _modules), do: []
 
     # Pedido com `--with admin`, a falta do AshAuthentication.Phoenix é erro; sem `--with`, aviso.
     defp admin(igniter, task, explicit?) do

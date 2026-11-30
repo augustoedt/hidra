@@ -16,7 +16,8 @@ defmodule Hidra.Modules do
     Hidra.Modules.Rbac,
     Hidra.Modules.Admin,
     Hidra.Modules.Api,
-    Hidra.Modules.Audit
+    Hidra.Modules.Audit,
+    Hidra.Modules.Tenant
   ]
 
   @doc "Implementações carregadas (`Hidra.Module`), na ordem de instalação."
@@ -65,6 +66,18 @@ defmodule Hidra.Modules do
   end
 
   defp requires(name), do: name |> impl() |> then(&if(&1, do: &1.requires(), else: []))
+
+  @doc """
+  Módulos ligados no projeto que está compilando (`config :hidra, :modules` já carregada), para os
+  verifiers.
+  """
+  @spec compiling() :: [atom()]
+  def compiling do
+    case :hidra |> Application.get_env(:modules) |> resolve() do
+      {:ok, modules} -> modules
+      {:error, _unknown} -> names()
+    end
+  end
 
   @doc "Módulos ligados no projeto em `root` (lê `config :hidra, :modules` do `config/config.exs`)."
   @spec enabled(String.t()) :: [atom()]

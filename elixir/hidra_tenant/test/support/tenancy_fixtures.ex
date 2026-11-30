@@ -1,0 +1,98 @@
+# Domains de teste do módulo tenant. Não ligam `Hidra.Domain`: os testes chamam
+# `Hidra.Modules.Tenant.verify_domain/1` sobre `spark_dsl_config/0`, para o caso proibido não
+# virar aviso na compilação.
+
+defmodule Hidra.Fixtures.Tenancy.Tenant do
+  @moduledoc false
+  use Ash.Resource, domain: Hidra.Fixtures.Tenancy, data_layer: Ash.DataLayer.Ets
+
+  attributes do
+    uuid_primary_key :id
+    attribute :name, :string, allow_nil?: false, public?: true
+    attribute :slug, :string, allow_nil?: false, public?: true
+  end
+
+  actions do
+    defaults [:read, create: [:name, :slug]]
+  end
+
+  defimpl Ash.ToTenant do
+    def to_tenant(%{id: id}, _resource), do: id
+  end
+end
+
+defmodule Hidra.Fixtures.Tenancy.Note do
+  @moduledoc false
+  use Ash.Resource, domain: Hidra.Fixtures.Tenancy, data_layer: Ash.DataLayer.Ets
+
+  multitenancy do
+    strategy :attribute
+    attribute :tenant_id
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :body, :string, public?: true
+  end
+
+  relationships do
+    belongs_to :tenant, Hidra.Fixtures.Tenancy.Tenant, allow_nil?: false
+  end
+
+  actions do
+    defaults [:read, :destroy, create: [:body], update: [:body]]
+  end
+end
+
+defmodule Hidra.Fixtures.Tenancy.Plan do
+  @moduledoc false
+  use Ash.Resource,
+    domain: Hidra.Fixtures.Tenancy,
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [Hidra.Dsl.Tenancy]
+
+  tenancy do
+    global("ADR-0001: o catálogo de planos é o mesmo para todos os clientes")
+  end
+
+  attributes do
+    uuid_primary_key :id
+  end
+
+  actions do
+    defaults [:read]
+  end
+end
+
+defmodule Hidra.Fixtures.Tenancy do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource Hidra.Fixtures.Tenancy.Tenant
+    resource Hidra.Fixtures.Tenancy.Note
+    resource Hidra.Fixtures.Tenancy.Plan
+  end
+end
+
+defmodule Hidra.Fixtures.Tenancy.Bad.Loose do
+  @moduledoc false
+  use Ash.Resource, domain: Hidra.Fixtures.Tenancy.Bad, data_layer: Ash.DataLayer.Ets
+
+  attributes do
+    uuid_primary_key :id
+  end
+
+  actions do
+    defaults [:read]
+  end
+end
+
+defmodule Hidra.Fixtures.Tenancy.Bad do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource Hidra.Fixtures.Tenancy.Bad.Loose
+  end
+end

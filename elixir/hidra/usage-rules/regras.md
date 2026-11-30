@@ -74,6 +74,9 @@ end
   `hidra.gen.admin`, para o detalhe sair com o histórico).
 - Na interface do admin: `Role` é "Perfil de acesso", `realm` é "Aplicação" (Backoffice, Produto),
   e o campo ganha rótulo com `--labels campo:Rótulo` (ADR 0019).
+- Com o módulo tenant: todo resource novo é `--tenant` (dado de cliente) ou `--global "ADR-0003:
+  motivo"` (dado da plataforma, com ADR em `docs/decisions/`). O tenant vem do scope, nunca de
+  parâmetro (`tenant/*`, ADR 0022).
 - Resource novo com rbac: passe `--label` em português no `hidra.gen.resource`
   (`--label convites`), para as permissões e a área na tela de perfis não saírem em inglês.
 - Tela do admin para um resource: `mix hidra.gen.admin Dominio.Resource --nav Convites --yes`

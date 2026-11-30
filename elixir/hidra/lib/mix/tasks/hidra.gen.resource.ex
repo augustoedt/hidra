@@ -52,10 +52,12 @@ if Code.ensure_loaded?(Igniter) do
           realm: :string,
           permissions: :string,
           label: :string,
+          tenant: :boolean,
+          global: :string,
           yes: :boolean
         ],
         aliases: [y: :yes],
-        composes: ["ash.gen.resource", "hidra.gen.permission"]
+        composes: ["hidra.gen.domain", "ash.gen.resource", "hidra.gen.permission"]
       }
     end
 
@@ -75,17 +77,51 @@ if Code.ensure_loaded?(Igniter) do
         realm: String.to_atom(igniter.args.options[:realm] || "backoffice"),
         permissions: igniter.args.options[:permissions] || plural,
         label: igniter.args.options[:label] || plural,
-        created?: not exists?
+        created?: not exists?,
+        options: igniter.args.options,
+        test_tenant: nil,
+        extra_tests: ""
       }
 
+      # Domain novo nasce pelo hidra.gen.domain (com `Hidra.Domain`, que roda as regras de domain);
+      # o ash.gen.resource sozinho o criaria sem a extensão.
       igniter
+      |> Igniter.compose_task("hidra.gen.domain", [inspect(domain), "--yes"])
       |> then(&if(exists?, do: &1, else: create(&1, resource, igniter.args.options[:attrs])))
       |> add_defines(domain, resource, plural, singular)
       |> Gen.add_boundary_export(
         Gen.prefix(igniter),
         domain |> inspect() |> String.replace_prefix(inspect(Gen.prefix(igniter)) <> ".", "")
       )
-      |> access(ctx)
+      |> context(ctx)
+    end
+
+    # Módulos que mudam o resource antes do acesso (o tenant); `--tenant`/`--global` sem o
+    # módulo tenant é erro.
+    defp context(igniter, ctx) do
+      hooks = Gen.hooks(igniter, :gen_context, 2)
+
+      if hooks == [] and (ctx.options[:tenant] || ctx.options[:global]) do
+        Igniter.add_issue(
+          igniter,
+          "--tenant e --global são do módulo tenant, que não está ligado: " <>
+            "mix hidra.install --with tenant (pacote hidra_tenant)."
+        )
+      else
+        hooks
+        |> Enum.reduce_while({igniter, ctx}, &run_context/2)
+        |> then(fn
+          {igniter, :error} -> igniter
+          {igniter, ctx} -> access(igniter, ctx)
+        end)
+      end
+    end
+
+    defp run_context(hook, {igniter, ctx}) do
+      case hook.gen_context(igniter, ctx) do
+        {:error, message} -> {:halt, {Igniter.add_issue(igniter, message), :error}}
+        {igniter, ctx} -> {:cont, {igniter, ctx}}
+      end
     end
 
     # Quem decide o acesso é o módulo que implementa `gen_resource` (o rbac); sem ele, policy Ash
@@ -131,7 +167,7 @@ if Code.ensure_loaded?(Igniter) do
       test "com ator cria e lê" do
         actor = %{id: Ash.UUID.generate()}
         assert {:ok, _} = create(actor)
-        assert {:ok, [_ | _]} = Ash.read(#{ctx.short}, actor: actor)
+        assert {:ok, [_ | _]} = Ash.read(#{ctx.short}, opts(actor))
       end
       """)
     end

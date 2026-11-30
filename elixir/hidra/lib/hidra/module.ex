@@ -40,6 +40,19 @@ defmodule Hidra.Module do
   """
   @callback gen_resource(Igniter.t(), map()) :: Igniter.t()
 
+  @doc """
+  Roda antes do acesso no `hidra.gen.resource`: o módulo muda o resource e o `ctx` (o tenant põe a
+  multitenancy, o tenant dos testes em `ctx.test_tenant` e testes a mais em `ctx.extra_tests`), ou
+  recusa com `{:error, msg}`. `ctx.options` traz as opções da linha de comando.
+  """
+  @callback gen_context(Igniter.t(), map()) :: {Igniter.t(), map()} | {:error, String.t()}
+
+  @doc """
+  Regras do módulo que olham todos os resources de um domain: devolve os erros (`Spark.Error.DslError`).
+  Roda no verifier `Hidra.Domain.Verifiers.ModuleRules` de todo domain com `Hidra.Domain`.
+  """
+  @callback verify_domain(map()) :: [Exception.t()]
+
   @doc "O que o módulo acrescenta a uma action criada pelo `hidra.gen.action`, ou `{:error, msg}`."
   @callback gen_action(Igniter.t(), map()) :: Igniter.t() | {:error, String.t()}
 
@@ -49,5 +62,7 @@ defmodule Hidra.Module do
                       annotate_action: 2,
                       problems: 1,
                       gen_resource: 2,
+                      gen_context: 2,
+                      verify_domain: 1,
                       gen_action: 2
 end

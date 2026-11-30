@@ -76,6 +76,8 @@ defmodule Mix.Tasks.Hidra.CoreTest do
     assert resource =~ "Ash.Policy.Authorizer"
     assert resource =~ "authorize_ifactor_present"
     assert content(igniter, "test/test/notes/note_test.exs") =~ "sem ator não cria"
+    # Domain novo nasce com Hidra.Domain (as regras de domain rodam nele).
+    assert content(igniter, "lib/test/notes.ex") =~ "Hidra.Domain"
   end
 
   test "catálogo sem os pacotes de módulos: domain, resource, action e audit" do

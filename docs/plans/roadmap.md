@@ -50,7 +50,7 @@ Resultado (2026-11-26): extensão `Hidra.Domain` com seis verifiers (`api/routes
 gera um projeto com Ash, AshJsonApi e Boundary, passa limpo e transforma uma rota sem paginação e
 um `%Resource{}` na web em achados com arquivo e linha.
 
-## Fase 2b — Tenancy (depois da fase 5)
+## Fase 2b — Tenancy (etapa 5 da modularização, antes da fase 5)
 
 Entrega: `Hidra.Resource, tenant: ...`, `Hidra.Tenancy.Plug`, `on_mount :load_tenant`, a policy
 de isolamento e os verifiers `tenant/*` de [07](../spec/07-multitenancy.md).

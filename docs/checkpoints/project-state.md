@@ -69,9 +69,10 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
    etapas 1 (regras por módulo), 2 (`hidra.install --with`) e 3 (`hidra.new --with`) concluídas;
    etapa 4 (pacotes separados) concluída: `elixir/hidra` (núcleo), `hidra_accounts`, `hidra_rbac`,
    `hidra_admin`, cada um com testes e integrações próprios, e o `hidra.new` põe só os pacotes dos
-   módulos escolhidos. Próxima, a etapa 5 (tenant como módulo).
+   módulos escolhidos. Etapa 5 (tenant como módulo, `hidra_tenant`, ADR 0022): parte 1 concluída;
+   próxima, a parte 2 (tenant com accounts e rbac), depois a 3 (`hidra.new --with tenant`).
 2. Fase 5: front SvelteKit, já como módulo.
-3. Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
+3. Módulos de integração (5b) ficam para depois da fase 5.
 
 ## Questões em aberto
 
@@ -80,7 +81,7 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 2. **Opções do `sv add` sem prompt:** a documentação de add-ons da comunidade não mostra como passar
    opções na linha de comando; confirmar na fase 5 ([09](../spec/09-geradores.md#add-ons-do-sv)).
 3. **hey-api ou `ash_typescript`:** decidir na fase 5, depois de testar o `ash_typescript` em BFF.
-4. **`ash_grant` no RBAC:** decidir na fase 3.
+4. **`ash_grant` no RBAC:** não adotado na fase 3 (o bloco `permissions` cobriu o caso); reavaliar só se o RBAC precisar de regras por atributo.
 
 ## Armadilhas conhecidas
 

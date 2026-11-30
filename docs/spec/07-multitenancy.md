@@ -27,7 +27,7 @@ um tenant padrão para os dados que já existem.
 | Peça | Comportamento |
 |---|---|
 | `MeuApp.Platform.Tenant` | Resource global com `name`, `slug` e `status` (`:active`, `:suspended`) |
-| `Hidra.Resource, tenant: true` | Liga `multitenancy strategy :attribute, attribute :tenant_id` e o `belongs_to :tenant` |
+| `hidra.gen.resource --tenant` | Escreve no resource o `multitenancy strategy :attribute, attribute :tenant_id` do Ash e o `belongs_to :tenant` |
 | `Hidra.Tenancy.Plug` | Define o tenant da requisição **a partir do ator**, nunca de parâmetro ou header livre, e o coloca no `current_scope` ([ADR 0014](../decisions/0014-ash-scope-no-lugar-de-helper-proprio.md)). Com contas de tenant, roda **antes** dos plugs do AshAuthentication: sem o tenant, o login não acha o usuário nem o token (guia de multitenancy do Ash) |
 | `on_mount :load_tenant` | O mesmo para LiveView, recarregado a cada evento junto com o papel |
 | Policy de isolamento | Gerada pela extensão: o ator só alcança registros do próprio tenant |
@@ -36,11 +36,26 @@ um tenant padrão para os dados que já existem.
 
 ## Resources de tenant e resources globais
 
-Todo resource declara a que lado pertence. Não existe padrão implícito:
+Todo resource declara a que lado pertence. Não existe padrão implícito
+([ADR 0022](../decisions/0022-tenant-declarado-em-ash-explicito.md)):
 
 ```elixir
-use Hidra.Resource, domain: MeuApp.Accounts, tenant: true                  # dado de tenant
-use Hidra.Resource, domain: MeuApp.Platform, tenant: {:global, "ADR-0003"} # global, com motivo
+# dado de tenant: a multitenancy do próprio Ash (mix hidra.gen.resource ... --tenant)
+multitenancy do
+  strategy :attribute
+  attribute :tenant_id
+end
+
+relationships do
+  belongs_to :tenant, MeuApp.Platform.Tenant, allow_nil?: false
+end
+
+# global, com motivo (mix hidra.gen.resource ... --global "ADR-0003: motivo")
+use Ash.Resource, extensions: [Hidra.Dsl.Tenancy]
+
+tenancy do
+  global "ADR-0003: o catálogo de planos é o mesmo para todos os clientes"
+end
 ```
 
 ## Contas e tenancy

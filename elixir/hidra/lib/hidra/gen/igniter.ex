@@ -233,6 +233,26 @@ if Code.ensure_loaded?(Igniter) do
         else: Spark.Igniter.add_extension(igniter, domain, Ash.Domain, :extensions, AshPhoenix)
     end
 
+    # Opções das chamadas do teste: com tenant (`ctx.test_tenant`, um resource), cria um tenant por
+    # teste e passa em todas as chamadas.
+    defp tenant_setup(ctx) do
+      case Map.get(ctx, :test_tenant) do
+        nil ->
+          "  defp opts(actor), do: [actor: actor]\n"
+
+        tenant ->
+          """
+            setup do
+              tenant = Ash.Seed.seed!(#{inspect(tenant)}, %{name: "Cliente A", slug: "a-\#{System.unique_integer([:positive])}"})
+              Process.put(:tenant, tenant.id)
+              :ok
+            end
+
+            defp opts(actor), do: [actor: actor, tenant: Process.get(:tenant)]
+          """
+      end
+    end
+
     @doc """
     Teste de acesso do resource gerado: `test/<app>/<domain>/<singular>_test.exs`, com
     `create/1` (entrada do `Ash.Generator`) e o corpo que o módulo dono do acesso escreve.
@@ -259,15 +279,16 @@ if Code.ensure_loaded?(Igniter) do
 
           alias #{inspect(ctx.resource)}
 
+        #{tenant_setup(ctx)}
           defp input, do: #{ctx.short} |> Ash.Generator.action_input(:create) |> Enum.at(0)
 
           defp create(actor) do
             #{ctx.short}
-            |> Ash.Changeset.for_create(:create, input(), actor: actor)
+            |> Ash.Changeset.for_create(:create, input(), opts(actor))
             |> Ash.create()
           end
 
-        #{body}
+        #{body}#{Map.get(ctx, :extra_tests, "")}
         end
         """,
         on_exists: :skip

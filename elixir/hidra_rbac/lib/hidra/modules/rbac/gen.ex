@@ -115,11 +115,11 @@ if Code.ensure_loaded?(Igniter) do
 
       test "com #{manage} cria, e com #{read} lê" do
         assert {:ok, _} = create(actor([#{inspect(manage)}]))
-        assert {:ok, [_ | _]} = Ash.read(#{ctx.short}, actor: actor([#{inspect(read)}]))
+        assert {:ok, [_ | _]} = Ash.read(#{ctx.short}, opts(actor([#{inspect(read)}])))
       end
 
       test "sem #{read} a leitura vem vazia" do
-        assert {:ok, []} = Ash.read(#{ctx.short}, actor: actor([]))
+        assert {:ok, []} = Ash.read(#{ctx.short}, opts(actor([])))
       end
       """
     end

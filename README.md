@@ -14,6 +14,7 @@ verifiers Spark e checagens de CI) mantém o código dentro do padrão depois da
 | [`elixir/hidra_accounts`](elixir/hidra_accounts/README.md) | módulo accounts: autenticação, `User`, realms e perfis |
 | [`elixir/hidra_rbac`](elixir/hidra_rbac/README.md) | módulo rbac: perfis de acesso, catálogo de permissões e policies |
 | [`elixir/hidra_admin`](elixir/hidra_admin/README.md) | módulo admin: admin LiveView |
+| [`elixir/hidra_tenant`](elixir/hidra_tenant/README.md) | módulo tenant: multitenancy por atributo e regras `tenant/*` |
 | [`elixir/hidra_new`](elixir/hidra_new/README.md) | archive do `mix hidra.new` |
 
 ```bash
