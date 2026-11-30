@@ -14,7 +14,9 @@ if Code.ensure_loaded?(Igniter) do
 
       * `use Hidra.Resource` (authorizer e bloco `permissions` ligados);
       * as permissões `<plural>_read` e `<plural>_manage` no catálogo (`--permissions` troca o
-        prefixo);
+        prefixo), descritas como "Ver <label>" e "Gerenciar <label>", e a área com o nome
+        `--label` na tela de perfis de acesso (sem `--label`, o plural do módulo, em inglês:
+        `--label convites` para `Invitation`);
       * o bloco `permissions` (`realm`, com `--realm`, padrão o primeiro de `config :hidra, :realms`);
       * a code interface no domain: `list_<plural>`, `get_<singular>` (por id), `create_`,
         `update_` e `destroy_<singular>`;
@@ -45,7 +47,13 @@ if Code.ensure_loaded?(Igniter) do
       %Igniter.Mix.Task.Info{
         group: :hidra,
         positional: [:resource],
-        schema: [attrs: :string, realm: :string, permissions: :string, yes: :boolean],
+        schema: [
+          attrs: :string,
+          realm: :string,
+          permissions: :string,
+          label: :string,
+          yes: :boolean
+        ],
         aliases: [y: :yes],
         composes: ["ash.gen.resource", "hidra.gen.permission"]
       }
@@ -66,6 +74,7 @@ if Code.ensure_loaded?(Igniter) do
         short: resource |> Module.split() |> List.last(),
         realm: String.to_atom(igniter.args.options[:realm] || "backoffice"),
         permissions: igniter.args.options[:permissions] || plural,
+        label: igniter.args.options[:label] || plural,
         created?: not exists?
       }
 

@@ -1,7 +1,7 @@
 defmodule <%= @web %>.Admin.RoleLive.Index do
   @moduledoc """
   Perfis de acesso no admin (gerado pelo Hidra; no código, `Role`). Papel com permissão reservada (o dono) não é editável pela
-  tela; papel built-in não é excluído; papel em uso é recusado pelo `RoleNotInUse`, com o motivo.
+  tela; papel do sistema (`built_in?`) não é excluído; papel em uso é recusado pelo `RoleNotInUse`, com o motivo.
   """
 
   use <%= @web %>, :live_view
@@ -64,7 +64,7 @@ defmodule <%= @web %>.Admin.RoleLive.Index do
           <span :if={!reserved?(role)}>{length(role.permissions)}</span>
         </:col>
         <:col :let={role} label="">
-          <UI.badge :if={role.built_in?} variant="outline">built-in</UI.badge>
+          <UI.badge :if={role.built_in?} variant="outline">do sistema</UI.badge>
         </:col>
         <:action :let={role}>
           <UI.button

@@ -74,8 +74,11 @@ end
   `hidra.gen.admin`, para o detalhe sair com o histórico).
 - Na interface do admin: `Role` é "Perfil de acesso", `realm` é "Aplicação" (Backoffice, Produto),
   e o campo ganha rótulo com `--labels campo:Rótulo` (ADR 0019).
-- Tela do admin para um resource: `mix hidra.gen.admin Dominio.Resource --yes` depois de compilar
-  (não no mesmo `hidra.plan` que cria o resource).
+- Resource novo com rbac: passe `--label` em português no `hidra.gen.resource`
+  (`--label convites`), para as permissões e a área na tela de perfis não saírem em inglês.
+- Tela do admin para um resource: `mix hidra.gen.admin Dominio.Resource --nav Convites --yes`
+  depois de compilar (não no mesmo `hidra.plan` que cria o resource); sem `--nav`, o menu mostra o
+  nome do módulo em inglês.
 - Admin LiveView: páginas com `alias MeuAppWeb.Admin.Components, as: UI` (`<UI.button>`), dentro
   do `<UI.admin_shell>`, e o item no `MeuAppWeb.Admin.Nav` com a permissão. Permissão só da web
   (rota, menu) vai em `config :hidra, web_permissions`.

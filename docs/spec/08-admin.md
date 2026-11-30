@@ -35,9 +35,11 @@ coluna de id e os atributos `sensitive?` ficam fora da lista; os erros de campo 
 inglês (gettext entra depois).
 
 Prontas também as telas de papéis (`/admin/roles`, com `roles_manage`: permissões agrupadas por
-área, papel com permissão reservada fora da edição, built-in fora da exclusão, papel em uso
-recusado com o motivo) e de contas (`/admin/accounts`, com `users_read`: lista por realm e, com
-`can_assign_user_role?`, seletor dos papéis do realm). O `hidra.admin.install` as acrescenta também
+área, com o nome da área vindo de `Permission.area/1`; papel com permissão reservada fora da
+edição; papel do sistema, `built_in?`, fora da exclusão e marcado "do sistema"; papel em uso
+recusado com o motivo) e de contas (`/admin/accounts`, com `users_read`: lista por realm com o
+status em português, "ativa" ou "suspensa", e, com `can_assign_user_role?`, seletor dos papéis do
+realm). O `hidra.admin.install` as acrescenta também
 a um admin gerado antes delas.
 
 Auditoria: `mix hidra.gen.audit Dominio.Resource` liga o AshPaperTrail no resource

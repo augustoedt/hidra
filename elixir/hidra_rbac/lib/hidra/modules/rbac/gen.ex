@@ -18,10 +18,15 @@ if Code.ensure_loaded?(Igniter) do
 
       igniter
       |> then(&if(ctx.created?, do: use_hidra_resource(&1, ctx.resource), else: &1))
-      |> Igniter.compose_task("hidra.gen.permission", [to_string(read), "Ver #{ctx.plural}"])
+      |> Igniter.compose_task("hidra.gen.permission", [
+        to_string(read),
+        "Ver #{ctx.label}",
+        "--area",
+        capitalize(ctx.label)
+      ])
       |> Igniter.compose_task("hidra.gen.permission", [
         to_string(manage),
-        "Gerenciar #{ctx.plural}"
+        "Gerenciar #{ctx.label}"
       ])
       |> add_permission_line(ctx.resource, "action :read, #{inspect(read)}", ctx.realm)
       |> add_permission_line(
@@ -31,6 +36,8 @@ if Code.ensure_loaded?(Igniter) do
       )
       |> Gen.create_resource_test(ctx, test_body(ctx, read, manage))
     end
+
+    defp capitalize(<<first::utf8, rest::binary>>), do: String.upcase(<<first::utf8>>) <> rest
 
     @doc "Action gerada: a linha no bloco `permissions` (`--permission`, `--public` ou `--own`)."
     def action(igniter, %{resource: resource, name: name, opts: opts}) do

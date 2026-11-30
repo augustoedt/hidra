@@ -82,6 +82,39 @@ defmodule Mix.Tasks.Hidra.GenTest do
     assert content(igniter, "test/test/invitations/invitation_test.exs") =~ "Ash.Generator"
   end
 
+  test "--label descreve as permissões e dá nome à área na tela de perfis" do
+    igniter =
+      project()
+      |> Igniter.compose_task("hidra.gen.resource", [
+        "Invitations.Invitation",
+        "--label",
+        "convites"
+      ])
+
+    assert igniter.issues == []
+    catalog = content(igniter, "lib/test/access/permission.ex")
+    assert catalog =~ ~s(invitations_read: "Ver convites")
+    assert catalog =~ ~s(invitations_manage: "Gerenciar convites")
+    assert catalog =~ ~r/@areas\s*\[[^\]]*invitations: "Convites"/
+
+    # Rodar de novo não duplica a área.
+    again =
+      igniter
+      |> apply_igniter!()
+      |> Igniter.compose_task("hidra.gen.resource", [
+        "Invitations.Invitation",
+        "--label",
+        "convites"
+      ])
+
+    assert length(
+             Regex.scan(
+               ~r/invitations: "Convites"/,
+               content(again, "lib/test/access/permission.ex")
+             )
+           ) == 1
+  end
+
   test "hidra.gen.action exige a categoria e acrescenta action, linha e define" do
     base =
       project()

@@ -191,9 +191,9 @@ defmodule Hidra.Dsl.AccountTest do
       assert :ok = Ash.destroy(spare, actor: @system)
     end
 
-    test "papel built-in não é excluído", %{member: member} do
+    test "papel do sistema não é excluído", %{member: member} do
       assert {:error, error} = Ash.destroy(member, actor: @system)
-      assert Exception.message(error) =~ "papel built-in não pode ser excluído"
+      assert Exception.message(error) =~ "papel do sistema não pode ser excluído"
     end
   end
 

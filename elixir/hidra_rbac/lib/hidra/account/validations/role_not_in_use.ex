@@ -1,6 +1,6 @@
 defmodule Hidra.Account.Validations.RoleNotInUse do
   @moduledoc """
-  Validação da exclusão de papéis (`docs/spec/02-rbac.md`): papel built-in não é excluído, e papel
+  Validação da exclusão de papéis (`docs/spec/02-rbac.md`): papel do sistema (`built_in?`) não é excluído, e papel
   atribuído a alguma conta também não, porque as contas ficariam sem papel.
 
       destroy :destroy do
@@ -28,7 +28,7 @@ defmodule Hidra.Account.Validations.RoleNotInUse do
 
     cond do
       role.built_in? ->
-        {:error, field: :key, message: "papel built-in não pode ser excluído"}
+        {:error, field: :key, message: "papel do sistema não pode ser excluído"}
 
       in_use?(opts[:users], role.id) ->
         {:error, field: :key, message: "papel em uso: troque o papel das contas antes de excluir"}

@@ -2,7 +2,7 @@ defmodule <%= @web %>.Admin.RoleLive.Form do
   @moduledoc """
   Criar e editar perfis de acesso (gerado pelo Hidra; no código, `Role`). As permissões aparecem agrupadas por área (o prefixo
   do nome: `users_read` fica em "Users"), com a descrição do catálogo. As reservadas não aparecem:
-  só papéis built-in as têm, e o `NoEscalation` recusa quem tenta dar o que não tem.
+  só papéis do sistema (`built_in?`) as têm, e o `NoEscalation` recusa quem tenta dar o que não tem.
   """
 
   use <%= @web %>, :live_view
@@ -107,7 +107,7 @@ defmodule <%= @web %>.Admin.RoleLive.Form do
           <legend class="text-sm font-medium">Permissões</legend>
           <input type="hidden" name={@form[:permissions].name <> "[]"} value="" />
           <div :for={{area, permissions} <- @areas} class="flex flex-col gap-2 rounded-md border border-border p-3">
-            <p class="text-xs font-medium uppercase text-muted-foreground">{area}</p>
+            <p class="text-xs font-medium uppercase text-muted-foreground">{Permission.area(area)}</p>
             <label :for={permission <- permissions} class="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"

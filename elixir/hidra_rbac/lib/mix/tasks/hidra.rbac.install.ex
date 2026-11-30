@@ -121,6 +121,14 @@ if Code.ensure_loaded?(Igniter) do
           internal_owner: "Dono do sistema (reservada)",
           system: "Ator de sistema (reservada)"
         ]
+
+      # Nome de cada área (prefixo da permissão) na tela de perfis de acesso.
+      @areas [users: "Usuários", roles: "Perfis de acesso"]
+
+      @doc "Nome da área de permissões (o prefixo: users em users_read); sem nome, o próprio prefixo."
+      @spec area(String.t()) :: String.t()
+      def area(prefix),
+        do: Enum.find_value(@areas, prefix, fn {key, name} -> to_string(key) == prefix && name end)
       """
     end
 
@@ -187,7 +195,7 @@ if Code.ensure_loaded?(Igniter) do
 
       """
       @moduledoc \"\"\"
-      Papéis built-in. Idempotente: cria só o que falta. Roda com o ator de sistema.
+      Papéis do sistema (`built_in?`). Idempotente: cria só o que falta. Roda com o ator de sistema.
 
           #{inspect(ctx.access)}.Seeds.run()
       \"\"\"
@@ -196,7 +204,7 @@ if Code.ensure_loaded?(Igniter) do
 
       @realms [#{realms}]
 
-      @doc "Cria os papéis built-in que ainda não existem."
+      @doc "Cria os papéis do sistema que ainda não existem."
       def run do
         actor = Hidra.Access.system_actor()
 

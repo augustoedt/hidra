@@ -43,7 +43,7 @@ Implementados: `hidra.gen.domain`, `hidra.gen.resource`, `hidra.gen.action`,
 `hidra.gen.permission`, `hidra.gen.admin` e `hidra.gen.audit` ([08](08-admin.md#estado-2026-11-27)), `hidra.gen --list` e `hidra.plan`, validados num projeto gerado pelo
 teste de integração (plano aplicado duas vezes sem mudança, teste de acesso gerado passando).
 Ainda não: `--format json` em cada gerador (o JSON sai do `hidra.plan`), entrada no Boundary,
-rotas JSON:API e `--web` no `hidra.gen.resource` (a auditoria é o `hidra.gen.audit`, à parte), seed dos papéis built-in no
+rotas JSON:API e `--web` no `hidra.gen.resource` (a auditoria é o `hidra.gen.audit`, à parte), seed dos papéis do sistema no
 `hidra.gen.permission`, `hidra.gen.change`/`validation`/`preparation` e `hidra.gen.eject`.
 
 O `hidra.gen.action` exige uma de `--permission`, `--public` ou `--own`: sem ela a action ficaria
@@ -57,9 +57,9 @@ edição (`Hidra.Gen.Igniter`) localizam o domain pelo arquivo, não pela config
 | Gerador | Compõe | Gera |
 |---|---|---|
 | `hidra.gen.domain Access` | `ash.gen.domain` | domain, entrada no Boundary, `docs/` do domain |
-| `hidra.gen.resource Accounts.Invitation --attrs email:ci_string:required` | `ash.gen.resource`, `ash.extend` | resource com `Hidra.Resource`, bloco `permissions`, code interface no domain, rotas JSON:API, PaperTrail, teste de acesso; com `--web`, as páginas do front |
+| `hidra.gen.resource Accounts.Invitation --attrs email:ci_string:required --label convites` | `ash.gen.resource`, `ash.extend` | resource com `Hidra.Resource`, bloco `permissions` (permissões "Ver convites"/"Gerenciar convites" e a área "Convites"; sem `--label`, o plural em inglês), code interface no domain, rotas JSON:API, PaperTrail, teste de acesso; com `--web`, as páginas do front |
 | `hidra.gen.action Accounts.User :deactivate --type update` | edição Igniter | action, `define` no domain, permissão, rota (se exposta), teste |
-| `hidra.gen.permission users_invite "Convidar usuários"` | edição Igniter | entrada no catálogo de permissões e no seed dos papéis built-in |
+| `hidra.gen.permission users_invite "Convidar usuários"` | edição Igniter | entrada no catálogo de permissões; com `--area Usuários`, o nome da área em `@areas` se ainda não houver |
 | `hidra.gen.change`, `hidra.gen.validation`, `hidra.gen.preparation` | `ash.gen.change`, `ash.gen.validation`, `ash.gen.preparation` | módulo no lugar padrão, ligado na action, teste |
 | `hidra.gen.admin Accounts.User` | edição Igniter ou add-on `sv` | telas do admin ([08](08-admin.md)) |
 | `hidra.gen.page Accounts.User --pages index,show,form` | add-on `@hidra/sv` | páginas SvelteKit com `+page.server.ts`, form action validada pelo schema Zod gerado, `can()` nos botões |

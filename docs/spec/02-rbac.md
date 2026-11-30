@@ -7,8 +7,8 @@ ecossistema comparadas em [10](10-modulos.md#permissões-por-que-uma-extensão-p
 
 | Conceito | Onde vive | Quem cria |
 |---|---|---|
-| **Permissão** | `MeuApp.Access.Permission`, um `Ash.Type.Enum` fechado (`users_read`, `users_manage`, `roles_manage`…) | Gerador; depois o projeto edita |
-| **Papel** | resource `MeuApp.Access.Role` no banco: `key`, `name`, `realm`, `permissions`, `built_in?` | Gerador; os papéis built-in vêm de seed idempotente (upsert pela `key`) |
+| **Permissão** | `MeuApp.Access.Permission`, um `Ash.Type.Enum` fechado (`users_read`, `users_manage`, `roles_manage`…), com `@areas` e `area/1`: o nome de cada área (prefixo) na tela de perfis | Gerador; depois o projeto edita |
+| **Papel** | resource `MeuApp.Access.Role` no banco: `key`, `name`, `realm`, `permissions`, `built_in?` | Gerador; os papéis do sistema (`built_in?`) vêm de seed idempotente (upsert pela `key`) |
 | **Atribuição** | `belongs_to :role` na conta (um papel por conta) | Extensão (atributo e relacionamento) |
 | **Escopo** | atributo da conta (`tenant_id`, `assigned_organization_ids`) e policy própria | Projeto |
 | **Realm** | `:backoffice` (equipe interna, StaffUser), `:product` (usuários do produto, ProductUser)… Um papel só pode ser atribuído a uma conta do mesmo realm. Cada realm tem um perfil próprio | Flag `--realms` ([ADR 0015](../decisions/0015-usuario-unico-com-perfil-por-realm.md)) |
@@ -121,7 +121,7 @@ a validação de realm e a change de papel padrão na criação. A partir dos pe
 | Bypass da permissão reservada | Primeira policy de cada resource do bloco `permissions`, gerada pelo transformer, cobrindo as permissões reservadas `internal_owner` e `system` ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)): `bypass {Hidra.Access.Checks.Can, permission: :internal_owner}`. O super usuário é quem tem a permissão reservada, nunca quem tem um papel com certo nome. É a forma que o guia "Authorize Access to Resources" recomenda para super usuários (bypass no domain). |
 | `on_mount {:require_permission, p}` | Protege um live_session pela permissão, nunca pelo tipo de conta. |
 | `Validations.NoEscalation` | Ninguém concede, a um papel, uma permissão que não tem. Permissões reservadas não vão para papéis editáveis. |
-| `Validations.RoleNotInUse` | Papel atribuído a alguém, ou built-in, não pode ser excluído. Conta as contas com o ator de sistema (`users:` aponta o resource de contas); a action de exclusão é `require_atomic? false`. |
+| `Validations.RoleNotInUse` | Papel atribuído a alguém, ou do sistema (`built_in?`), não pode ser excluído. Conta as contas com o ator de sistema (`users:` aponta o resource de contas); a action de exclusão é `require_atomic? false`. |
 | Auditoria | `Role` e a action de atribuição com AshPaperTrail, ligados pelo `Hidra.Resource`. |
 
 ## Leitura pelo manifest
