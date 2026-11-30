@@ -113,7 +113,7 @@ if Code.ensure_loaded?(Igniter) do
         Igniter.create_new_file(
           igniter,
           file,
-          Template.render("admin/liveview/" <> template, assigns),
+          Template.render("admin/liveview/" <> template, assigns, :hidra_admin),
           on_exists: :skip
         )
       end)
@@ -151,7 +151,8 @@ if Code.ensure_loaded?(Igniter) do
             ),
             Template.render(
               "admin/liveview/access_screens_test.exs.eex",
-              [conn_case: inspect(conn_case)] ++ assigns
+              [conn_case: inspect(conn_case)] ++ assigns,
+              :hidra_admin
             ),
             on_exists: :skip
           )
@@ -200,7 +201,7 @@ if Code.ensure_loaded?(Igniter) do
         {"admin.css.eex", "assets/css/admin.css"}
       ]
       |> Enum.reduce(igniter, fn {template, path}, igniter ->
-        content = Template.render("admin/liveview/" <> template, assigns)
+        content = Template.render("admin/liveview/" <> template, assigns, :hidra_admin)
         Igniter.create_new_file(igniter, path, content, on_exists: :skip)
       end)
     end
@@ -287,10 +288,10 @@ if Code.ensure_loaded?(Igniter) do
             Module.concat(ctx.web, "Admin.DashboardLiveTest"),
             :test
           ),
-          Template.render("admin/liveview/dashboard_live_test.exs.eex",
-            web: inspect(ctx.web),
-            app: inspect(ctx.app),
-            conn_case: inspect(conn_case)
+          Template.render(
+            "admin/liveview/dashboard_live_test.exs.eex",
+            [web: inspect(ctx.web), app: inspect(ctx.app), conn_case: inspect(conn_case)],
+            :hidra_admin
           ),
           on_exists: :skip
         )

@@ -96,7 +96,7 @@ defmodule HidraNew do
         {"raiz do monorepo", fn -> root(opts) end},
         {"phoenix e ash", fn -> cmd(runner, "mix", igniter_new(opts), opts.path) end},
         {"porta do banco", fn -> db_port(api, opts.db_port) end},
-        {"dependência hidra", fn -> add_hidra(api, opts.hidra) end},
+        {"dependência hidra", fn -> add_hidra(api, opts.hidra, opts.modules) end},
         {"deps.get", fn -> cmd(runner, "mix", ["deps.get"], api) end},
         {"hidra.install", fn -> cmd(runner, "mix", hidra_install(opts), api) end},
         {"ash.codegen", fn -> cmd(runner, "mix", ["ash.codegen", "initial"], api) end},
@@ -242,16 +242,17 @@ defmodule HidraNew do
     :ok
   end
 
+  # Pacotes do Hidra por módulo (ADR 0021); `api` e `audit` estão no próprio `hidra`.
+  @packages %{"accounts" => "hidra_accounts", "rbac" => "hidra_rbac", "admin" => "hidra_admin"}
+
   @doc false
-  def add_hidra(api, hidra) do
+  # `override: true`: os pacotes declaram uns aos outros por `path` (`../hidra`), que no projeto
+  # cai em `deps/hidra`; sem o override o Mix acusa definições divergentes.
+  def add_hidra(api, hidra, modules \\ []) do
     mix = Path.join(api, "mix.exs")
     source = File.read!(mix)
-
-    dep =
-      case hidra do
-        {:path, path} -> ~s({:hidra, path: #{inspect(path)}})
-        {:github, repo} -> ~s({:hidra, github: #{inspect(repo)}, sparse: "elixir/hidra"})
-      end
+    packages = ["hidra" | for(m <- modules, p = @packages[m], do: p)]
+    deps = Enum.map_join(packages, "", &"      #{dep(&1, hidra)},\n")
 
     cond do
       source =~ "{:hidra," ->
@@ -260,13 +261,20 @@ defmodule HidraNew do
       source =~ ~r/defp deps do\n\s*\[\n/ ->
         File.write!(
           mix,
-          Regex.replace(~r/(defp deps do\n\s*\[\n)/, source, "\\1      #{dep},\n", global: false)
+          Regex.replace(~r/(defp deps do\n\s*\[\n)/, source, "\\1" <> deps, global: false)
         )
 
         :ok
 
       true ->
-        {:error, "não achei `defp deps do [` em #{mix}; acrescente #{dep} à mão."}
+        {:error, "não achei `defp deps do [` em #{mix}; acrescente à mão:\n" <> deps}
     end
   end
+
+  defp dep(package, {:path, path}),
+    do:
+      ~s({:#{package}, path: #{inspect(Path.join(Path.dirname(path), package))}, override: true})
+
+  defp dep(package, {:github, repo}),
+    do: ~s({:#{package}, github: #{inspect(repo)}, sparse: "elixir/#{package}", override: true})
 end

@@ -292,7 +292,7 @@ if Code.ensure_loaded?(Igniter) do
         Igniter.create_new_file(
           igniter,
           ProjectModule.proper_location(igniter, live.(module)),
-          Template.render("admin/liveview/#{page}_live.ex.eex", assigns(ctx)),
+          Template.render("admin/liveview/#{page}_live.ex.eex", assigns(ctx), :hidra_admin),
           on_exists: :skip
         )
       end)
@@ -336,7 +336,8 @@ if Code.ensure_loaded?(Igniter) do
             ),
             Template.render(
               "admin/liveview/resource_live_test.exs.eex",
-              assigns(Map.put(ctx, :conn_case, inspect(conn_case)))
+              assigns(Map.put(ctx, :conn_case, inspect(conn_case))),
+              :hidra_admin
             ),
             on_exists: :skip
           )

@@ -110,7 +110,7 @@ mix hidra.gen.admin Accounts.User --pages index,show,form --yes
 
 ## Personalizar o template
 
-Os templates ficam no pacote (`elixir/hidra/priv/templates/admin/{liveview,svelte}`). O projeto
+Os templates ficam no pacote do admin (`elixir/hidra_admin/priv/templates/admin/{liveview,svelte}`). O projeto
 pode sobrescrever qualquer um copiando para `api/priv/hidra/templates/admin/...` com
 `mix hidra.gen.admin.eject <página>`; o gerador passa a usar a cópia do projeto. A cópia
 sobrescrita aparece em `mix hidra.info` para o agente saber que o padrão mudou.

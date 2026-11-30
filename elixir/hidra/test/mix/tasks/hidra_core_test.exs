@@ -1,0 +1,89 @@
+defmodule Mix.Tasks.Hidra.CoreTest do
+  @moduledoc "O núcleo sozinho (sem os pacotes de módulos): instalação, geradores e plano."
+  use ExUnit.Case, async: false
+
+  import Igniter.Test
+
+  @mix_exs """
+  defmodule Test.MixProject do
+    use Mix.Project
+
+    def project, do: [app: :test, version: "0.1.0", elixir: "~> 1.18", deps: deps()]
+
+    defp deps do
+      [
+        {:ash, "~> 3.0"},
+        {:simple_sat, "~> 0.1"}
+      ]
+    end
+  end
+  """
+
+  defp project do
+    test_project(files: %{"mix.exs" => @mix_exs})
+    |> Igniter.compose_task("hidra.install", ["--yes"])
+    |> apply_igniter!()
+  end
+
+  defp content(igniter, path) do
+    {:ok, source} = Rewrite.source(igniter.rewrite, path)
+    Rewrite.Source.get(source, :content)
+  end
+
+  test "hidra.install só com o núcleo: credo, formatter e nenhum módulo" do
+    igniter =
+      Igniter.compose_task(test_project(files: %{"mix.exs" => @mix_exs}), "hidra.install", [
+        "--yes"
+      ])
+
+    assert igniter.issues == []
+    refute Enum.any?(Rewrite.sources(igniter.rewrite), &String.contains?(&1.path, "accounts"))
+    assert content(igniter, ".credo.exs") =~ "Hidra.Credo"
+  end
+
+  test "pedir um módulo sem o pacote diz qual pacote acrescentar" do
+    igniter =
+      Igniter.compose_task(test_project(files: %{"mix.exs" => @mix_exs}), "hidra.install", [
+        "--with",
+        "audit",
+        "--yes"
+      ])
+
+    assert igniter.issues == []
+
+    missing =
+      Igniter.compose_task(test_project(files: %{"mix.exs" => @mix_exs}), "hidra.install", [
+        "--with",
+        "rbac",
+        "--yes"
+      ])
+
+    assert [issue] = missing.issues
+    assert issue =~ "O módulo rbac é do pacote hidra_rbac"
+    assert issue =~ ~s({:hidra_rbac, github: "augustoedt/hidra", sparse: "elixir/hidra_rbac"})
+  end
+
+  test "hidra.gen.resource sem rbac: policy Ash comum e teste por ator" do
+    igniter =
+      Igniter.compose_task(project(), "hidra.gen.resource", [
+        "Notes.Note",
+        "--attrs",
+        "body:string"
+      ])
+
+    assert igniter.issues == []
+    resource = content(igniter, "lib/test/notes/note.ex") |> String.replace(~r/[\s()]/, "")
+    assert resource =~ "Ash.Policy.Authorizer"
+    assert resource =~ "authorize_ifactor_present"
+    assert content(igniter, "test/test/notes/note_test.exs") =~ "sem ator não cria"
+  end
+
+  test "catálogo sem os pacotes de módulos: domain, resource, action e audit" do
+    assert Enum.map(Hidra.Gen.list(), & &1.name) == ~w(domain resource action audit)
+  end
+
+  test "plano: gerador desconhecido é recusado com a lista dos que existem" do
+    assert {:error, [problem]} = Hidra.Gen.step_argv(%{"gen" => "permission", "args" => ["x"]})
+    assert problem =~ "gerador \"permission\" não existe"
+  end
+end

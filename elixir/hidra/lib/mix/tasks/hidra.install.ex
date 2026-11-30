@@ -168,25 +168,50 @@ if Code.ensure_loaded?(Igniter) do
               {:ok, modules, true}
 
             {:error, unknown} ->
-              {:error,
-               "--with não conhece #{Enum.map_join(unknown, ", ", &to_string/1)}. Módulos: " <>
-                 Enum.map_join(Hidra.Modules.names() -- [:core], ", ", &to_string/1) <> "."}
+              {:error, unknown_message(unknown)}
           end
       end
     end
 
     # Projeto que já declara `config :hidra, modules` reinstala o que declarou: rodar de novo sem
     # `--with` não acrescenta módulo por ter achado uma dependência nova.
+    # Módulo conhecido do Hidra cujo pacote não está no projeto: diz qual pacote acrescentar.
+    defp unknown_message(unknown) do
+      packages =
+        for {name, {_task, _module, package}} <- @installers, into: %{}, do: {name, package}
+
+      case Enum.split_with(unknown, &Map.has_key?(packages, &1)) do
+        {[name | _], _} ->
+          package = packages[name]
+
+          "O módulo #{name} é do pacote #{package}, que não está no projeto: acrescente " <>
+            "`{:#{package}, github: \"augustoedt/hidra\", sparse: \"elixir/#{package}\"}` ao mix.exs."
+
+        {[], unknown} ->
+          "--with não conhece #{Enum.map_join(unknown, ", ", &to_string/1)}. Módulos: " <>
+            Enum.map_join(
+              Map.keys(packages) ++ (Hidra.Modules.names() -- [:core]),
+              ", ",
+              &to_string/1
+            ) <>
+            "."
+      end
+    end
+
     defp declared_modules(igniter), do: Gen.declared_modules(igniter)
 
     defp default_modules(igniter) do
       {admin?, _igniter} =
         ProjectModule.module_exists(igniter, Phoenix.web_module_name(igniter, "LiveUserAuth"))
 
-      [:core, :accounts, :rbac] ++
-        if(admin?, do: [:admin], else: []) ++
-        if(Deps.has_dep?(igniter, :ash_json_api), do: [:api], else: []) ++
-        if(Deps.has_dep?(igniter, :ash_paper_trail), do: [:audit], else: [])
+      # Só módulos cujo pacote está carregado (ADR 0021): projeto só com `hidra` fica no núcleo.
+      available = Hidra.Modules.names()
+
+      ([:core, :accounts, :rbac] ++
+         if(admin?, do: [:admin], else: []) ++
+         if(Deps.has_dep?(igniter, :ash_json_api), do: [:api], else: []) ++
+         if(Deps.has_dep?(igniter, :ash_paper_trail), do: [:audit], else: []))
+      |> Enum.filter(&(&1 in available))
     end
 
     defp option(igniter, key, default) do

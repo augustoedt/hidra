@@ -11,7 +11,8 @@ defmodule Hidra.Integration.HidraInstallAccountsTest do
   @moduletag :integration
   @moduletag timeout: 900_000
 
-  @hidra Path.expand("../..", __DIR__)
+  @elixir Path.expand("../../..", __DIR__)
+  @hidra Path.join(@elixir, "hidra")
   @root Path.expand("../../tmp/integration_accounts", __DIR__)
 
   @flow ~S"""
@@ -20,7 +21,7 @@ defmodule Hidra.Integration.HidraInstallAccountsTest do
   params = %{"email" => "ana@x.com", "password" => "senha-forte-123", "password_confirmation" => "senha-forte-123"}
   {:ok, user} = AshAuthentication.Strategy.action(strategy, :register, params)
   IO.puts("CADASTRO=#{user.realm}:#{user.status}")
-  user = Ash.load!(user, [:profile], actor: Hidra.Access.system_actor())
+  user = Ash.load!(user, [:profile], actor: Hidra.Actor.system())
   IO.puts("PERFIL=#{match?(%Ash.Union{type: :product}, user.profile)}")
   IO.puts("PAPEL=#{Ash.Resource.Info.relationship(User, :role) != nil}")
   """
@@ -39,6 +40,7 @@ defmodule Hidra.Integration.HidraInstallAccountsTest do
         defp deps do
           [
             {:hidra, path: #{inspect(@hidra)}},
+            {:hidra_accounts, path: #{inspect(Path.join(@elixir, "hidra_accounts"))}},
             {:ash, "~> 3.33"},
             {:ash_authentication, "~> 4.15"},
             {:igniter, "~> 0.8", only: [:dev, :test]},

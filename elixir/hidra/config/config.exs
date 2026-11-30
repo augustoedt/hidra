@@ -9,12 +9,3 @@ if config_env() == :test do
   # mesma linha (ash/documentation/topics/development/backwards-compatibility-config.md).
   config :ash, policies: [no_filter_static_forbidden_reads?: false]
 end
-
-if config_env() == :test do
-  config :hidra,
-    permission_catalog: Hidra.Fixtures.Rbac.Permission,
-    realms: [:backoffice, :product]
-
-  # Domain do fixture de RBAC, lido pelo Ash.Info.Manifest nos testes do Hidra.Manifest.
-  config :hidra, ash_domains: [Hidra.Fixtures.Rbac]
-end

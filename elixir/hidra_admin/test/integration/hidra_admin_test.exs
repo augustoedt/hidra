@@ -14,7 +14,8 @@ defmodule Hidra.Integration.HidraAdminTest do
   @moduletag :integration
   @moduletag timeout: 1_800_000
 
-  @hidra Path.expand("../..", __DIR__)
+  @elixir Path.expand("../../..", __DIR__)
+  @hidra Path.join(@elixir, "hidra")
   @tmp Path.expand("../../tmp", __DIR__)
   @root Path.join(@tmp, "integration_admin")
 
@@ -48,7 +49,7 @@ defmodule Hidra.Integration.HidraAdminTest do
       String.replace(
         File.read!(mix_exs),
         "defp deps do\n    [\n",
-        "defp deps do\n    [\n      {:hidra, path: #{inspect(@hidra)}},\n",
+        "defp deps do\n    [\n      {:hidra, path: #{inspect(@hidra)}},\n      {:hidra_accounts, path: #{inspect(Path.join(@elixir, "hidra_accounts"))}},\n      {:hidra_rbac, path: #{inspect(Path.join(@elixir, "hidra_rbac"))}},\n      {:hidra_admin, path: #{inspect(Path.join(@elixir, "hidra_admin"))}},\n",
         global: false
       )
     )

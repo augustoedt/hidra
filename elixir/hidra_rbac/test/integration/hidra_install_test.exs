@@ -14,7 +14,8 @@ defmodule Hidra.Integration.HidraInstallTest do
   @moduletag :integration
   @moduletag timeout: 900_000
 
-  @hidra Path.expand("../..", __DIR__)
+  @elixir Path.expand("../../..", __DIR__)
+  @hidra Path.join(@elixir, "hidra")
   @root Path.expand("../../tmp/integration_install", __DIR__)
 
   @flow ~S"""
@@ -53,6 +54,8 @@ defmodule Hidra.Integration.HidraInstallTest do
         defp deps do
           [
             {:hidra, path: #{inspect(@hidra)}},
+            {:hidra_accounts, path: #{inspect(Path.join(@elixir, "hidra_accounts"))}},
+            {:hidra_rbac, path: #{inspect(Path.join(@elixir, "hidra_rbac"))}},
             {:ash, "~> 3.33"},
             {:ash_authentication, "~> 4.15"},
             {:igniter, "~> 0.8", only: [:dev, :test]},
@@ -146,7 +149,7 @@ defmodule Hidra.Integration.HidraInstallTest do
     catalog = out |> String.split("\n", trim: true) |> List.last() |> Jason.decode!()
 
     assert Enum.map(catalog["generators"], & &1["name"]) ==
-             ~w(domain resource action permission admin audit)
+             ~w(domain resource action permission audit)
 
     write("ruim.json", ~s({"steps": [{"gen": "resouce", "args": []}]}))
     {out, 1} = mix(["hidra.plan", "validate", "ruim.json"])

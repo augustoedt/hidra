@@ -2,7 +2,7 @@
 
 ## Resumo
 
-- **Status:** em andamento; etapas 1, 2 e 3 concluídas em 2026-11-29; etapa 4, parte 1 concluída.
+- **Status:** em andamento; etapas 1 a 4 concluídas em 2026-11-29; próxima, a etapa 5 (tenant).
 - **Decidido por:** [ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md).
 - **Objetivo:** um núcleo de lint e módulos opcionais (`hidra_accounts`, `hidra_rbac`,
   `hidra_admin`, `hidra_tenant`, `hidra_api`, `hidra_audit`), escolhidos no `mix hidra.new`. O
@@ -71,6 +71,14 @@ Detalhes abaixo, só para quem vai executar o plano.
    permissão; sem rbac, policy Ash comum e teste por ator). O ator de sistema foi para o núcleo
    (`Hidra.Actor.system/0`); o papel no `User` passou a ser ligado por um transformer do rbac (o
    bloco `account` não mudou); `rbac/resource-authorized` virou `ash/resource-authorized`, do núcleo.
+   Partes 2 e 3 feitas juntas (2026-11-29): o admin no núcleo criaria dependência circular de teste
+   (núcleo → rbac → núcleo). Pacotes: `elixir/hidra` (núcleo, com `api` e `audit`),
+   `elixir/hidra_accounts`, `elixir/hidra_rbac` (depende de accounts) e `elixir/hidra_admin`
+   (depende de accounts e rbac), cada um com `mix.exs`, testes, `.credo.exs` e integrações próprios;
+   o instalador foi dividido (`hidra.install` compõe os instaladores dos módulos e diz qual pacote
+   falta). Parte 4: o `hidra.new` põe no projeto só os pacotes dos módulos escolhidos, com
+   `override: true` (os pacotes se declaram por `path: "../hidra"`, que no projeto cai em
+   `deps/hidra`). Os módulos mantêm os nomes `Hidra.*`; só o pacote dono mudou.
    Cada módulo vai para `elixir/hidra_<módulo>` com o próprio `mix.exs`,
    testes e versão; o `hidra.new` aponta cada dependência para o seu pacote. O núcleo não depende
    dos módulos.

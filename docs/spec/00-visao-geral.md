@@ -64,7 +64,7 @@ hidra/                        (este repositório, monorepo)
 
 Todo o código JavaScript do ecossistema é TypeScript: os pacotes em `ts/` e o `web/` gerado
 ([04](04-front-sveltekit.md#typescript)). Os templates do front ficam em `elixir/hidra/priv/templates/sveltekit`,
-e os do admin em `elixir/hidra/priv/templates/admin` ([08](08-admin.md)). A CLI é uma só
+e os do admin em `elixir/hidra_admin/priv/templates/admin` ([08](08-admin.md)). A CLI é uma só
 (mix), mesmo para gerar o front ([01](01-cli-e-templates.md)).
 
 ## Formato do app gerado

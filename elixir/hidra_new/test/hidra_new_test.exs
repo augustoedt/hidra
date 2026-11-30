@@ -51,7 +51,11 @@ defmodule HidraNewTest do
           ~w(AGENTS.md README.md docs/README.md docs/checkpoints/project-state.md docker-compose.yml .gitignore),
         do: assert(File.exists?(Path.join(root, file)), file)
 
-    assert File.read!(Path.join(root, "api/mix.exs")) =~ ~s({:hidra, path: "/hidra"})
+    mix = File.read!(Path.join(root, "api/mix.exs"))
+    assert mix =~ ~s({:hidra, path: "/hidra", override: true})
+
+    for package <- ~w(hidra_accounts hidra_rbac hidra_admin),
+        do: assert(mix =~ ~s({:#{package}, path: "/#{package}", override: true}))
 
     assert_received {:cmd, "mix",
                      [
@@ -128,6 +132,9 @@ defmodule HidraNewTest do
                HidraNew.run(opts(dir, with: "accounts,api", setup: false), runner())
 
       assert summary.modules == ["accounts", "api"]
+      mix = File.read!(Path.join(dir, "meu_app/api/mix.exs"))
+      assert mix =~ "hidra_accounts"
+      refute mix =~ "hidra_rbac"
 
       assert_received {:cmd, "mix", ["igniter.new" | args], _}
       install = Enum.at(args, Enum.find_index(args, &(&1 == "--install")) + 1)

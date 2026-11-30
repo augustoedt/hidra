@@ -67,8 +67,9 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 
 1. Fase 4b: modularização ([plano](../plans/modularizacao.md), [ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)):
    etapas 1 (regras por módulo), 2 (`hidra.install --with`) e 3 (`hidra.new --with`) concluídas;
-   etapa 4 (pacotes separados), parte 1 (contrato `Hidra.Module` no pacote atual) concluída;
-   próxima, a parte 2 (extrair `hidra_accounts` e `hidra_rbac`).
+   etapa 4 (pacotes separados) concluída: `elixir/hidra` (núcleo), `hidra_accounts`, `hidra_rbac`,
+   `hidra_admin`, cada um com testes e integrações próprios, e o `hidra.new` põe só os pacotes dos
+   módulos escolhidos. Próxima, a etapa 5 (tenant como módulo).
 2. Fase 5: front SvelteKit, já como módulo.
 3. Tenancy (2b) e módulos de integração (5b) ficam para depois da fase 5.
 
@@ -83,6 +84,10 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 
 ## Armadilhas conhecidas
 
+- Cada pacote roda os próprios testes (`cd elixir/<pacote> && mix test`); fixtures de RBAC estão
+  copiadas em `hidra_admin/test/support` (um pacote não enxerga o `test/support` de outro).
+- Num projeto, as dependências do Hidra precisam de `override: true` (os pacotes se declaram por
+  `path: "../hidra"`).
 - O catálogo de regras é lido em tempo de compilação (checks do Credo): `Hidra.Modules.loaded/0`
   usa `Code.ensure_compiled/1`. Com `ensure_loaded?`, o Hidra compilado do zero como dependência
   de um projeto não acha as regras (no repositório do Hidra a compilação incremental esconde isso).

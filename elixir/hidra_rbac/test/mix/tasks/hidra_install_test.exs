@@ -75,10 +75,10 @@ defmodule Mix.Tasks.Hidra.InstallTest do
     end
 
     assert permissions =~ "internal"
-    assert permissions =~ ~r/own\(?\[:change_password\]/
+    assert permissions =~ ~r/own\(?\s*\[:change_password\]/
 
     profile = install() |> content("lib/test/accounts/product_profile.ex")
-    assert profile =~ ~r/own\(?\[:read, :update\], via: :user/
+    assert profile =~ ~r/own\(?\s*\[:read, :update\], via: :user/
   end
 
   test "o auto-cadastro cria a conta no realm product, com perfil" do
@@ -255,11 +255,12 @@ defmodule Mix.Tasks.Hidra.InstallTest do
     test "módulo desconhecido é recusado com a lista dos que existem" do
       assert [issue] = install(["--with", "accounts,blog", "--yes"]).issues
       assert issue =~ "--with não conhece blog"
-      assert issue =~ "accounts, rbac, admin"
+      assert issue =~ "accounts, rbac"
     end
 
-    test "--with admin sem AshAuthentication.Phoenix é erro, não aviso" do
-      assert Enum.any?(install(["--with", "admin", "--yes"]).issues, &(&1 =~ "LiveUserAuth"))
+    test "--with admin sem o pacote hidra_admin diz qual pacote acrescentar" do
+      assert [issue] = install(["--with", "admin", "--yes"]).issues
+      assert issue =~ "O módulo admin é do pacote hidra_admin"
     end
   end
 end
