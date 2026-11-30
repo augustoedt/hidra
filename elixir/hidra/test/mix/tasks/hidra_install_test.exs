@@ -211,7 +211,7 @@ defmodule Mix.Tasks.Hidra.InstallTest do
       end
       """
 
-      fixed = Install.plain_links(sender, MeuAppWeb)
+      fixed = Mix.Tasks.Hidra.Accounts.Install.plain_links(sender, MeuAppWeb)
 
       refute fixed =~ "~p"
       refute fixed =~ ":verified_routes"
