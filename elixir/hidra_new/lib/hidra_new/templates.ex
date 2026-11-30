@@ -31,7 +31,7 @@ defmodule HidraNew.Templates do
     - Toda action declara quem pode chamá-la no bloco `permissions` (permissão do catálogo,
       `public`, `own` ou `internal`).
     - A web chama só a code interface dos domains (o Boundary barra resource e `Repo` na web).
-    - Antes de terminar: `cd api && mix hidra.check --format json`. Um achado diz a regra, o motivo
+    #{tenant_rule(opts)}    - Antes de terminar: `cd api && mix hidra.check --format json`. Um achado diz a regra, o motivo
       e como corrigir; `mix hidra.explain <regra>` dá o texto completo.
     - Regras do Hidra para agentes: `api/deps/hidra/usage-rules/regras.md`.
     """
@@ -100,6 +100,15 @@ defmodule HidraNew.Templates do
 
     #{email_step(opts)}- Criar o primeiro domain e resources com `mix hidra.gen.resource`.
     """
+  end
+
+  defp tenant_rule(opts) do
+    if "tenant" in opts.modules,
+      do:
+        "- Multitenant: todo resource novo é `--tenant` (dado de cliente) ou `--global \"ADR-0001: " <>
+          "motivo\"` (dado da plataforma, com ADR em `docs/decisions/`). O tenant vem da conta logada " <>
+          "(`current_scope`), nunca de parâmetro.\n",
+      else: ""
   end
 
   defp email_step(opts) do

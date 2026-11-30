@@ -56,6 +56,9 @@ defmodule Hidra.Module do
   """
   @callback verify_domain(map()) :: [Exception.t()]
 
+  @doc "Checks Credo do módulo (ligados pelo plugin `Hidra.Credo` quando o módulo está carregado)."
+  @callback credo_checks() :: [module()]
+
   @doc "O que o módulo acrescenta a uma action criada pelo `hidra.gen.action`, ou `{:error, msg}`."
   @callback gen_action(Igniter.t(), map()) :: Igniter.t() | {:error, String.t()}
 
@@ -67,5 +70,6 @@ defmodule Hidra.Module do
                       gen_resource: 2,
                       gen_context: 2,
                       verify_domain: 1,
+                      credo_checks: 0,
                       gen_action: 2
 end

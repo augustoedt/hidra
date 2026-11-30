@@ -31,6 +31,19 @@ defmodule Hidra.Tenancy do
     end
   end
 
+  @doc "Se o resource tem a policy de tenant do ator (`Hidra.Tenancy.Checks.ActorTenant`)."
+  @spec actor_tenant_policy?(module()) :: boolean()
+  def actor_tenant_policy?(resource) do
+    resource
+    |> Ash.Policy.Info.policies()
+    |> Enum.flat_map(&checks/1)
+    |> Enum.any?(&(&1 == Hidra.Tenancy.Checks.ActorTenant))
+  end
+
+  defp checks(%{policies: policies}), do: Enum.flat_map(policies, &checks/1)
+  defp checks(%{check_module: module}), do: [module]
+  defp checks(_other), do: []
+
   @doc "Motivo de um resource global, ou `nil`."
   @spec global_reason(module()) :: String.t() | nil
   def global_reason(resource) do

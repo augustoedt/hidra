@@ -78,6 +78,12 @@ defmodule Mix.Tasks.Hidra.CoreTest do
     assert content(igniter, "test/test/notes/note_test.exs") =~ "sem ator não cria"
     # Domain novo nasce com Hidra.Domain (as regras de domain rodam nele).
     assert content(igniter, "lib/test/notes.ex") =~ "Hidra.Domain"
+    # Código gerado passa no Credo estrito do projeto: domain e resource com @moduledoc.
+    assert content(igniter, "lib/test/notes.ex") =~
+             ~s(@moduledoc "Domain Notes: resources e code interface.")
+
+    assert content(igniter, "lib/test/notes/note.ex") =~
+             ~s|@moduledoc "Resource Note (gerado pelo hidra.gen.resource)."|
   end
 
   test "catálogo sem os pacotes de módulos: domain, resource, action e audit" do

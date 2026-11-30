@@ -31,6 +31,12 @@ só do núcleo: um projeto pode ter tenant sem RBAC. A declaração precisava de
   separação entre unidades é policy escrita no resource, não multitenancy, porque a conta sem
   unidade precisa ler o tenant todo sem exceção ao filtro de tenant.
 
+- Contas e RBAC (parte 2): `User`, perfis e `Role` com `multitenancy global? true` e as
+  policies `Hidra.Tenancy.Checks.ActorTenant` (conta com tenant só alcança o próprio;
+  `tenant/global-needs-policy`); email único entre tenants; papéis do sistema dos realms de tenant
+  criados em cada tenant, não globais. O rbac e o accounts tratam o tenant sem depender do pacote:
+  olham o campo `tenant_id` quando ele existe.
+
 ## Consequências
 
 - A spec 07 troca `use Hidra.Resource, tenant: ...` pela forma acima; o resto dela continua.

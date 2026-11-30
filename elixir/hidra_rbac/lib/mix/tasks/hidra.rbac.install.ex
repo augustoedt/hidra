@@ -198,32 +198,48 @@ if Code.ensure_loaded?(Igniter) do
       Papéis do sistema (`built_in?`). Idempotente: cria só o que falta. Roda com o ator de sistema.
 
           #{inspect(ctx.access)}.Seeds.run()
+
+      Com o módulo tenant, os papéis dos realms de tenant (`config :hidra, tenant_realms:`) são de
+      cada tenant: `run/0` cria só os da plataforma, e `run_tenant/1` os de um tenant (chamado na
+      criação do tenant).
       \"\"\"
 
       require Ash.Query
 
       @realms [#{realms}]
 
-      @doc "Cria os papéis do sistema que ainda não existem."
-      def run do
+      @doc "Cria os papéis do sistema da plataforma (realms sem tenant) que ainda não existem."
+      def run, do: seed(Enum.reject(roles(), &(&1.realm in tenant_realms())), nil)
+
+      @doc "Cria os papéis do sistema de um tenant (realms de tenant) que ainda não existem."
+      def run_tenant(tenant), do: seed(Enum.filter(roles(), &(&1.realm in tenant_realms())), tenant)
+
+      defp roles do
+        [%{key: :owner, realm: :backoffice, name: "Dono", permissions: [:internal_owner]}] ++
+          Enum.map(@realms, &%{key: :member, realm: &1, name: "Membro", permissions: []})
+      end
+
+      defp tenant_realms, do: Application.get_env(:hidra, :tenant_realms, [])
+
+      defp seed(roles, tenant) do
         actor = Hidra.Access.system_actor()
 
-        roles =
-          [%{key: :owner, realm: :backoffice, name: "Dono", permissions: [:internal_owner]}] ++
-            Enum.map(@realms, &%{key: :member, realm: &1, name: "Membro", permissions: []})
-
-        for attrs <- roles, attrs.realm in @realms, not exists?(attrs, actor) do
+        for attrs <- roles, attrs.realm in @realms, not exists?(attrs, tenant, actor) do
           #{role}
-          |> Ash.Changeset.for_create(:create, Map.put(attrs, :built_in?, true), actor: actor)
+          |> Ash.Changeset.for_create(:create, Map.put(attrs, :built_in?, true),
+            actor: actor,
+            tenant: tenant
+          )
           |> Ash.create!()
         end
 
         :ok
       end
 
-      defp exists?(%{key: key, realm: realm}, actor) do
+      defp exists?(%{key: key, realm: realm}, tenant, actor) do
         #{role}
         |> Ash.Query.filter(key == ^key and realm == ^realm)
+        |> Ash.Query.set_tenant(tenant)
         |> Ash.exists?(actor: actor)
       end
       """

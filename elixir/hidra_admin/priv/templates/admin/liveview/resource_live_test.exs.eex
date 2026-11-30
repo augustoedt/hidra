@@ -22,8 +22,6 @@ defmodule <%= @web %>.Admin.<%= @name %>LiveTest do
   defp sign_in(conn, permissions) do
     email = "admin#{System.unique_integer([:positive])}@x.com"
     strategy = AshAuthentication.Info.strategy!(User, :password)
-    params = %{"email" => email, "password" => @password, "password_confirmation" => @password}
-    {:ok, user} = AshAuthentication.Strategy.action(strategy, :register, params)
 
     role =
       Ash.Seed.seed!(Role, %{
@@ -33,7 +31,9 @@ defmodule <%= @web %>.Admin.<%= @name %>LiveTest do
         permissions: [:admin_access | permissions]
       })
 
-    Ash.Seed.update!(user, %{realm: :backoffice, role_id: role.id})
+    # Conta da equipe (backoffice, sem tenant) criada direto: o cadastro público é do produto.
+    {:ok, hashed} = AshAuthentication.BcryptProvider.hash(@password)
+    Ash.Seed.seed!(User, %{email: email, hashed_password: hashed, realm: :backoffice, role_id: role.id})
 
     {:ok, user} =
       AshAuthentication.Strategy.action(strategy, :sign_in, %{"email" => email, "password" => @password})

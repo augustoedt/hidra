@@ -3,10 +3,11 @@ defmodule <%= @web %>.Admin.<%= @name %>Live.Index do
 
   use <%= @web %>, :live_view
 
+  alias Phoenix.LiveView.JS
+
   alias <%= @web %>.Admin.Components, as: UI
   alias <%= @web %>.Admin.Nav
   alias <%= @domain %>
-  alias Phoenix.LiveView.JS
 <%= if @read_permission do %>
   on_mount {Hidra.Access.LiveAuth, {:require_permission, <%= inspect(@read_permission) %>, "/admin"}}
 <% end %>

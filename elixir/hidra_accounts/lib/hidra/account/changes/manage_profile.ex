@@ -15,6 +15,7 @@ defmodule Hidra.Account.Changes.ManageProfile do
   ator de sistema. Um `manage_relationship` aninhado cairia nas policies do perfil, e o contexto do
   login do AshAuthentication não chega à criação aninhada: quem se cadastra ainda não tem papel.
   Só chega aqui quem pôde criar o usuário, e o perfil aceita só os campos da action `create` dele.
+  Com o módulo tenant, o perfil é criado no tenant da conta (`tenant_id`).
   """
 
   use Ash.Resource.Change
@@ -45,7 +46,10 @@ defmodule Hidra.Account.Changes.ManageProfile do
 
   defp create_profile(user, resource, params) do
     resource
-    |> Changeset.for_create(:create, params, actor: Hidra.Actor.system())
+    |> Changeset.for_create(:create, params,
+      actor: Hidra.Actor.system(),
+      tenant: Map.get(user, :tenant_id)
+    )
     |> Changeset.force_change_attribute(:user_id, user.id)
     |> Ash.create()
     |> case do

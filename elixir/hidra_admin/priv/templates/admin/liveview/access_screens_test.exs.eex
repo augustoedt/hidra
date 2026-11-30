@@ -17,11 +17,10 @@ defmodule <%= @web %>.Admin.AccessScreensTest do
     :ok
   end
 
+  # Conta da equipe (backoffice, sem tenant) criada direto: o cadastro público é do produto.
   defp register(email) do
-    strategy = AshAuthentication.Info.strategy!(User, :password)
-    params = %{"email" => email, "password" => @password, "password_confirmation" => @password}
-    {:ok, user} = AshAuthentication.Strategy.action(strategy, :register, params)
-    user
+    {:ok, hashed} = AshAuthentication.BcryptProvider.hash(@password)
+    Ash.Seed.seed!(User, %{email: email, hashed_password: hashed, realm: :backoffice})
   end
 
   defp role!(permissions) do

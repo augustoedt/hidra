@@ -90,7 +90,17 @@ if Code.ensure_loaded?(Igniter) do
       # o ash.gen.resource sozinho o criaria sem a extensão.
       igniter
       |> Igniter.compose_task("hidra.gen.domain", [inspect(domain), "--yes"])
-      |> then(&if(exists?, do: &1, else: create(&1, resource, igniter.args.options[:attrs])))
+      |> then(fn igniter ->
+        if exists?,
+          do: igniter,
+          else:
+            igniter
+            |> create(resource, igniter.args.options[:attrs])
+            |> Gen.add_moduledoc(
+              resource,
+              "Resource #{ctx_short(resource)} (gerado pelo hidra.gen.resource)."
+            )
+      end)
       |> add_defines(domain, resource, plural, singular)
       |> Gen.add_boundary_export(
         Gen.prefix(igniter),
@@ -176,6 +186,8 @@ if Code.ensure_loaded?(Igniter) do
       end
       """)
     end
+
+    defp ctx_short(resource), do: resource |> Module.split() |> List.last()
 
     defp create(igniter, resource, attrs) do
       args =

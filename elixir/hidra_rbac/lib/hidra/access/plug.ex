@@ -10,7 +10,8 @@ if Code.ensure_loaded?(Plug.Conn) do
           plug Hidra.Access.Plug, scope: MeuApp.Scope
         end
 
-    Conta suspensa é tratada como sem sessão: `current_user` e o ator do scope ficam `nil`. A web
+    Com o módulo tenant, o scope leva o tenant da conta (`current_tenant`). Conta suspensa é
+    tratada como sem sessão: `current_user` e o ator do scope ficam `nil`. A web
     chama as code interfaces com `scope: conn.assigns.current_scope`.
     """
 
@@ -18,7 +19,7 @@ if Code.ensure_loaded?(Plug.Conn) do
 
     import Plug.Conn
 
-    alias Hidra.Access.Session
+    alias Hidra.Access.{Session, Tenant}
 
     @impl Plug
     def init(opts), do: Keyword.fetch!(opts, :scope)
@@ -29,7 +30,10 @@ if Code.ensure_loaded?(Plug.Conn) do
 
       conn
       |> assign(:current_user, user)
-      |> assign(:current_scope, struct(scope, current_user: user))
+      |> assign(
+        :current_scope,
+        struct(scope, current_user: user, current_tenant: Tenant.of(user))
+      )
     end
   end
 

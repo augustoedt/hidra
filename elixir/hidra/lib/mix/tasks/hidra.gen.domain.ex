@@ -33,7 +33,16 @@ if Code.ensure_loaded?(Igniter) do
 
       igniter
       |> then(
-        &if(exists?, do: &1, else: Igniter.compose_task(&1, "ash.gen.domain", [inspect(domain)]))
+        &if(exists?,
+          do: &1,
+          else:
+            &1
+            |> Igniter.compose_task("ash.gen.domain", [inspect(domain)])
+            |> Gen.add_moduledoc(
+              domain,
+              "Domain #{List.last(Module.split(domain))}: resources e code interface."
+            )
+        )
       )
       |> Igniter.compose_task("ash.extend", [inspect(domain), "Hidra.Domain"])
       |> Gen.add_boundary_export(Gen.prefix(igniter), relative(domain, Gen.prefix(igniter)))

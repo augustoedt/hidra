@@ -24,7 +24,11 @@ defmodule HidraTenant.MixProject do
       {:hidra, path: "../hidra"},
       {:ash, "~> 3.33"},
       {:igniter, "~> 0.8", optional: true},
-      {:simple_sat, "~> 0.1", only: :test}
+      {:simple_sat, "~> 0.1", only: :test},
+      # Para testar o tenant junto com contas e RBAC (parte 2 da etapa 5).
+      {:hidra_accounts, path: "../hidra_accounts", only: :test},
+      {:hidra_rbac, path: "../hidra_rbac", only: :test},
+      {:ash_authentication, "~> 4.15", only: :test}
     ]
   end
 end

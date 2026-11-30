@@ -47,6 +47,33 @@ if Code.ensure_loaded?(Igniter) do
       end
     end
 
+    @doc """
+    Põe `@moduledoc` logo depois do `defmodule`, se o módulo não tiver: o código gerado passa no
+    Credo estrito do projeto (`Readability.ModuleDoc`).
+    """
+    @spec add_moduledoc(Igniter.t(), module(), String.t()) :: Igniter.t()
+    def add_moduledoc(igniter, module, text) do
+      path = ProjectModule.proper_location(igniter, module)
+
+      Igniter.update_elixir_file(igniter, path, fn zipper ->
+        source = zipper |> Sourceror.Zipper.topmost_root() |> Sourceror.to_string()
+
+        if source =~ "@moduledoc" do
+          {:ok, zipper}
+        else
+          new =
+            Regex.replace(
+              ~r/(defmodule #{Regex.escape(inspect(module))} do\n)/,
+              source,
+              "\\1  @moduledoc #{inspect(text)}\n\n",
+              global: false
+            )
+
+          {:ok, new |> Sourceror.parse_string!() |> Sourceror.Zipper.zip()}
+        end
+      end)
+    end
+
     @doc "Implementações dos módulos ligados que exportam `callback/arity`."
     @spec hooks(Igniter.t(), atom(), non_neg_integer()) :: [module()]
     def hooks(igniter, callback, arity) do

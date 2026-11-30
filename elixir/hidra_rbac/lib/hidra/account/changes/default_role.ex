@@ -1,7 +1,8 @@
 defmodule Hidra.Account.Changes.DefaultRole do
   @moduledoc """
   Na criação da conta, dá o papel de `key` configurada (`default_role` do bloco `account`) do
-  mesmo realm, quando nenhum `role_id` foi definido. Lê o papel com o ator de sistema.
+  mesmo realm, quando nenhum `role_id` foi definido. Lê o papel com o ator de sistema. Com o
+  módulo tenant (papel com `tenant_id`), o papel é o do tenant da conta.
   """
 
   use Ash.Resource.Change
@@ -9,6 +10,7 @@ defmodule Hidra.Account.Changes.DefaultRole do
   require Ash.Query
 
   alias Ash.Changeset
+  alias Hidra.Access.Tenant
   alias Hidra.Dsl.Account.Info
 
   @impl true
@@ -23,9 +25,14 @@ defmodule Hidra.Account.Changes.DefaultRole do
   defp put_default(changeset, key) do
     realm = Changeset.get_attribute(changeset, :realm)
 
-    changeset.resource
-    |> Info.account_role_resource!()
+    role_resource = Info.account_role_resource!(changeset.resource)
+
+    role_resource
     |> Ash.Query.filter(key == ^key and realm == ^realm)
+    |> Tenant.same_tenant(
+      role_resource,
+      Changeset.get_attribute(changeset, :tenant_id)
+    )
     |> Ash.read_one(actor: Hidra.Access.system_actor())
     |> case do
       {:ok, %{id: id}} ->

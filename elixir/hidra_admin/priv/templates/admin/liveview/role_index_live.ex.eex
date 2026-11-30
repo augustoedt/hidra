@@ -6,11 +6,13 @@ defmodule <%= @web %>.Admin.RoleLive.Index do
 
   use <%= @web %>, :live_view
 
+  # Aliases de fora do app num grupo à parte: a ordem alfabética do Credo não depende do nome do app.
+  alias Phoenix.LiveView.JS
+
   alias <%= @access %>
   alias <%= @web %>.Admin.Components, as: UI
   alias <%= @web %>.Admin.Nav
   alias <%= @web %>.Admin.Realms
-  alias Phoenix.LiveView.JS
 
   on_mount {Hidra.Access.LiveAuth, {:require_permission, :roles_manage, "/admin"}}
 

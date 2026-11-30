@@ -21,7 +21,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     import Phoenix.Component, only: [assign: 3]
 
-    alias Hidra.Access.Session
+    alias Hidra.Access.{Session, Tenant}
 
     def on_mount({:load_role, scope}, _params, _session, socket) do
       socket =
@@ -52,7 +52,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
       socket
       |> assign(:current_user, user)
-      |> assign(:current_scope, struct(scope, current_user: user))
+      |> assign(
+        :current_scope,
+        struct(scope, current_user: user, current_tenant: Tenant.of(user))
+      )
     end
   end
 end

@@ -6,6 +6,8 @@ defmodule <%= @web %>.Admin.AccountLive.Index do
 
   use <%= @web %>, :live_view
 
+  alias Hidra.Access.Tenant
+
   alias <%= @access %>
   alias <%= @accounts %>
   alias <%= @web %>.Admin.Components, as: UI
@@ -48,8 +50,15 @@ defmodule <%= @web %>.Admin.AccountLive.Index do
     assign(socket,
       users: Enum.take(users, @limit),
       more?: length(users) > @limit,
-      roles: Enum.map(roles, &{&1.name || &1.key, &1.id})
+      roles: roles
     )
+  end
+
+  # Papéis que a conta pode receber: os do realm e, com o módulo tenant, do tenant dela.
+  defp role_options(roles, user) do
+    tenant = Tenant.of(user)
+
+    for role <- roles, Tenant.same?(role, tenant), do: {role.name || role.key, role.id}
   end
 
   # O argumento da action vai junto; o perfil atual basta para a checagem da policy.
@@ -57,7 +66,7 @@ defmodule <%= @web %>.Admin.AccountLive.Index do
   defp status(:suspended), do: "suspensa"
   defp status(other), do: to_string(other)
 
-  # Perfil atual fora da lista (sem perfil, ou de outro realm): o seletor não finge um perfil.
+  # Perfil atual fora da lista (sem perfil, de outro realm ou tenant): o seletor não finge um perfil.
   defp listed?(roles, role_id), do: Enum.any?(roles, fn {_name, id} -> id == role_id end)
 
   defp can_assign?(scope, user), do: Accounts.can_assign_user_role?(scope, user, user.role_id)
@@ -109,8 +118,8 @@ defmodule <%= @web %>.Admin.AccountLive.Index do
           <form :if={can_assign?(@current_scope, user)} id={"assign-#{user.id}"} phx-submit="assign" class="flex items-center gap-2">
             <input type="hidden" name="user_id" value={user.id} />
             <select name="role_id" class="h-8 rounded-md border border-border bg-background px-2 text-sm">
-              <option :if={!listed?(@roles, user.role_id)} value="" selected>Sem perfil</option>
-              {Phoenix.HTML.Form.options_for_select(@roles, user.role_id)}
+              <option :if={!listed?(role_options(@roles, user), user.role_id)} value="" selected>Sem perfil</option>
+              {Phoenix.HTML.Form.options_for_select(role_options(@roles, user), user.role_id)}
             </select>
             <UI.button type="submit" variant="outline" size="sm">Atribuir</UI.button>
           </form>

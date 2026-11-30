@@ -2,7 +2,7 @@
 
 ## Resumo
 
-- **Status:** em andamento; etapas 1 a 4 concluídas em 2026-11-29; etapa 5 (tenant), parte 1 concluída.
+- **Status:** em andamento; etapas 1 a 5 concluídas (a 5 em 2026-11-30); próxima, a etapa 6 (lint de estrutura).
 - **Decidido por:** [ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md).
 - **Objetivo:** um núcleo de lint e módulos opcionais (`hidra_accounts`, `hidra_rbac`,
   `hidra_admin`, `hidra_tenant`, `hidra_api`, `hidra_audit`), escolhidos no `mix hidra.new`. O
@@ -94,6 +94,16 @@ Detalhes abaixo, só para quem vai executar o plano.
    `hidra.gen.domain` (antes o domain saía sem `Hidra.Domain`, e as regras de domain não rodavam).
    Na mesma parte, a unidade dentro do tenant (opcional): `hidra.tenant.install --units` e
    `hidra.gen.resource --tenant --unit`, com as policies e o teste de unidade gerados.
+   Parte 2 feita (2026-11-30): com accounts e rbac, o `hidra.tenant.install` põe tenant na conta,
+   nos perfis e nos papéis (`global? true` com as policies de tenant do ator), email único entre
+   tenants, tenant obrigatório nos realms de tenant, papéis do sistema criados em cada tenant novo,
+   o tenant da conta no scope e o admin oferecendo só papéis do tenant da conta; regra
+   `tenant/global-needs-policy`. Integração com dois tenants num projeto real.
+   Parte 3 feita (2026-11-30): `mix hidra.new --with ...,tenant` (pacote `hidra_tenant`, regra de
+   tenant no `AGENTS.md`), cenário com Docker e Postgres (`hidra_new_tenant_integration_test`: o
+   projeto, as unidades e um resource com unidade terminam passando no `hidra.check`) e as regras
+   `tenant/identity-scoped`, `bypass-needs-policy`, `generic-action-policy`, `oban-lists-tenants`,
+   `no-tenant-from-params` e `isolation-tested`. O contrato de módulo ganhou `credo_checks/0`.
 6. **Lint de estrutura para módulos novos.** Família `struct/*` no núcleo, para o pedido "crie um
    blog" não terminar em código fora do padrão Ash:
 

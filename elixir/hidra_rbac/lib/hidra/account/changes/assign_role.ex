@@ -3,7 +3,7 @@ defmodule Hidra.Account.Changes.AssignRole do
   Change da action `assign_role`: troca o papel da conta pelo `role_id` recebido, depois de
   conferir que
 
-    * o papel existe e é do mesmo realm da conta;
+    * o papel existe e é do mesmo realm (e, com o módulo tenant, do mesmo tenant) da conta;
     * quem atribui tem todas as permissões do papel (`NoEscalation`), salvo quem tem uma permissão
       reservada (`Hidra.Access.reserved_permissions/0`).
 
@@ -15,6 +15,7 @@ defmodule Hidra.Account.Changes.AssignRole do
   use Ash.Resource.Change
 
   alias Ash.Changeset
+  alias Hidra.Access.Tenant
   alias Hidra.Dsl.Account.Info
 
   @impl true
@@ -44,6 +45,12 @@ defmodule Hidra.Account.Changes.AssignRole do
         Changeset.add_error(changeset,
           field: :role_id,
           message: "o papel é do realm #{role.realm}, e a conta é do realm #{realm}"
+        )
+
+      not Tenant.same?(role, Changeset.get_attribute(changeset, :tenant_id)) ->
+        Changeset.add_error(changeset,
+          field: :role_id,
+          message: "o papel é de outro tenant"
         )
 
       missing != [] ->

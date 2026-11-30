@@ -4,7 +4,7 @@ defmodule Hidra.TenancyTest do
   import ExUnit.CaptureIO
 
   alias Hidra.Fixtures.Tenancy
-  alias Hidra.Fixtures.Tenancy.{Note, Plan, Report, Tenant, Unit}
+  alias Hidra.Fixtures.Tenancy.{Member, Note, Plan, Report, Tenant, Unit}
   alias Hidra.Modules.Tenant, as: Module
 
   describe "declaração" do
@@ -27,13 +27,82 @@ defmodule Hidra.TenancyTest do
     end
 
     test "acusa resource sem declaração, com a correção" do
-      assert [error] = Module.verify_domain(Tenancy.Bad.spark_dsl_config())
+      errors = Module.verify_domain(Tenancy.Bad.spark_dsl_config())
+      assert error = Enum.find(errors, &(&1.message =~ "Bad.Loose"))
 
       assert error.message =~
                "[tenant/declared] Hidra.Fixtures.Tenancy.Bad.Loose não diz se é de tenant ou global"
 
       assert error.message =~ "--tenant"
       assert error.message =~ "Ver: mix hidra.explain tenant/declared"
+    end
+  end
+
+  describe "tenant/global-needs-policy" do
+    test "acusa global? true sem a policy de tenant do ator" do
+      messages = Enum.map(Module.verify_domain(Tenancy.Bad.spark_dsl_config()), & &1.message)
+
+      assert Enum.any?(
+               messages,
+               &(&1 =~
+                   "[tenant/global-needs-policy] Hidra.Fixtures.Tenancy.Bad.Open tem `global? true`")
+             )
+    end
+
+    test "conta de tenant só alcança o próprio; conta sem tenant, todos" do
+      a = Ash.Seed.seed!(Tenant, %{name: "A", slug: "ma"})
+      b = Ash.Seed.seed!(Tenant, %{name: "B", slug: "mb"})
+      platform = %{id: Ash.UUID.generate()}
+      in_a = %{id: Ash.UUID.generate(), tenant_id: a.id}
+
+      create = fn actor, tenant ->
+        Member
+        |> Ash.Changeset.for_create(:create, %{email: "x"}, actor: actor, tenant: tenant)
+        |> Ash.create()
+      end
+
+      assert {:ok, _} = create.(in_a, a.id)
+      assert {:error, %Ash.Error.Forbidden{}} = create.(in_a, b.id)
+      assert {:ok, _} = create.(platform, b.id)
+
+      assert [%{tenant_id: tenant}] = Ash.read!(Member, actor: in_a)
+      assert tenant == a.id
+      assert length(Ash.read!(Member, actor: platform)) == 2
+    end
+  end
+
+  describe "regras do resource de tenant" do
+    setup do
+      %{messages: Enum.map(Module.verify_domain(Tenancy.Bad.spark_dsl_config()), & &1.message)}
+    end
+
+    test "tenant/identity-scoped: identity entre todos os tenants sem ADR", %{messages: messages} do
+      assert Enum.any?(
+               messages,
+               &(&1 =~
+                   "[tenant/identity-scoped] Hidra.Fixtures.Tenancy.Bad.Shared, identity :unique_code")
+             )
+    end
+
+    test "tenant/bypass-needs-policy: action que ignora o tenant sem policy própria", %{
+      messages: messages
+    } do
+      assert Enum.any?(
+               messages,
+               &(&1 =~ "[tenant/bypass-needs-policy] Hidra.Fixtures.Tenancy.Bad.Shared.everywhere")
+             )
+    end
+
+    test "tenant/generic-action-policy: generic action sem policy", %{messages: messages} do
+      assert Enum.any?(
+               messages,
+               &(&1 =~
+                   "[tenant/generic-action-policy] Hidra.Fixtures.Tenancy.Bad.Shared.recalculate")
+             )
+    end
+
+    test "o domain correto não tem esses achados" do
+      assert Module.verify_domain(Tenancy.spark_dsl_config()) == []
     end
   end
 

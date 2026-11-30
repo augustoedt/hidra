@@ -15,9 +15,10 @@ defmodule HidraNew do
     "rbac" => %{requires: ~w(accounts), deps: []},
     "admin" => %{requires: ~w(accounts rbac), deps: ~w(ash_authentication_phoenix)},
     "api" => %{requires: [], deps: ~w(ash_json_api)},
-    "audit" => %{requires: [], deps: ~w(ash_paper_trail)}
+    "audit" => %{requires: [], deps: ~w(ash_paper_trail)},
+    "tenant" => %{requires: [], deps: []}
   }
-  @order ~w(accounts rbac admin api audit)
+  @order ~w(accounts rbac admin api audit tenant)
   @default ~w(accounts rbac admin api audit)
 
   @type opts :: %{
@@ -243,7 +244,12 @@ defmodule HidraNew do
   end
 
   # Pacotes do Hidra por módulo (ADR 0021); `api` e `audit` estão no próprio `hidra`.
-  @packages %{"accounts" => "hidra_accounts", "rbac" => "hidra_rbac", "admin" => "hidra_admin"}
+  @packages %{
+    "accounts" => "hidra_accounts",
+    "rbac" => "hidra_rbac",
+    "admin" => "hidra_admin",
+    "tenant" => "hidra_tenant"
+  }
 
   @doc false
   # `override: true`: os pacotes declaram uns aos outros por `path` (`../hidra`), que no projeto

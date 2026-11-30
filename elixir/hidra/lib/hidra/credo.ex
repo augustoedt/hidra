@@ -18,9 +18,16 @@ defmodule Hidra.Credo do
     Hidra.Credo.Check.NoSilentDisable
   ]
 
-  @doc "Checks Credo que o plugin liga."
+  @doc "Checks Credo que o plugin liga: os do núcleo e os dos módulos carregados (`credo_checks/0`)."
   @spec checks() :: [module()]
-  def checks, do: @checks
+  def checks do
+    modules =
+      Hidra.Modules.loaded()
+      |> Enum.filter(&function_exported?(&1, :credo_checks, 0))
+      |> Enum.flat_map(& &1.credo_checks())
+
+    @checks ++ modules
+  end
 
   @doc false
   def init(exec) do
@@ -28,7 +35,7 @@ defmodule Hidra.Credo do
   end
 
   defp default_config do
-    checks = Enum.map_join(@checks, ", ", &"{#{inspect(&1)}, []}")
+    checks = Enum.map_join(checks(), ", ", &"{#{inspect(&1)}, []}")
 
     """
     %{configs: [%{name: "default", checks: %{extra: [#{checks}]}}]}
