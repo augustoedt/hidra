@@ -70,8 +70,8 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
    etapa 4 (pacotes separados) concluída: `elixir/hidra` (núcleo), `hidra_accounts`, `hidra_rbac`,
    `hidra_admin`, cada um com testes e integrações próprios, e o `hidra.new` põe só os pacotes dos
    módulos escolhidos. Etapa 5 (tenant como módulo, `hidra_tenant`, ADR 0022) concluída: tenant, unidade,
-   contas e papéis por tenant, regras `tenant/*` e cenário com Postgres. Próxima, a etapa 6 (lint de
-   estrutura `struct/*`).
+   contas e papéis por tenant, regras `tenant/*` e cenário com Postgres. Etapa 6 (lint de estrutura
+   `struct/*`) concluída. Próxima, a etapa 7 (documentação revista para o formato modular).
 2. Fase 5: front SvelteKit, já como módulo.
 3. Módulos de integração (5b) ficam para depois da fase 5.
 

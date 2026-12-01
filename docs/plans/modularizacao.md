@@ -2,7 +2,7 @@
 
 ## Resumo
 
-- **Status:** em andamento; etapas 1 a 5 concluídas (a 5 em 2026-11-30); próxima, a etapa 6 (lint de estrutura).
+- **Status:** em andamento; etapas 1 a 6 concluídas (5 e 6 em 2026-11-30); próxima, a etapa 7 (documentação).
 - **Decidido por:** [ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md).
 - **Objetivo:** um núcleo de lint e módulos opcionais (`hidra_accounts`, `hidra_rbac`,
   `hidra_admin`, `hidra_tenant`, `hidra_api`, `hidra_audit`), escolhidos no `mix hidra.new`. O
@@ -117,6 +117,12 @@ Detalhes abaixo, só para quem vai executar o plano.
 
    Limite: o lint confere a forma do resultado, não a origem. O hook do agente já roda o lint a
    cada arquivo editado, então o desvio aparece na hora.
+   Feito (2026-11-30): as cinco regras como checks do Credo no núcleo, ligadas só em app Ash e no
+   código de negócio ([spec 05](../spec/05-lint-e-check.md#lint-de-estrutura-struct)). A calibragem
+   nos projetos do `hidra.new` achou o que o próprio Hidra gerava fora delas: o `Seeds` dos papéis
+   (agora cita o ADR 0016) e os perfis de conta sem teste (o accounts gera o teste de acesso deles).
+   A integração do núcleo planta um schema Ecto, `Ecto.Query` no negócio e um service solto, e o
+   `hidra.check` acusa as três regras com o gerador na correção.
 7. **Documentação.** Specs, regras de uso e ADRs revistas para o formato modular; README com o
    `--with`.
 8. **Perguntas antes de gerar (por último).** Ilustra o objetivo do lint; só entra depois de tudo.

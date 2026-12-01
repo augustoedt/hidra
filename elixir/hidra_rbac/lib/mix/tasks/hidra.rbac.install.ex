@@ -195,7 +195,8 @@ if Code.ensure_loaded?(Igniter) do
 
       """
       @moduledoc \"\"\"
-      Papéis do sistema (`built_in?`). Idempotente: cria só o que falta. Roda com o ator de sistema.
+      Papéis do sistema (`built_in?`). Idempotente: cria só o que falta. Roda com o ator de sistema
+      (ADR-0016 do Hidra: seed de papéis fora de uma action, com o ator de sistema).
 
           #{inspect(ctx.access)}.Seeds.run()
 

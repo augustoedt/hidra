@@ -55,6 +55,15 @@ defmodule Hidra.Integration.HidraCheckAshTest do
     File.rm_rf!(@root)
 
     files = %{
+      # O resource aparece num teste (struct/resource-has-access-test), como num projeto real.
+      "test/demo/accounts/user_test.exs" => """
+      defmodule Demo.Accounts.UserTest do
+        use ExUnit.Case
+        alias Demo.Accounts.User
+
+        test "o resource existe", do: assert(Code.ensure_loaded?(User))
+      end
+      """,
       "mix.exs" => """
       defmodule Demo.MixProject do
         use Mix.Project
@@ -207,6 +216,39 @@ defmodule Hidra.Integration.HidraCheckAshTest do
     assert finding["rule"] == "api/contract-versioned"
     assert finding["file"] == "priv/openapi.json"
     assert finding["fix"] =~ "mix hidra.openapi"
+  end
+
+  test "lint de estrutura: schema Ecto, Ecto.Query no negócio e service solto (ADR 0021)" do
+    plant("lib/demo/blog/post.ex", """
+    defmodule Demo.Blog.Post do
+      @moduledoc "Post."
+      use Ecto.Schema
+
+      schema "posts" do
+        field :title, :string
+      end
+    end
+    """)
+
+    plant("lib/demo/blog/post_service.ex", """
+    defmodule Demo.Blog.PostService do
+      @moduledoc "Publica posts."
+      import Ecto.Query
+
+      def recent, do: from(p in "posts", select: p.title)
+    end
+    """)
+
+    {out, 1} = mix(["hidra.check", "--format", "json"])
+    findings = json(out)["findings"]
+    rules = findings |> Enum.map(& &1["rule"]) |> MapSet.new()
+
+    for rule <- ~w(struct/no-ecto-schema struct/no-repo-outside-ash struct/known-module-kind),
+        do: assert(rule in rules, "#{rule} não apareceu:\n#{out}")
+
+    schema = Enum.find(findings, &(&1["rule"] == "struct/no-ecto-schema"))
+    assert schema["file"] == "lib/demo/blog/post.ex"
+    assert schema["fix"] =~ "mix hidra.gen.resource"
   end
 
   # Grava o arquivo e agenda a restauração (ou remoção) ao fim do teste.

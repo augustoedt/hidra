@@ -260,6 +260,17 @@ if Code.ensure_loaded?(Igniter) do
         else: Spark.Igniter.add_extension(igniter, domain, Ash.Domain, :extensions, AshPhoenix)
     end
 
+    @doc "Linha `use` dos testes gerados: o `DataCase` do projeto, se existir, ou `ExUnit.Case`."
+    @spec use_case(Igniter.t()) :: {String.t(), Igniter.t()}
+    def use_case(igniter) do
+      data_case = Module.concat(prefix(igniter), DataCase)
+      {data_case?, igniter} = exists?(igniter, data_case)
+
+      if data_case?,
+        do: {"use #{inspect(data_case)}, async: true", igniter},
+        else: {"use ExUnit.Case, async: false", igniter}
+    end
+
     # Opções das chamadas do teste: com tenant (`ctx.test_tenant`, um resource), cria um tenant por
     # teste e passa em todas as chamadas.
     defp tenant_setup(ctx) do
@@ -288,13 +299,7 @@ if Code.ensure_loaded?(Igniter) do
     def create_resource_test(igniter, ctx, body) do
       app = Igniter.Project.Application.app_name(igniter)
       domain_dir = ctx.domain |> Module.split() |> List.last() |> Macro.underscore()
-      data_case = Module.concat(prefix(igniter), DataCase)
-      {data_case?, igniter} = exists?(igniter, data_case)
-
-      use_case =
-        if data_case?,
-          do: "use #{inspect(data_case)}, async: true",
-          else: "use ExUnit.Case, async: false"
+      {use_case, igniter} = use_case(igniter)
 
       Igniter.create_new_file(
         igniter,

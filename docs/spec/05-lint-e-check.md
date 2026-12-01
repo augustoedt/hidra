@@ -73,8 +73,28 @@ ao núcleo, incluindo `ash/resource-authorized` (resource sem authorizer; antes
 | `docs/moduledoc-required` | Todo módulo em `lib/` tem `@moduledoc` (pode ser `false` em módulos internos) | Credo (check nativo, ligado) | ADR 0002 |
 
 Regras do front: [04](04-front-sveltekit.md#regras-do-front). Regras da API: [03](03-api.md#regras).
-Regras de tenant (só com tenancy ligada): [07](07-multitenancy.md#regras-ligadas-só-com-tenancy-attribute).
+Regras de tenant (só com tenancy ligada): [07](07-multitenancy.md#regras-ligadas-com-o-módulo-tenant).
 Regras do admin (`admin/*`): [08](08-admin.md#regras).
+
+## Lint de estrutura (`struct/*`)
+
+Para o pedido "crie um blog" não terminar em código fora do padrão Ash
+([ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)). Regras do
+núcleo, checks do Credo (aparecem a cada arquivo editado pelo agente e no `hidra.check`). Valem só
+em app Ash (`ash_domains` no `config/config.exs`) e só no código de negócio (`lib/<app>/`, fora da
+web e de `lib/mix/`). O lint confere a forma do resultado, não prova que um gerador foi usado; a
+correção aponta o gerador certo.
+
+| ID | Acusa | Correção |
+|---|---|---|
+| `struct/no-ecto-schema` | `use Ecto.Schema` | `mix hidra.gen.resource` |
+| `struct/no-repo-outside-ash` | Chamada a `*.Repo`, `Ecto.Query`, `Ecto.Multi` ou `Ecto.Adapters.SQL` (o próprio repo fica de fora) | uma action e a code interface |
+| `struct/known-module-kind` | Módulo que não é do ecossistema Ash (`use Ash*`, `use Hidra*`, `defimpl Ash.*`, `@behaviour Ash.*`), nem Spark, Reactor, `Application`, `Swoosh.Mailer`, `Oban.Worker` ou Gettext | o gerador do tipo certo; exceção com ADR citado no `@moduledoc` |
+| `struct/resource-has-access-test` | Resource que nenhum teste cita pelo nome completo (embutidos e o token do AshAuthentication ficam de fora) | `mix hidra.gen.resource`, ou o teste no caminho espelhado |
+| `struct/domain-wired` | Domain fora do `:ash_domains` ou das `exports` do Boundary | `mix hidra.gen.domain` |
+
+O código que o próprio Hidra gera passa nessas regras (verificado nos cenários do `hidra.new`):
+o `Seeds` dos papéis cita o ADR dele, e o accounts gera o teste de acesso dos perfis.
 
 ## Formato da mensagem
 

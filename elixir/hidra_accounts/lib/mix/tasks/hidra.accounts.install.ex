@@ -114,6 +114,7 @@ if Code.ensure_loaded?(Igniter) do
       |> Igniter.compose_task("ash.extend", [inspect(ctx.accounts), "Hidra.Domain"])
       |> maybe_google(ctx, "google" in auth, "password" in auth)
       |> create_profiles(ctx)
+      |> create_profiles_test(ctx)
       |> Igniter.compose_task("ash.extend", [inspect(ctx.user), "Hidra.Dsl.Account"])
       |> add_account_block(ctx)
       |> add_signup_changes(ctx)
@@ -261,6 +262,56 @@ if Code.ensure_loaded?(Igniter) do
           ctx.accounts
         )
       end)
+    end
+
+    # Teste de acesso dos perfis (struct/resource-has-access-test): o dono lê o próprio perfil e
+    # outra conta não. Só com seed, para valer com ou sem rbac e tenant.
+    defp create_profiles_test(igniter, ctx) do
+      app = Igniter.Project.Application.app_name(igniter)
+      {use_case, igniter} = Hidra.Gen.Igniter.use_case(igniter)
+
+      tests =
+        Enum.map_join(ctx.realms, "\n", fn realm ->
+          profile = inspect(profile_module(ctx, realm))
+
+          """
+            test "perfil do realm #{realm}: o dono lê o próprio, outra conta não" do
+              owner = account(#{inspect(realm)})
+              other = account(#{inspect(realm)})
+              Ash.Seed.seed!(#{profile}, %{user_id: owner.id})
+
+              assert {:ok, [_]} = Ash.read(#{profile}, actor: owner)
+              assert {:ok, []} = Ash.read(#{profile}, actor: other)
+            end
+          """
+        end)
+
+      Igniter.create_new_file(
+        igniter,
+        "test/#{app}/accounts/profiles_test.exs",
+        """
+        defmodule #{inspect(ctx.accounts)}.ProfilesTest do
+          @moduledoc false
+          #{use_case}
+
+          alias #{inspect(ctx.user)}
+
+          # Conta criada direto (seed); com senha, o campo `hashed_password` é obrigatório.
+          defp account(realm) do
+            attrs = %{email: "conta\#{System.unique_integer([:positive])}@x.com", realm: realm}
+
+            attrs =
+              if Ash.Resource.Info.attribute(User, :hashed_password),
+                do: Map.put(attrs, :hashed_password, "x"),
+                else: attrs
+
+            Ash.Seed.seed!(User, attrs)
+          end
+
+        #{tests}end
+        """,
+        on_exists: :skip
+      )
     end
 
     # Com rbac, o perfil usa o bloco `permissions`; sem ele, policies Ash comuns: o dono lê e

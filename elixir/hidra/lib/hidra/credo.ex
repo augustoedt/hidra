@@ -15,7 +15,12 @@ defmodule Hidra.Credo do
   @checks [
     Hidra.Credo.Check.NoAshInWeb,
     Hidra.Credo.Check.NoAuthorizeFalseInWeb,
-    Hidra.Credo.Check.NoSilentDisable
+    Hidra.Credo.Check.NoSilentDisable,
+    Hidra.Credo.Check.NoEctoSchema,
+    Hidra.Credo.Check.NoRepoOutsideAsh,
+    Hidra.Credo.Check.KnownModuleKind,
+    Hidra.Credo.Check.ResourceHasAccessTest,
+    Hidra.Credo.Check.DomainWired
   ]
 
   @doc "Checks Credo que o plugin liga: os do núcleo e os dos módulos carregados (`credo_checks/0`)."

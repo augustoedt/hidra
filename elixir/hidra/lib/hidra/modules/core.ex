@@ -208,6 +208,122 @@ defmodule Hidra.Modules.Core do
       """
     },
     %Rule{
+      id: "struct/no-ecto-schema",
+      mechanism: "Credo (Hidra.Credo.Check.NoEctoSchema)",
+      origin:
+        "Pedido genérico (\"crie um blog\") resolvido com schema Ecto em vez de resource Ash",
+      refs: ["ash/documentation/topics/development/project-structure.md"],
+      message: "Schema Ecto no código do app.",
+      why:
+        "Num projeto Ash, dado é resource: as policies, a code interface, o manifest e as regras do " <>
+          "Hidra só enxergam resources. Um schema Ecto fica fora de tudo isso, sem autorização.",
+      fix:
+        "Crie o resource com `mix hidra.gen.resource Dominio.Recurso --attrs campo:tipo --yes` e " <>
+          "apague o schema.",
+      bad: """
+      defmodule MeuApp.Blog.Post do
+        use Ecto.Schema
+
+        schema "posts" do
+          field :title, :string
+        end
+      end
+      """,
+      good: """
+      mix hidra.gen.resource Blog.Post --attrs title:string:required --yes
+      """
+    },
+    %Rule{
+      id: "struct/no-repo-outside-ash",
+      mechanism: "Credo (Hidra.Credo.Check.NoRepoOutsideAsh)",
+      origin: "Módulo de negócio com `Repo.insert` e `Ecto.Query` passando por fora das policies",
+      refs: ["ash/documentation/topics/resources/code-interfaces.md"],
+      message: "Acesso direto ao banco (`Repo`, `Ecto.Query`, `Ecto.Multi`, SQL) fora do Ash.",
+      why:
+        "O `Repo` não passa pelas policies nem pelas validações: o que ele grava ou lê ignora quem " <>
+          "pode fazer o quê. No Ash, o acesso a dados é uma action, chamada pela code interface.",
+      fix:
+        "Escreva uma action no resource (`mix hidra.gen.action`) e chame a code interface do domain. " <>
+          "Consulta complexa: preparation ou `manual` read, com ADR.",
+      bad: """
+      def publish(post), do: Repo.update!(Ecto.Changeset.change(post, published: true))
+      """,
+      good: """
+      mix hidra.gen.action Blog.Post publish --type update --permission posts_manage --yes
+      # e na web: Blog.publish_post(post, scope: current_scope)
+      """
+    },
+    %Rule{
+      id: "struct/known-module-kind",
+      mechanism: "Credo (Hidra.Credo.Check.KnownModuleKind)",
+      origin: "Pedido genérico resolvido com um `PostService` solto, fora do modelo do Ash",
+      refs: ["ash/documentation/topics/development/project-structure.md"],
+      message: "Módulo de negócio de tipo desconhecido (um \"service\" solto).",
+      why:
+        "Regra de negócio no Ash mora em domain, resource, action, change, validation, preparation, " <>
+          "calculation ou reactor. Um módulo comum com regra de negócio escapa das policies, do " <>
+          "manifest e dos geradores.",
+      fix:
+        "Use o tipo certo: `mix hidra.gen.resource`, `mix hidra.gen.action` ou um change/validation " <>
+          "(`mix ash.gen.change`, `mix ash.gen.validation`). Se o módulo precisa mesmo ser comum, " <>
+          "registre o motivo num ADR e cite no `@moduledoc` (\"ADR-0004: ...\").",
+      bad: """
+      defmodule MeuApp.Blog.PostService do
+        def publish(post), do: ...
+      end
+      """,
+      good: """
+      defmodule MeuApp.Blog.Changes.Publish do
+        use Ash.Resource.Change
+        def change(changeset, _opts, _context), do: Ash.Changeset.change_attribute(changeset, :published, true)
+      end
+      """
+    },
+    %Rule{
+      id: "struct/resource-has-access-test",
+      mechanism: "Credo (Hidra.Credo.Check.ResourceHasAccessTest)",
+      origin: "Resource escrito à mão, sem o teste de acesso que o gerador cria",
+      refs: ["ash/documentation/topics/development/testing.md"],
+      message: "Resource sem teste.",
+      why:
+        "O teste de acesso gerado prova quem cria e quem lê o resource. Sem ele, uma policy errada " <>
+          "passa despercebida até a produção.",
+      fix:
+        "Gere o resource com `mix hidra.gen.resource` (cria o teste) ou escreva o teste no caminho " <>
+          "espelhado (`test/<app>/<dominio>/<recurso>_test.exs`).",
+      bad: """
+      # lib/meu_app/blog/post.ex sem nenhum teste que cite MeuApp.Blog.Post
+      """,
+      good: """
+      # test/meu_app/blog/post_test.exs
+      defmodule MeuApp.Blog.PostTest do
+        use MeuApp.DataCase, async: true
+        alias MeuApp.Blog.Post
+        ...
+      end
+      """
+    },
+    %Rule{
+      id: "struct/domain-wired",
+      mechanism: "Credo (Hidra.Credo.Check.DomainWired)",
+      origin: "Domain criado à mão fora do `:ash_domains` e das exports do Boundary",
+      refs: ["ash/documentation/topics/resources/domains.md"],
+      message: "Domain fora do `:ash_domains` ou das exports do Boundary.",
+      why:
+        "Fora do `:ash_domains`, as ferramentas do Ash (codegen, manifest) não acham o domain; fora " <>
+          "das exports do Boundary, a web não pode chamar a code interface dele.",
+      fix:
+        "Crie o domain com `mix hidra.gen.domain Dominio --yes`, que faz as duas coisas, ou acrescente " <>
+          "o domain nos dois lugares.",
+      bad: """
+      config :meu_app, ash_domains: [MeuApp.Accounts]   # sem MeuApp.Blog
+      """,
+      good: """
+      config :meu_app, ash_domains: [MeuApp.Accounts, MeuApp.Blog]
+      use Boundary, exports: [Accounts, Blog]
+      """
+    },
+    %Rule{
       id: "check/format",
       mechanism: "hidra.check: mix format --check-formatted",
       origin: "padrão do framework",
