@@ -3,7 +3,7 @@
 ## Resumo
 
 - **Status:** fase 2 implementada em 2026-11-26.
-- **Fase atual:** 4 concluída em 2026-11-28; modularização (4b) com as etapas 1 a 6 concluídas (tenant e lint de estrutura incluídos); próxima, a etapa 7.
+- **Fase atual:** 4 concluída em 2026-11-28; modularização (4b) com as etapas 1 a 7 concluídas; falta a etapa 8 (perguntas antes de gerar).
 - **Ordem de execução:** 1, 2, **3 (usuários e permissões)**, 4, **4b (modularização)**, 5, 2b, 5b, 6. Criação de
   usuários vem primeiro; tenancy e módulos de integração vêm depois.
 - **Próximo passo:** fase 4b, [plano de modularização](modularizacao.md): núcleo de lint e módulos
@@ -52,8 +52,10 @@ um `%Resource{}` na web em achados com arquivo e linha.
 
 ## Fase 2b — Tenancy (etapa 5 da modularização, antes da fase 5)
 
-Entrega: `Hidra.Resource, tenant: ...`, `Hidra.Tenancy.Plug`, `on_mount :load_tenant`, a policy
-de isolamento e os verifiers `tenant/*` de [07](../spec/07-multitenancy.md).
+Concluída em 2026-11-30 como o módulo `tenant` ([ADR 0022](../decisions/0022-tenant-declarado-em-ash-explicito.md)):
+a multitenancy do Ash escrita no resource (no lugar do `Hidra.Resource, tenant: ...` previsto), o
+tenant da conta no scope pelos plugs do rbac, o teste de isolamento gerado e as regras `tenant/*`
+de [07](../spec/07-multitenancy.md).
 
 Validação: um projeto multitenant gerado no teste passa limpo, cada regra `tenant/*` tem caso
 proibido, e o teste de isolamento gerado passa. Inclui a ordem dos plugs (tenant antes do AshAuthentication) e a
@@ -110,7 +112,7 @@ Partes: (1) categoria `own` no bloco `permissions`; (2) geradores base, `hidra.g
 (5) `hidra.new` e Boundary. Andamento (2026-11-27): partes 1, 2 e 3 concluídas; parte 4 concluída (shell do admin, `hidra.gen.admin`, telas de papéis e de contas e auditoria com
 `hidra.gen.audit`, [08](../spec/08-admin.md#estado-2026-11-27)); parte 5 concluída em 2026-11-28 (Boundary pelo
 `hidra.install` e `hidra.new` só com `api/`, [ADR 0020](../decisions/0020-hidra-new-e-codigo-gerado-no-credo-estrito.md)); o que a parte 2 deixou de fora está em
-[09](../spec/09-geradores.md#estado-2026-11-27).
+[09](../spec/09-geradores.md#estado-2026-12-01).
 
 ## Fase 4b — Modularização
 

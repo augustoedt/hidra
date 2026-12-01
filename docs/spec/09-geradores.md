@@ -37,16 +37,21 @@ action a um resource existente sem duplicar nem quebrar o arquivo.
 8. **Template substituível.** Como no admin ([08](08-admin.md#personalizar-o-template)), o projeto
    pode copiar o template para `api/priv/hidra/templates/` com `hidra.gen.eject`.
 
-## Estado (2026-11-27)
+## Estado (2026-12-01)
 
-Implementados: `hidra.gen.domain`, `hidra.gen.resource`, `hidra.gen.action`,
-`hidra.gen.permission`, `hidra.gen.admin` e `hidra.gen.audit` ([08](08-admin.md#estado-2026-11-27)), `hidra.gen --list` e `hidra.plan`, validados num projeto gerado pelo
-teste de integração (plano aplicado duas vezes sem mudança, teste de acesso gerado passando).
-Ainda não: `--format json` em cada gerador (o JSON sai do `hidra.plan`), entrada no Boundary,
-rotas JSON:API e `--web` no `hidra.gen.resource` (a auditoria é o `hidra.gen.audit`, à parte), seed dos papéis do sistema no
-`hidra.gen.permission`, `hidra.gen.change`/`validation`/`preparation` e `hidra.gen.eject`.
+Implementados: `hidra.gen.domain`, `hidra.gen.resource`, `hidra.gen.action` e `hidra.gen.audit`
+(núcleo), `hidra.gen.permission` (rbac), `hidra.gen.admin` (admin), `hidra.gen --list` e
+`hidra.plan`. Cada módulo declara os próprios geradores (`Hidra.Module.generators/0`), e o
+catálogo mostra só os dos módulos ligados. O `hidra.gen.resource` muda conforme os módulos: o
+rbac acrescenta `Hidra.Resource`, o bloco `permissions` e o teste por permissão (sem ele, policy
+Ash comum e teste por ator); o tenant exige `--tenant [--unit]` ou `--global "ADR-..."` e gera o
+teste de isolamento (`Hidra.Module.gen_context/2`). Domain novo nasce pelo `hidra.gen.domain`, e
+todo domain e resource gerado sai com `@moduledoc`. Validados em projetos reais pelos testes de
+integração de cada pacote e pelos cenários com Docker do `hidra.new`.
+Ainda não: `--format json` em cada gerador (o JSON sai do `hidra.plan`), rotas JSON:API e `--web`
+no `hidra.gen.resource`, `hidra.gen.change`/`validation`/`preparation` e `hidra.gen.eject`.
 
-O `hidra.gen.action` exige uma de `--permission`, `--public` ou `--own`: sem ela a action ficaria
+Com o rbac, o `hidra.gen.action` exige uma de `--permission`, `--public` ou `--own`: sem ela a action ficaria
 fora do bloco `permissions` e o `rbac/every-action-covered` barraria a compilação. Os helpers de
 edição (`Hidra.Gen.Igniter`) localizam o domain pelo arquivo, não pela config da VM: o
 `Ash.Domain.Igniter.add_new_code_interface/5` não faz nada quando o domain não está em
@@ -56,8 +61,8 @@ edição (`Hidra.Gen.Igniter`) localizam o domain pelo arquivo, não pela config
 
 | Gerador | Compõe | Gera |
 |---|---|---|
-| `hidra.gen.domain Access` | `ash.gen.domain` | domain, entrada no Boundary, `docs/` do domain |
-| `hidra.gen.resource Accounts.Invitation --attrs email:ci_string:required --label convites` | `ash.gen.resource`, `ash.extend` | resource com `Hidra.Resource`, bloco `permissions` (permissões "Ver convites"/"Gerenciar convites" e a área "Convites"; sem `--label`, o plural em inglês), code interface no domain, rotas JSON:API, PaperTrail, teste de acesso; com `--web`, as páginas do front |
+| `hidra.gen.domain Access` | `ash.gen.domain`, `ash.extend` | domain com `Hidra.Domain`, `:ash_domains` e exports do Boundary |
+| `hidra.gen.resource Accounts.Invitation --attrs email:ci_string:required --label convites` | `hidra.gen.domain`, `ash.gen.resource` | resource com read paginada, code interface e teste de acesso; com rbac, `Hidra.Resource` e bloco `permissions` (permissões "Ver convites"/"Gerenciar convites" e a área "Convites"; sem `--label`, o plural em inglês); com tenant, `--tenant [--unit]` ou `--global`; previstos: rotas JSON:API e, com `--web`, as páginas do front |
 | `hidra.gen.action Accounts.User :deactivate --type update` | edição Igniter | action, `define` no domain, permissão, rota (se exposta), teste |
 | `hidra.gen.permission users_invite "Convidar usuários"` | edição Igniter | entrada no catálogo de permissões; com `--area Usuários`, o nome da área em `@areas` se ainda não houver |
 | `hidra.gen.change`, `hidra.gen.validation`, `hidra.gen.preparation` | `ash.gen.change`, `ash.gen.validation`, `ash.gen.preparation` | módulo no lugar padrão, ligado na action, teste |

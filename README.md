@@ -4,24 +4,36 @@ Framework para padronizar aplicações fullstack **Phoenix + Ash** com frontend 
 Uma CLI gera o projeto a partir de templates configuráveis. Um conjunto de regras (lint,
 verifiers Spark e checagens de CI) mantém o código dentro do padrão depois da geração.
 
-> **Status:** fases 1 a 4 implementadas (backend), com módulos opcionais
+> **Status:** backend pronto, com um núcleo de lint e módulos opcionais
 > ([ADR 0021](docs/decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)). O front
 > SvelteKit é a fase 5 ([roadmap](docs/plans/roadmap.md)).
 
-| Pacote | O que é |
-|---|---|
-| [`elixir/hidra`](elixir/hidra/README.md) | núcleo: `mix hidra.check`, Credo checks, Boundary, geradores, `hidra.plan`, `hidra.install`; módulos `api` e `audit` |
-| [`elixir/hidra_accounts`](elixir/hidra_accounts/README.md) | módulo accounts: autenticação, `User`, realms e perfis |
-| [`elixir/hidra_rbac`](elixir/hidra_rbac/README.md) | módulo rbac: perfis de acesso, catálogo de permissões e policies |
-| [`elixir/hidra_admin`](elixir/hidra_admin/README.md) | módulo admin: admin LiveView |
-| [`elixir/hidra_tenant`](elixir/hidra_tenant/README.md) | módulo tenant: multitenancy por atributo e regras `tenant/*` |
-| [`elixir/hidra_new`](elixir/hidra_new/README.md) | archive do `mix hidra.new` |
+## Começar um projeto
 
 ```bash
 mix archive.install git https://github.com/augustoedt/hidra.git sparse elixir/hidra_new
-mix hidra.new meu_app                          # monorepo com api/ e todos os módulos
-mix hidra.new servico --with accounts,api      # só API e autenticação
+mix hidra.new meu_app                                    # padrão: accounts, rbac, admin, api, audit
+mix hidra.new servico --with accounts,api                # só API e autenticação
+mix hidra.new loja --with accounts,rbac,admin,audit      # sem API JSON
+mix hidra.new saas --with accounts,rbac,admin,tenant     # multitenant
 ```
+
+O projeto nasce como monorepo (`api/`), com Postgres pelo Docker e passando no `mix hidra.check`.
+Num projeto Phoenix/Ash que já existe: `mix hidra.install --with <módulos> --yes`.
+
+## Módulos
+
+| Módulo (`--with`) | O que traz | Exige | Pacote |
+|---|---|---|---|
+| núcleo (sempre) | lint (`hidra.check`, Credo, Boundary, regras `ash/*`, `api/*`, `struct/*`), geradores (`hidra.gen.*`, `hidra.plan`) | — | [`elixir/hidra`](elixir/hidra/README.md) |
+| `accounts` | autenticação, `User`, realms e perfis | — | [`elixir/hidra_accounts`](elixir/hidra_accounts/README.md) |
+| `rbac` | perfis de acesso, catálogo de permissões, bloco `permissions` | `accounts` | [`elixir/hidra_rbac`](elixir/hidra_rbac/README.md) |
+| `admin` | admin LiveView (painel, perfis de acesso, contas, telas por resource) | `accounts`, `rbac` | [`elixir/hidra_admin`](elixir/hidra_admin/README.md) |
+| `tenant` | multitenancy por atributo, unidade opcional, regras `tenant/*` | — | [`elixir/hidra_tenant`](elixir/hidra_tenant/README.md) |
+| `api` | JSON:API e contrato `openapi.json` | — | `elixir/hidra` |
+| `audit` | auditoria com AshPaperTrail | — | `elixir/hidra` |
+
+O `mix hidra.new` está no archive [`elixir/hidra_new`](elixir/hidra_new/README.md).
 
 ## Por que existe
 

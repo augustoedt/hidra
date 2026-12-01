@@ -1,79 +1,44 @@
 # Checkpoint — estado do Hidra
 
-> **Atualizado em 2026-11-26.** Snapshot autoritativo. Ao retomar, comece por aqui e pelo
-> [índice](../README.md).
+> **Atualizado em 2026-12-01.** Snapshot autoritativo. Ao retomar, comece por aqui e pelo
+> [índice](../README.md). Decisões e o motivo de cada uma estão nos ADRs (lista no índice); o
+> histórico de execução fica no Git e no [plano de modularização](../plans/modularizacao.md).
 
 ## Onde estamos
 
-- A especificação está em `docs/spec/` (00 a 10), com dezessete ADRs, o [roadmap](../plans/roadmap.md) e o
-  [mapa da documentação do Ash](../referencias/ash.md).
-- **As fases 1 e 2 estão implementadas** em `elixir/hidra`. O repositório é público em
-  `github.com/augustoedt/hidra` (branch `main`).
-  - Comandos: `mix hidra.check` (texto ou `--format json`, `--changed`, `--base`, `--only`, `--skip`),
-    `mix hidra.explain <regra> | --list` e o hook `mix hidra.hook claude`.
-  - Fase 1: Credo checks `ash/no-ash-in-web`, `ash/no-authorize-false-in-web` e
-    `docs/no-silent-disable`, mais as `check/*` de cada etapa.
-  - Fase 2: extensão `Hidra.Domain` com os seis verifiers `api/*`, Boundary
-    (`boundary/forbidden-reference`, `check/boundary-config`) e `refs` em cada regra
-    ([ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md)).
-  - O catálogo único fica em `Hidra.Rules`; regras para agentes em `usage-rules.md` e `usage-rules/regras.md`.
-  - Testes: 176, incluindo três módulos de integração (`mix test --include integration`, cerca de 5 min);
-    o pacote passa no próprio `hidra.check`.
-  - Instalação: dependência git para todos os ambientes, mais Boundary ([README do pacote](../../elixir/hidra/README.md)).
-- Decisão de 2026-11-27 (guias Actors & Authorization e Policies), revista no mesmo dia: o `authorize :always` saiu, ficaram o ator de sistema e o bypass ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)); `error_message` nas policies geradas; armadilha do cálculo `profile` no ADR 0015; testes do admin esperam `NotFound` em leitura.
-- Decisão de 2026-11-27 (guias Generic Actions, Multi-Step e Reactor): módulo de integração = resource de generic actions com `permissions`, Reactor e AshOban, gerado por `hidra.gen.integration` ([10](../spec/10-modulos.md#módulos-de-integração-formato)); "qual ferramenta usar" no `usage-rules.md`; `tenant/manual-needs-adr` como opção da fase 2b.
-- Decisão de 2026-11-27 (guias Code Interface, Preparations e Changes): botões da web em Elixir pelos helpers `can_*?` do Ash; regra nova `api/no-authorize-false-default`; `api/primary-read-plain` passa a contar preparations globais; changes do Hidra como módulos atômicos ([02](../spec/02-rbac.md), [03](../spec/03-api.md)).
-- Decisão de 2026-11-27: contas com um `User` único e um perfil por realm; `--users` vira `--realms` ([ADR 0015](../decisions/0015-usuario-unico-com-perfil-por-realm.md)).
-- Decisão de 2026-11-27: `Ash.Scope` no lugar do helper próprio de tenant; bypass pela permissão reservada; `no-role-check` cobrindo atributos de papel; ordem dos plugs e `global? true` com policy na tenancy ([ADR 0014](../decisions/0014-ash-scope-no-lugar-de-helper-proprio.md)).
-- Decisões de 2026-11-26:
-  - regras de API numa extensão de domain e fronteira da web pelo Boundary; `hidra` em todos os ambientes ([ADR 0013](../decisions/0013-regras-de-api-em-extensao-de-domain-e-boundary.md));
-  - geradores primeiro: o modelo escolhe geradores (catálogo e `hidra.plan`), os geradores escrevem o padrão ([ADR 0010](../decisions/0010-geradores-primeiro.md), [09](../spec/09-geradores.md));
-  - a documentação do Ash na versão fixada é a fonte de cada peça, citada no código ([ADR 0011](../decisions/0011-documentacao-do-ash-como-fonte.md));
-  - módulos são extensões Ash, adotando as existentes (S3 pelo `ash_storage`) ([ADR 0012](../decisions/0012-modulos-como-extensoes-ash.md), [10](../spec/10-modulos.md)).
-- Decisões de 2026-11-25:
-  - repositório e distribuição: o Hidra mora num monorepo (`elixir/`, `ts/`) e é distribuído via git com `sparse`
-    ([ADR 0009](../decisions/0009-repositorio-monorepo-e-distribuicao-via-git.md));
-  - app gerado: sempre um monorepo `api/` + `web/` ([ADR 0007](../decisions/0007-app-gerado-sempre-em-monorepo.md));
-  - admin: os dois modos saem de templates gerados por `mix hidra.gen.admin` ([ADR 0008](../decisions/0008-admin-por-templates.md));
-  - front: TypeScript estrito ([04](../spec/04-front-sveltekit.md#typescript));
-  - multitenancy: opcional, por atributo ([ADR 0006](../decisions/0006-multitenancy-opcional-por-atributo.md));
-  - IA como usuário principal ([ADR 0005](../decisions/0005-ia-como-usuario-principal.md)).
-- O repositório é público: não citar projetos de terceiros, arquivos, caminhos locais nem conceitos de negócio de outros sistemas. Exemplos ficam no escopo do framework: usuários, papéis e permissões (`MeuApp.Accounts.User`, `MeuApp.Accounts.Role`).
-- Nome: **Hidra**. Módulos `Hidra.*`, app `:hidra`, tasks `mix hidra.*`, pacotes `@hidra/*`. Nada é publicado no Hex nem no npm.
+- **Backend pronto (fases 1 a 4) e modularizado (fase 4b, etapas 1 a 7).** Repositório público em
+  `github.com/augustoedt/hidra` (branch `main`); nada publicado no Hex nem no npm.
+- **Pacotes** ([ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)):
+
+  | Pacote | Conteúdo |
+  |---|---|
+  | `elixir/hidra` | núcleo: `hidra.check`, Credo (`ash/*`, `docs/*`, `struct/*`), `Hidra.Domain` (`api/*` e regras de domain dos módulos), Boundary, geradores, `hidra.plan`, `hidra.install`; módulos `api` e `audit` |
+  | `elixir/hidra_accounts` | módulo accounts: `User` único, realms, perfis ([ADR 0015](../decisions/0015-usuario-unico-com-perfil-por-realm.md), [0017](../decisions/0017-autenticacao-senha-e-google.md)) |
+  | `elixir/hidra_rbac` | módulo rbac: `Hidra.Resource`, bloco `permissions`, `Hidra.Access`, regras `rbac/*` ([02](../spec/02-rbac.md)) |
+  | `elixir/hidra_admin` | módulo admin: templates LiveView ([08](../spec/08-admin.md), [ADR 0018](../decisions/0018-admin-liveview-acesso-e-componentes.md)) |
+  | `elixir/hidra_tenant` | módulo tenant: multitenancy do Ash, unidade, regras `tenant/*` ([07](../spec/07-multitenancy.md), [ADR 0022](../decisions/0022-tenant-declarado-em-ash-explicito.md)) |
+  | `elixir/hidra_new` | archive do `mix hidra.new --with ...` ([ADR 0020](../decisions/0020-hidra-new-e-codigo-gerado-no-credo-estrito.md)) |
+
+- **Contrato de módulo** (`Hidra.Module`): regras, geradores, anotação do manifest, problemas,
+  `gen_context`/`gen_resource`/`gen_action` (o que acrescenta aos geradores do núcleo),
+  `verify_domain` e `credo_checks`. O núcleo não depende de nenhum módulo.
+- **Verificação:** cada pacote tem testes e integrações em projetos reais
+  (`mix test --include integration`); o `hidra_new` tem três cenários com Docker e Postgres
+  (completo, serviço `accounts,api` e multitenant), que terminam passando no `hidra.check`.
+- O repositório é público: não citar projetos de terceiros, arquivos, caminhos locais nem conceitos
+  de negócio de outros sistemas. Exemplos ficam no escopo do framework (`MeuApp.Accounts.User`,
+  `MeuApp.Blog.Post`).
 
 ## Em andamento
 
-Fase 4: parte 1 concluída (categoria `own` no bloco `permissions`, linhas juntadas por action em
-OU); parte 2 concluída (`hidra.gen.domain`, `.resource`, `.action`, `.permission`,
-`hidra.gen --list` e `hidra.plan`; pendências da parte em [09](../spec/09-geradores.md#estado-2026-11-27));
-parte 3 concluída (`mix hidra.openapi` e a etapa `openapi` do `hidra.check`, [03](../spec/03-api.md#contrato-versionado));
-parte 4 em andamento: shell do admin LiveView (`mix hidra.admin.install`,
-[ADR 0018](../decisions/0018-admin-liveview-acesso-e-componentes.md)) e `mix hidra.gen.admin` prontos, com as telas de papéis e de contas e a auditoria
-(`mix hidra.gen.audit`, histórico no detalhe). Parte 4 concluída.
-Ajustes de nomes (2026-11-28): realms `backoffice` e `product` e termos do admin
-([ADR 0019](../decisions/0019-nomes-de-realms-e-termos-do-admin.md)).
-Parte 5 concluída: o `hidra.install` liga o Boundary (`mix hidra.boundary.install`, ADR 0013) e
-o `mix hidra.new` (archive `elixir/hidra_new`) cria o monorepo com `api/`, que nasce passando no
-`hidra.check` com Postgres ([ADR 0020](../decisions/0020-hidra-new-e-codigo-gerado-no-credo-estrito.md)).
-**Fase 4 concluída.** Nova direção (2026-11-28): o Hidra vira núcleo de lint com módulos
-opcionais ([ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)).
-Multitenancy (2b) ainda sem teste: o `Scope` repassa `current_tenant`, mas nada o preenche.
-
-Fase 3 (usuários e permissões) concluída: `Hidra.Dsl.Permissions` com transformer de
-policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.can?/2` e `Checks.Can`
-([02](../spec/02-rbac.md)); `Hidra.Manifest` e `mix hidra.info` ([06](../spec/06-uso-por-ia.md)); `Hidra.Dsl.Account` com perfis por realm, ator de sistema, bypass reservado e conta suspensa sem acesso; `Hidra.Resource` e a regra `ash/resource-authorized`; `mix hidra.install` (contas com senha e Google, papéis, scope, plug e `on_mount`), validado num projeto gerado. As etapas seguintes estão no [roadmap](../plans/roadmap.md#fase-3--usuários-e-permissões-próxima).
+Nada pela metade. A etapa 7 (documentação revista para o formato modular) foi a última concluída.
 
 ## Próximo passo
 
-1. Fase 4b: modularização ([plano](../plans/modularizacao.md), [ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)):
-   etapas 1 (regras por módulo), 2 (`hidra.install --with`) e 3 (`hidra.new --with`) concluídas;
-   etapa 4 (pacotes separados) concluída: `elixir/hidra` (núcleo), `hidra_accounts`, `hidra_rbac`,
-   `hidra_admin`, cada um com testes e integrações próprios, e o `hidra.new` põe só os pacotes dos
-   módulos escolhidos. Etapa 5 (tenant como módulo, `hidra_tenant`, ADR 0022) concluída: tenant, unidade,
-   contas e papéis por tenant, regras `tenant/*` e cenário com Postgres. Etapa 6 (lint de estrutura
-   `struct/*`) concluída. Próxima, a etapa 7 (documentação revista para o formato modular).
-2. Fase 5: front SvelteKit, já como módulo.
-3. Módulos de integração (5b) ficam para depois da fase 5.
+1. Fase 4b, etapa 8 (por último): catálogo de perguntas antes de gerar
+   ([plano](../plans/modularizacao.md)).
+2. Fase 5: front SvelteKit, já como módulo ([roadmap](../plans/roadmap.md)).
+3. Módulos de integração (5b) depois da fase 5.
 
 ## Questões em aberto
 
@@ -86,6 +51,20 @@ policies (com `error_message`), `Info` e os verifiers `rbac/*`, `Hidra.Access.ca
 
 ## Armadilhas conhecidas
 
+- O Ash não aceita policy de filtro (`expr(...)`) na criação: a regra "só no próprio tenant ou
+  unidade" usa um check simples no create (`Hidra.Tenancy.Checks.ActorTenant`, `ActorUnit`) e o
+  filtro na leitura, alteração e exclusão.
+- As validações rodam antes de o Ash copiar o tenant da chamada (`tenant:`) para o atributo:
+  validação de tenant olha também `changeset.tenant` (`TenantRequired`).
+- O filtro de tenant do Ash compara igualdade: com `global? true` e um tenant na leitura, registros
+  sem tenant não aparecem. Por isso os papéis do sistema dos realms de tenant são criados por tenant.
+- A ordem alfabética dos aliases do Credo depende do nome do app: aliases de fora do app ficam num
+  grupo próprio nos templates (com "meu_app" a ordem batia por sorte; com "saas", não).
+- As regras `struct/*` valem só na pasta `lib/<app>/` do app do `mix.exs` e com `ash_domains` na
+  config: uma biblioteca com config de teste (como o `hidra_rbac`) não é app.
+- Só um projeto gerado do zero pelo `hidra.new` mostra certos erros do código gerado (Credo
+  estrito com outro nome de app, testes do admin com tenant): mudança em gerador ou template roda
+  os cenários com Docker.
 - Cada pacote roda os próprios testes (`cd elixir/<pacote> && mix test`); fixtures de RBAC estão
   copiadas em `hidra_admin/test/support` (um pacote não enxerga o `test/support` de outro).
 - Num projeto, as dependências do Hidra precisam de `override: true` (os pacotes se declaram por

@@ -2,37 +2,31 @@
 
 Decidido por [ADR 0006](../decisions/0006-multitenancy-opcional-por-atributo.md).
 
-## Modos
+## Como liga
 
-| `--tenancy` | O que gera | Quando usar |
-|---|---|---|
-| `none` (padrão) | Nada de tenant. As regras de tenant ficam desligadas. | Sistema de uma organização só. |
-| `attribute` | Resource `Tenant`, `tenant_id` nos resources de tenant, plug de tenant, policies e testes de isolamento | SaaS com vários clientes no mesmo banco. |
+Multitenancy é o módulo `tenant` (pacote `hidra_tenant`,
+[ADR 0022](../decisions/0022-tenant-declarado-em-ash-explicito.md)): `--with tenant` no
+`hidra.new` ou `mix hidra.install --with tenant --yes` num projeto existente. Sem o módulo, nada de
+tenant e nenhuma regra `tenant/*`; com ele, `config :hidra, modules` inclui `:tenant` e
+`config :hidra, tenant_resource: MeuApp.Platform.Tenant` aponta o resource de tenant.
 
 A estratégia `:context` do Ash (um schema Postgres por tenant) fica fora da v1. Ela entra só
 se um projeto precisar de isolamento físico, com um ADR próprio.
 
-O modo é gravado na configuração e é ele que liga ou desliga as regras:
+Ligar o módulo num projeto com dados existentes ainda não tem migração automática: os resources
+viram de tenant um a um (`--tenant`), e a migração dos dados precisa de um tenant padrão, escrita
+no projeto.
 
-```elixir
-config :hidra, tenancy: :attribute, tenant_resource: MeuApp.Platform.Tenant
-```
-
-Trocar de `none` para `attribute` depois de o projeto existir é suportado:
-`mix hidra.install --tenancy attribute` mostra o diff e gera a migração. A migração precisa de
-um tenant padrão para os dados que já existem.
-
-## O que o modo `attribute` gera
+## O que o módulo gera
 
 | Peça | Comportamento |
 |---|---|
-| `MeuApp.Platform.Tenant` | Resource global com `name`, `slug` e `status` (`:active`, `:suspended`) |
-| `hidra.gen.resource --tenant` | Escreve no resource o `multitenancy strategy :attribute, attribute :tenant_id` do Ash e o `belongs_to :tenant` |
-| `Hidra.Tenancy.Plug` | Define o tenant da requisição **a partir do ator**, nunca de parâmetro ou header livre, e o coloca no `current_scope` ([ADR 0014](../decisions/0014-ash-scope-no-lugar-de-helper-proprio.md)). Com contas de tenant, roda **antes** dos plugs do AshAuthentication: sem o tenant, o login não acha o usuário nem o token (guia de multitenancy do Ash) |
-| `on_mount :load_tenant` | O mesmo para LiveView, recarregado a cada evento junto com o papel |
-| Policy de isolamento | Gerada pela extensão: o ator só alcança registros do próprio tenant |
-| Teste de isolamento | Por resource: um ator do tenant A não lê, não altera e não exclui dados do tenant B |
-| Sessão | `GET /api/session` devolve o tenant ativo (id, nome, status) |
+| `MeuApp.Platform.Tenant` | Resource global com `name`, `slug` único e `status` (`:active`, `:suspended`); `Ash.ToTenant` devolve o id |
+| `hidra.gen.resource --tenant` | Escreve no resource o `multitenancy strategy :attribute, attribute :tenant_id` do Ash e o `belongs_to :tenant`; o filtro de tenant é do próprio Ash |
+| Tenant da requisição | O `Hidra.Access.Plug` e o `LiveAuth` (rbac) põem o tenant da conta em `current_scope.current_tenant` **a partir do ator**, nunca de parâmetro ou header ([ADR 0014](../decisions/0014-ash-scope-no-lugar-de-helper-proprio.md)); a regra `tenant/no-tenant-from-params` barra o caminho contrário na web. A conta é global (`global? true`), então o login acha o usuário sem tenant |
+| Teste de isolamento | Por resource: um tenant não lê, não altera e não exclui dados de outro, e a leitura sem tenant é recusada (`tenant/isolation-tested`) |
+| Unidade (opcional) | `--units` e `--tenant --unit`: ver abaixo |
+| Sessão para o front | `GET /api/session` com o tenant ativo: fase 5 |
 
 ## Resources de tenant e resources globais
 

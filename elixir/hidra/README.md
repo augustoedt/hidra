@@ -1,62 +1,55 @@
 # hidra (Elixir)
 
-Biblioteca do Hidra para projetos Phoenix + Ash: checks Credo, a extensão `Hidra.Domain`
-(verifiers das regras de API), `mix hidra.check`, `mix hidra.explain` e o hook de agente. A especificação está em [`../../docs`](../../docs/README.md).
+Núcleo do Hidra para projetos Phoenix + Ash: o lint (`mix hidra.check`, checks Credo, a extensão
+`Hidra.Domain`, Boundary), os geradores (`hidra.gen.*`, `hidra.plan`), o `mix hidra.install` e os
+módulos `api` e `audit`. Os outros módulos são pacotes próprios (`hidra_accounts`, `hidra_rbac`,
+`hidra_admin`, `hidra_tenant`), escolhidos com `--with`
+([ADR 0021](../../docs/decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)). A
+especificação está em [`../../docs`](../../docs/README.md).
 
 ## Instalação
 
-```elixir
-# mix.exs
-{:hidra, git: "https://github.com/augustoedt/hidra.git", sparse: "elixir/hidra"},
-{:boundary, "~> 0.12", runtime: false}
-
-# project/0
-compilers: [:boundary] ++ Mix.compilers()
-```
+Projeto novo: `mix hidra.new` (archive em `elixir/hidra_new`). Projeto existente:
 
 ```elixir
-# config/config.exs: as ferramentas do Ash tratam `use Hidra.Resource` como resource
-config :meu_app, base_resources: [Hidra.Resource]
-
-# cada resource
-use Hidra.Resource, domain: MeuApp.Accounts, data_layer: AshPostgres.DataLayer
+# mix.exs: o núcleo e um pacote por módulo escolhido
+{:hidra, github: "augustoedt/hidra", sparse: "elixir/hidra", override: true},
+{:hidra_accounts, github: "augustoedt/hidra", sparse: "elixir/hidra_accounts", override: true},
+{:hidra_rbac, github: "augustoedt/hidra", sparse: "elixir/hidra_rbac", override: true},
+{:igniter, "~> 0.8", only: [:dev, :test]}
 ```
 
-```elixir
-# cada domain
-use Ash.Domain, otp_app: :meu_app, extensions: [AshJsonApi.Domain, AshPhoenix, Hidra.Domain]
-use Boundary, deps: [], exports: []
+```bash
+mix deps.get
+mix hidra.install --with accounts,rbac --yes
 ```
 
-A DSL do Hidra fica sem parênteses com `import_deps: [:hidra]` no `.formatter.exs`.
-
-A fronteira completa (módulo raiz e web) está em
-[05](../../docs/spec/05-lint-e-check.md#fronteiras-boundary). A dependência vale para todos os
-ambientes porque `Hidra.Domain` aparece no `use Ash.Domain`. Com Ash 3.38, o projeto precisa de
-`config :ash, default_string_length_count: :codepoints` e
-`config :ash, policies: [no_filter_static_forbidden_reads?: false]` (leitura sem permissão vira
-lista vazia), e policies precisam de um SAT solver
-(`picosat_elixir` ou `simple_sat`).
-
-```elixir
-# .credo.exs
-%{configs: [%{name: "default", plugins: [{Hidra.Credo, []}]}]}
-```
+O `override: true` é necessário porque os pacotes se declaram entre si por caminho
+(`path: "../hidra"`). O `hidra.install` configura o Credo (`Hidra.Credo`), o formatter, o Ash
+(`default_string_length_count`, `no_filter_static_forbidden_reads?: false`), o Boundary e
+`config :hidra, modules`, e chama o instalador de cada módulo. Módulo pedido sem o pacote dá erro
+com a linha do `mix.exs`.
 
 ## Comandos
 
-- `mix hidra.install [--realms backoffice,product] [--auth password,google] --yes`: contas, papéis,
-  permissões, scope e plug num projeto Phoenix/Ash (precisa do `igniter` nas deps de dev)
+Cada um tem a ajuda completa em `mix help <comando>`; todos rodam sem prompt.
 
-- `mix hidra.check [--changed] [--format json] [--only a,b] [--skip a,b]`
-- `mix hidra.explain <regra> | --list`
-- `mix hidra.info [--format json] [--resource Nome] [--full]`: resumo do projeto (resources, actions e a permissão de cada uma); `--full` devolve o `Ash.Info.Manifest` completo
-- `mix hidra.hook claude`: hook `PostToolUse` do Claude Code (`mix help hidra.hook`)
+| Comando | Para quê |
+|---|---|
+| `mix hidra.install --with a,b --yes` | instala o núcleo e os módulos |
+| `mix hidra.check [--changed] [--format json]` | roda todas as verificações |
+| `mix hidra.explain <regra>` ou `--list [--all]` | texto completo de uma regra |
+| `mix hidra.info [--format json] [--resource Nome]` | resources, actions e a permissão de cada uma |
+| `mix hidra.gen --list --format json` | catálogo dos geradores ligados |
+| `mix hidra.gen.domain`, `hidra.gen.resource`, `hidra.gen.action`, `hidra.gen.audit` | geradores do núcleo |
+| `mix hidra.plan validate` ou `apply plano.json` | vários geradores de uma vez |
+| `mix hidra.openapi [--check]` | contrato `priv/openapi.json` (módulo `api`) |
+| `mix hidra.boundary.install`, `mix hidra.tidy`, `mix hidra.hook claude` | Boundary, ajuste do código de terceiros para o Credo estrito, hook do agente |
 
 ## Desenvolvimento
 
 ```bash
 mix test                          # unidade
-mix test --include integration    # gera projetos (um com Ash, AshJsonApi e Boundary) e roda hidra.check e o hook
-mix hidra.check                   # o pacote passa nas próprias regras
+mix test --include integration    # gera projetos reais e roda o hidra.check neles
+mix credo --strict
 ```

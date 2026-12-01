@@ -4,12 +4,14 @@
 
 ```bash
 mix archive.install git https://…/hidra.git sparse elixir/hidra_new   # uma vez
-mix hidra.new meu_app --admin liveview --realms backoffice,product --front svelte
+mix hidra.new meu_app --with accounts,rbac,admin,api,audit --realms backoffice,product
 ```
 
-Estado (2026-11-28): `mix hidra.new` implementado no archive `elixir/hidra_new`, por enquanto
+Estado (2026-12-01): `mix hidra.new` implementado no archive `elixir/hidra_new`, por enquanto
 só com `api/` (o `web/` entra na fase 5). Opções, ordem dos passos e o ajuste do código gerado:
-[ADR 0020](../decisions/0020-hidra-new-e-codigo-gerado-no-credo-estrito.md).
+[ADR 0020](../decisions/0020-hidra-new-e-codigo-gerado-no-credo-estrito.md); módulos:
+[ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md). A lista
+completa de opções está em `mix help hidra.new`.
 
 O app gerado é **sempre um monorepo**: um repositório com o backend em `api/` e o front em `web/`
 ([ADR 0007](../decisions/0007-app-gerado-sempre-em-monorepo.md)). Não existe opção para gerar
@@ -18,14 +20,15 @@ repositórios separados.
 `mix hidra.new` faz, nesta ordem:
 
 1. Cria `meu_app/` com `git init`, a raiz do monorepo (`AGENTS.md`, `README.md`, `docs/`,
-   `docker-compose.yml`).
-2. `mix igniter.new api --app meu_app --with phx.new` dentro de `meu_app/`, com as opções fixas do Phoenix.
-3. Instala as dependências base via Igniter (lista abaixo) e o pacote `hidra`.
-4. Roda `mix hidra.install` com as flags recebidas.
-5. Se `--front svelte`, roda `sv create web` com a versão fixada e aplica o template do front
-   pelos add-ons do `@hidra/sv` ([04](04-front-sveltekit.md), [09](09-geradores.md#add-ons-do-sv)).
-6. Sobe o Postgres pelo `docker-compose.yml` gerado, roda `mix ash.setup` e `mix hidra.check`.
-   O projeto nasce passando em todas as regras.
+   `docker-compose.yml`), citando só os módulos escolhidos.
+2. `mix igniter.new api --app meu_app --with phx.new` dentro de `meu_app/`, com as opções fixas do
+   Phoenix e só as dependências dos módulos escolhidos.
+3. Acrescenta os pacotes do Hidra: `hidra` e um por módulo escolhido (`hidra_accounts`...).
+4. Roda `mix hidra.install --with <módulos>`.
+5. (Fase 5) Se `--front svelte`, roda `sv create web` com a versão fixada e aplica o template do
+   front pelos add-ons do `@hidra/sv` ([04](04-front-sveltekit.md), [09](09-geradores.md#add-ons-do-sv)).
+6. Sobe o Postgres pelo `docker-compose.yml` gerado, roda `mix ash.setup`, o `hidra.tidy` e o
+   `mix hidra.check`. O projeto nasce passando em todas as regras.
 
 O comando não faz perguntas. Tudo é flag com valor padrão, e por isso pode rodar sem terminal
 interativo (agente, CI). Essa é a diferença em relação às skills atuais, que dependem de
@@ -35,17 +38,19 @@ responder prompts do `sv` e do Igniter.
 
 | Flag | Valores | Padrão | Efeito |
 |---|---|---|---|
-| `--with` | lista: `accounts`, `rbac`, `admin`, `api`, `audit` | todos | Módulos do Hidra ([ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)): cada um instala só as próprias dependências (`accounts` → `ash_authentication`; `admin` → `ash_authentication_phoenix`; `api` → `ash_json_api`; `audit` → `ash_paper_trail`); `rbac` traz `accounts`, e `admin` traz `accounts` e `rbac`. |
-| `--admin` | `liveview`, `api` | `liveview` | Escolhe o template do admin ([08](08-admin.md)). `liveview`: shell e páginas em Phoenix LiveView. `api`: sem LiveView de produto; o mesmo shell e as mesmas páginas no SvelteKit, em `web/src/routes/(app)/admin/`. |
+| `--with` | lista: `accounts`, `rbac`, `admin`, `api`, `audit`, `tenant` | `accounts,rbac,admin,api,audit` | Módulos do Hidra. Cada um traz o próprio pacote e as próprias dependências (`accounts` → `ash_authentication`; `admin` → `ash_authentication_phoenix`; `api` → `ash_json_api`; `audit` → `ash_paper_trail`); `rbac` traz `accounts`, e `admin` traz `accounts` e `rbac`. `tenant` liga a multitenancy por atributo e as regras `tenant/*` ([07](07-multitenancy.md)). |
 | `--realms` | lista de átomos | `backoffice,product` | Tipos de conta. Gera um `User` único para autenticação e um perfil por realm com os campos próprios (`BackofficeProfile`, `ProductProfile`), cada realm com os próprios papéis ([ADR 0015](../decisions/0015-usuario-unico-com-perfil-por-realm.md)). |
-| `--tenancy` | `none`, `attribute` | `none` | `attribute`: multitenancy por `tenant_id`, com o resource `Tenant`, plug de tenant, testes de isolamento e as regras `tenant/*` ligadas ([07](07-multitenancy.md)). |
-| `--front` | `svelte`, `none` | `svelte` | `svelte`: gera `web/` no monorepo. `none`: só `api/`; o front pode ser acrescentado depois com `mix hidra.gen.web`. |
-| `--with` | lista: `oban`, `state_machine`, `events`, `ai`, `storage`, `live_debugger` | `oban,live_debugger` | Módulos opcionais ([10](10-modulos.md)). Hoje a skill instala todas sempre. |
+| `--auth` | `password`, `google` | `password` | Estratégias de login ([ADR 0017](../decisions/0017-autenticacao-senha-e-google.md)). |
+| `--hidra-path` | caminho | (GitHub) | Usa um checkout local do Hidra (testes do próprio Hidra). |
+| `--db-port` | porta | `5432` | Porta do Postgres no `docker-compose.yml`. |
 | `--app` | atom | derivado do nome | Nome do app OTP. |
+| `--no-setup` | — | com setup | Pula o Docker, o `ash.setup` e o `hidra.check` do fim (projeto criado sem banco). |
+| `--admin` | `liveview`, `api` | `liveview` | (Fase 5) Template do admin ([08](08-admin.md)); hoje só `liveview`. |
+| `--front` | `svelte`, `none` | `svelte` | (Fase 5) `svelte` gera `web/`; hoje o projeto sai só com `api/`. |
 
-**Dependências base** (sempre instaladas): `ash`, `ash_phoenix`, `ash_postgres`, `ash_json_api`,
-`ash_authentication`, `ash_authentication_phoenix`, `ash_paper_trail`, `ash_admin` (só dev),
-`usage_rules`, `credo`, `boundary`.
+Extensões do ecossistema que não são módulos do Hidra (AshOban, AshStateMachine, AshAi...)
+entram pelo instalador de cada uma (`mix igniter.install ash_oban`); o catálogo e o que o Hidra
+acrescenta a elas estão em [10](10-modulos.md).
 
 As versões ficam fixadas no pacote `hidra` (uma matriz por versão do framework) e são
 atualizadas por release, nunca resolvidas na hora da geração.
@@ -87,19 +92,28 @@ api/
 
 ## Comandos
 
-| Comando | O que faz |
-|---|---|
-| `mix hidra.install [--realms a,b] [--auth password,google]` | Aplica o padrão a um projeto Phoenix/Ash existente: contas, papéis, permissões, scope e plug ([02](02-rbac.md#gerado-uma-vez-pelo-hidrainstall)). Idempotente; mostra o diff do Igniter antes de gravar, sem prompt. |
-| `mix hidra.gen.domain Nome` | Domain com `json_api`, a seção de code interfaces e o registro em `config.exs`. |
-| `mix hidra.gen.resource Domain.Nome --realm internal [--tenant \| --global "ADR-NNNN"]` | Resource com `use Hidra.Resource`, bloco `permissions`, read action paginada, code interface no domain e teste de acesso; com tenancy ligada, também o teste de isolamento. |
-| `mix hidra.gen.admin Domain.Nome [--pages index,show,form]` | Páginas do admin para o resource, no modo configurado, com item no menu e teste de acesso ([08](08-admin.md)). `hidra.gen.admin.eject <página>` copia o template para o projeto sobrescrever. |
-| `mix hidra.gen.web` | Acrescenta `web/` a um monorepo gerado com `--front none`. |
-| `mix hidra.gen.permission nome_da_permissao "Descrição"` | Adiciona ao catálogo e mostra onde a permissão ainda não é usada. |
-| `mix hidra.openapi` | Grava `priv/openapi.json` a partir do AshJsonApi ([03](03-api.md#contrato-versionado)). |
-| `mix hidra.check` | Roda todas as verificações ([05](05-lint-e-check.md#mix-hidracheck)). `--changed` só nos arquivos alterados; `--format json` para agentes. |
-| `mix hidra.info` | Lista domains, resources, actions, permissões, rotas e realms. `--format json`. |
-| `mix hidra.explain <regra>` | Texto completo de uma regra, com exemplo errado e certo. |
-| `mix hidra.upgrade` | Aplica as mudanças de uma versão nova do framework via `igniter.upgrade`. |
+A ajuda completa de cada um está em `mix help <comando>`; o catálogo de geradores em JSON, em
+`mix hidra.gen --list --format json`.
+
+| Comando | Módulo | O que faz |
+|---|---|---|
+| `mix hidra.install --with a,b` | núcleo | Aplica o padrão a um projeto Phoenix/Ash existente: Credo, formatter, Ash, Boundary e o instalador de cada módulo. Idempotente, sem prompt. |
+| `mix hidra.accounts.install`, `hidra.rbac.install`, `hidra.admin.install`, `hidra.tenant.install` | cada módulo | Instaladores dos módulos, chamados pelo `hidra.install`. |
+| `mix hidra.gen.domain Nome` | núcleo | Domain com `Hidra.Domain`, `:ash_domains` e as exports do Boundary. |
+| `mix hidra.gen.resource Dominio.Nome [--attrs ...] [--label rótulo]` | núcleo | Resource com read paginada, code interface e teste de acesso. Com rbac, `Hidra.Resource`, bloco `permissions` e permissões no catálogo; sem ele, policy Ash comum. Com tenant, exige `--tenant [--unit]` ou `--global "ADR-NNNN"` e gera o teste de isolamento. |
+| `mix hidra.gen.action Dominio.Nome acao --type tipo` | núcleo (+rbac) | Action, `define` no domain e, com rbac, a linha no bloco `permissions` (`--permission`, `--public` ou `--own`). |
+| `mix hidra.gen.permission nome "Descrição" [--area Nome]` | rbac | Permissão no catálogo. |
+| `mix hidra.gen.admin Dominio.Nome [--nav Rótulo]` | admin | Páginas do admin para o resource, item no menu e teste de acesso ([08](08-admin.md)). |
+| `mix hidra.gen.audit Dominio.Nome` | audit | AshPaperTrail no resource. |
+| `mix hidra.plan validate\|apply plano.json` | núcleo | Vários geradores de uma vez ([09](09-geradores.md#plano)). |
+| `mix hidra.openapi [--check]` | api | Grava ou confere `priv/openapi.json` ([03](03-api.md#contrato-versionado)). |
+| `mix hidra.check` | núcleo | Roda todas as verificações ([05](05-lint-e-check.md#mix-hidracheck)). `--changed` só nos arquivos alterados; `--format json` para agentes. |
+| `mix hidra.info` | núcleo | Domains, resources, actions, permissões e realms. `--format json`. |
+| `mix hidra.explain <regra>` | núcleo | Texto completo de uma regra, com exemplo errado e certo. `--list` só as dos módulos ligados. |
+| `mix hidra.tidy`, `mix hidra.boundary.install`, `mix hidra.hook claude` | núcleo | Ajuste do código de terceiros para o Credo estrito, Boundary, hook do agente. |
+
+Previstos e ainda não implementados: `hidra.gen.web`, `hidra.gen.page`, `hidra.gen.integration`,
+`hidra.gen.eject` e `hidra.upgrade` ([09](09-geradores.md)).
 
 ## Exigências de implementação
 

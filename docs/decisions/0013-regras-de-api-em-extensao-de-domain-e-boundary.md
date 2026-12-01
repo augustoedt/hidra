@@ -3,6 +3,11 @@
 - **Data:** 2026-11-26
 - **Status:** aceita (implementada na fase 2)
 
+> **Vigente hoje:** tudo. Com a modularização
+> ([ADR 0021](0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)), o `Hidra.Domain` também
+> roda as regras de domain dos módulos ligados (`Hidra.Module.verify_domain/1`, como
+> `tenant/declared`), e o `Hidra.Resource` mora no pacote `hidra_rbac`.
+
 ## Contexto
 
 As regras `api/*` ([03](../spec/03-api.md)) olham a DSL do Ash: rotas do AshJsonApi, actions,

@@ -29,12 +29,12 @@ Esta tabela vai, igual, para o `usage-rules.md`, porque é a primeira coisa que 
 |---|---|
 | Ver os geradores disponíveis | `mix hidra.gen --list --format json` |
 | Aplicar vários geradores de uma vez | `mix hidra.plan apply plano.json --dry-run`, depois `--yes` ([09](09-geradores.md#plano)) |
-| Instalar contas e RBAC num projeto | `mix hidra.install --realms backoffice,product --auth password --yes` |
+| Instalar o Hidra e os módulos num projeto | `mix hidra.install --with accounts,rbac --yes` (`--realms`, `--auth`) |
 | Criar um domain | `mix hidra.gen.domain Access --yes` |
-| Criar um resource | `mix hidra.gen.resource Accounts.Invitation --realm backoffice --yes` |
+| Criar um resource | `mix hidra.gen.resource Accounts.Invitation --attrs email:string --label convites --yes` (com tenant: `--tenant` ou `--global "ADR-..."`) |
 | Criar uma action | `mix hidra.gen.action Accounts.User deactivate --type update --yes` |
-| Criar as telas de admin de um resource | `mix hidra.gen.admin Accounts.User --yes` |
-| Criar as páginas do front de um resource | `mix hidra.gen.page Accounts.User --yes` |
+| Criar as telas de admin de um resource | `mix hidra.gen.admin Accounts.User --nav Usuários --yes` |
+| Criar as páginas do front de um resource (fase 5) | `mix hidra.gen.page Accounts.User --yes` |
 | Criar uma permissão | `mix hidra.gen.permission users_invite "Convidar usuários" --yes` |
 | Ver o que existe | `mix hidra.info --format json` |
 | Verificar | `mix hidra.check --format json` (`--changed` durante a tarefa) |

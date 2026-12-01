@@ -7,14 +7,18 @@ O Hidra verifica se o projeto Phoenix + Ash segue o padrão. As regras não são
 
 | Tarefa | Comando |
 |---|---|
-| Instalar contas e RBAC | `mix hidra.install --yes` (`--realms`, `--auth password,google`) |
+| Instalar o Hidra e módulos | `mix hidra.install --with accounts,rbac --yes` (módulos: `accounts`, `rbac`, `admin`, `api`, `audit`, `tenant`) |
 | Ver o que existe (resources, actions, permissão de cada uma) | `mix hidra.info --format json` (`--resource Nome` para um só) |
+| Ver os geradores ligados no projeto | `mix hidra.gen --list --format json` |
+| Criar código novo (domain, resource, action, permissão, tela) | o gerador do catálogo; vários de uma vez: `mix hidra.plan apply plano.json --yes` |
 | Verificar durante a tarefa | `mix hidra.check --changed --format json` |
 | Verificar antes de entregar | `mix hidra.check --format json` |
-| Entender um achado | `mix hidra.explain <regra>` (ex.: `mix hidra.explain ash/no-ash-in-web`) |
-| Listar as regras | `mix hidra.explain --list` |
+| Entender um achado | `mix hidra.explain <regra>` (ex.: `mix hidra.explain struct/known-module-kind`) |
+| Listar as regras dos módulos ligados | `mix hidra.explain --list` |
 
 Todos os comandos rodam sem prompt. Código de saída `0` significa sem achados; `1`, com achados.
+Os módulos do projeto estão em `config :hidra, modules`; regra e gerador de módulo desligado não
+aparecem.
 
 ## Ciclo
 
@@ -60,16 +64,35 @@ Nunca uma transação montada à mão (`Ash.transaction`), nem lógica de negóc
 Detalhes, exemplos e o caso certo de cada regra em [usage-rules/regras.md](usage-rules/regras.md)
 ou com `mix hidra.explain <regra>`.
 
+Núcleo (sempre):
+
+- `struct/*`: dado é resource (nada de `use Ecto.Schema`); acesso a dados é action (nada de
+  `Repo`, `Ecto.Query` ou SQL no negócio); regra de negócio mora num tipo do Ash (nada de
+  "service" solto, salvo com ADR no `@moduledoc`); todo resource aparece num teste; todo domain
+  está no `:ash_domains` e nas exports do Boundary.
 - `ash/no-ash-in-web`: a web chama a code interface do domain, não `Ash.*`.
 - `ash/no-authorize-false-in-web`: a web passa o actor; nunca `authorize?: false`.
+- `ash/resource-authorized`: todo resource usa `Ash.Policy.Authorizer` (com rbac, `use Hidra.Resource`).
 - `docs/no-silent-disable`: regra desativada só com ADR na mesma linha.
-- `api/*` (verifiers de `Hidra.Domain`, falham na compilação): rotas no domain; `index` sobre
-  read paginada; `patch`/`delete` sem aggregates na resposta; resource exposto com policies; read
-  primário sem preparation nem filtro; nada com nome de segredo `public? true`.
-- Resource novo: `use Hidra.Resource`, nunca `use Ash.Resource` (`ash/resource-authorized`).
-- `rbac/*` (verifiers de `Hidra.Dsl.Permissions`): toda action está no bloco `permissions` com uma
-  permissão do catálogo ou em `public`; policy escrita à mão nunca compara o papel do ator.
+- `api/*` (verifiers de `Hidra.Domain`, falham na compilação; módulo `api` para o contrato): rotas
+  no domain; `index` sobre read paginada; `patch`/`delete` sem aggregates na resposta; resource
+  exposto com policies; read primário sem preparation nem filtro; nada com nome de segredo
+  `public? true`; `priv/openapi.json` atualizado.
 - `boundary/forbidden-reference`: a web só referencia os domains, nunca um resource ou o `Repo`.
   Formulário: `MeuApp.Accounts.form_to_<action>(...)`.
 - `check/*`: achados das etapas do `hidra.check` (format, compile, credo, codegen, test), incluindo
   `check/boundary-config` quando o projeto Ash não tem o compilador `:boundary`.
+
+Com o módulo `rbac`:
+
+- Resource novo: `use Hidra.Resource`, nunca `use Ash.Resource`.
+- `rbac/*` (verifiers de `Hidra.Dsl.Permissions`): toda action está no bloco `permissions` com uma
+  permissão do catálogo ou em `public`, `own` ou `internal`; policy escrita à mão nunca compara o
+  papel do ator.
+
+Com o módulo `tenant`:
+
+- `tenant/*`: todo resource é de tenant (`--tenant`) ou global com ADR (`--global "ADR-..."`); o
+  tenant da web vem só do `scope:`; resource de tenant tem o teste de isolamento; consulta sem
+  tenant (`global? true`), identity entre tenants, action que ignora o tenant e generic action
+  pedem policy ou ADR ([spec 07](../../docs/spec/07-multitenancy.md)).

@@ -2,7 +2,7 @@
 
 ## Resumo
 
-- **Status:** em andamento; etapas 1 a 6 concluídas (5 e 6 em 2026-11-30); próxima, a etapa 7 (documentação).
+- **Status:** em andamento; etapas 1 a 7 concluídas (7 em 2026-12-01); falta a etapa 8 (perguntas antes de gerar).
 - **Decidido por:** [ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md).
 - **Objetivo:** um núcleo de lint e módulos opcionais (`hidra_accounts`, `hidra_rbac`,
   `hidra_admin`, `hidra_tenant`, `hidra_api`, `hidra_audit`), escolhidos no `mix hidra.new`. O
@@ -125,6 +125,10 @@ Detalhes abaixo, só para quem vai executar o plano.
    `hidra.check` acusa as três regras com o gerador na correção.
 7. **Documentação.** Specs, regras de uso e ADRs revistas para o formato modular; README com o
    `--with`.
+   Feito (2026-12-01): README da raiz com a tabela de módulos e o `--with`; READMEs de cada pacote;
+   specs 00 (componentes por pacote), 01 (flags e comandos reais), 02, 06, 07 (o módulo no lugar
+   do `--tenancy`), 08, 09 e 10 (módulo do Hidra e extensão do ecossistema); regras de uso por
+   módulo; "Vigente hoje" nos ADRs 0006, 0009, 0012 e 0013; checkpoint reescrito como retrato.
 8. **Perguntas antes de gerar (por último).** Ilustra o objetivo do lint; só entra depois de tudo.
    Catálogo de perguntas em formato de máquina
    (`mix hidra.new --questions --format json` ou parte do `hidra.gen --list`): cada pergunta com o

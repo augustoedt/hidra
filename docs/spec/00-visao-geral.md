@@ -44,18 +44,24 @@ O framework entrega três coisas:
 
 ## Componentes
 
-Repositório e distribuição decididos no [ADR 0009](../decisions/0009-repositorio-monorepo-e-distribuicao-via-git.md).
+Repositório e distribuição decididos no [ADR 0009](../decisions/0009-repositorio-monorepo-e-distribuicao-via-git.md);
+núcleo e módulos opcionais no [ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md).
+Cada pacote é uma dependência via git; o projeto recebe o núcleo e os módulos escolhidos com `--with`.
 
 ```
 hidra/                        (este repositório, monorepo)
-├── elixir/hidra              biblioteca Elixir (dependência via git)
-│   ├── Hidra.Resource            base resource: authorizer e permissions já ligados (auditoria e tenant nas fases seguintes)
-│   ├── Hidra.Access              can?/2, Checks.Can, load_role, on_mount, validações
-│   ├── Hidra.Dsl.Permissions     extensão Spark (transformer + verifiers)
-│   ├── Hidra.Domain              extensão de domain com os verifiers das regras de API
-│   ├── Hidra.Credo.*             checks Credo
-│   ├── mix tasks (Igniter)       hidra.install, hidra.gen.*, hidra.openapi, hidra.check, hidra.info, hidra.explain
+├── elixir/hidra              núcleo (sempre instalado)
+│   ├── Hidra.Domain              extensão de domain: regras de API e as de domain dos módulos
+│   ├── Hidra.Credo.*             checks Credo (ash/*, docs/*, struct/*) e os dos módulos
+│   ├── Hidra.Module, Modules     contrato de módulo e registro dos carregados
+│   ├── Hidra.Gen.*               base dos geradores (Igniter)
+│   ├── mix tasks                 hidra.install, hidra.check, hidra.explain, hidra.info, hidra.gen.*, hidra.plan, hidra.openapi, hidra.tidy
+│   ├── módulos api e audit       hidra.openapi e etapa openapi do check; hidra.gen.audit
 │   └── usage-rules.md + usage-rules/   regras para agentes, distribuídas pelo usage_rules
+├── elixir/hidra_accounts     módulo accounts: Hidra.Dsl.Account, perfis por realm, hidra.accounts.install
+├── elixir/hidra_rbac         módulo rbac: Hidra.Resource, Hidra.Dsl.Permissions, Hidra.Access, hidra.rbac.install, hidra.gen.permission
+├── elixir/hidra_admin        módulo admin: templates LiveView, hidra.admin.install, hidra.gen.admin
+├── elixir/hidra_tenant       módulo tenant: Hidra.Dsl.Tenancy, checks de tenant e unidade, regras tenant/*, hidra.tenant.install
 ├── elixir/hidra_new          archive com `mix hidra.new` (como o phx_new)
 ├── ts/sveltekit              pacote npm em TypeScript: can(), cliente por requisição, sessão, primitives
 ├── ts/sv                     add-ons do `sv` (@hidra/sv): template do front, páginas, admin no modo api

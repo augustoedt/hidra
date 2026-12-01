@@ -3,8 +3,12 @@
 - **Data:** 2026-11-25
 - **Status:** aceita
 
-> **Vigente hoje:** tudo, exceto o `only: [:dev, :test], runtime: false`. Desde a fase 2 a
-> dependência vale para todos os ambientes ([ADR 0013](0013-regras-de-api-em-extensao-de-domain-e-boundary.md)).
+> **Vigente hoje:** o monorepo e a distribuição via git, com duas mudanças. Desde a fase 2 a
+> dependência vale para todos os ambientes, sem `only: [:dev, :test], runtime: false`
+> ([ADR 0013](0013-regras-de-api-em-extensao-de-domain-e-boundary.md)). Desde a modularização há um
+> pacote por módulo (`elixir/hidra`, `hidra_accounts`, `hidra_rbac`, `hidra_admin`, `hidra_tenant`),
+> cada um com `sparse` próprio e `override: true` no projeto
+> ([ADR 0021](0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)).
 
 ## Contexto
 

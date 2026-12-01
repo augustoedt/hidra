@@ -59,7 +59,7 @@ Nomes na interface (perfil de acesso, aplicação, abas de contas, histórico, r
 
 ## O que o template define
 
-### Shell (gerado uma vez pelo `hidra.install`)
+### Shell (gerado uma vez pelo `hidra.admin.install`)
 
 - sidebar esquerda recolhível (16rem, recolhida 4rem) com grupos, item ativo com `aria-current="page"`;
 - drawer no mobile com backdrop e Escape;

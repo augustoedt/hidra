@@ -13,8 +13,8 @@ ecossistema comparadas em [10](10-modulos.md#permissões-por-que-uma-extensão-p
 | **Escopo** | atributo da conta (`tenant_id`, `assigned_organization_ids`) e policy própria | Projeto |
 | **Realm** | `:backoffice` (equipe interna, StaffUser), `:product` (usuários do produto, ProductUser)… Um papel só pode ser atribuído a uma conta do mesmo realm. Cada realm tem um perfil próprio | Flag `--realms` ([ADR 0015](../decisions/0015-usuario-unico-com-perfil-por-realm.md)) |
 
-Com `--tenancy attribute`, o tenant é o escopo principal, e os papéis editáveis passam a ser por
-tenant ([07](07-multitenancy.md#rbac-com-tenancy)).
+Com o módulo tenant, o tenant é o escopo principal, e os papéis dos realms de tenant passam a ser
+de cada tenant ([07](07-multitenancy.md#rbac-com-tenancy)).
 
 Permissão e escopo são dimensões separadas: "pode ver usuários" e "de quais organizações"
 são policies diferentes, combinadas com E pelo Ash.
@@ -138,7 +138,9 @@ mostrar com `can()`, e o backend continua sendo quem autoriza ([04](04-front-sve
 
 ## Gerado uma vez pelo `hidra.install`
 
-Implementado em 2026-11-27 (`mix hidra.install --realms backoffice,product --auth password,google --yes`):
+Implementado em 2026-11-27; desde a modularização, pelo `mix hidra.install --with accounts,rbac`,
+que chama o `hidra.accounts.install` e o `hidra.rbac.install` (`--realms backoffice,product
+--auth password,google`):
 
 - config: `:hidra` (catálogo e realms), `base_resources: [Hidra.Resource]`, as configs do Ash que o
   RBAC exige, `redact_sensitive_values_in_errors?: true` (senha e token fora das mensagens de erro)

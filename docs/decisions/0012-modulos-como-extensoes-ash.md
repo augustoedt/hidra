@@ -3,6 +3,12 @@
 - **Data:** 2026-11-26
 - **Status:** aceita (especificação)
 
+> **Vigente hoje:** o princípio "extensão do ecossistema primeiro, própria só para o que falta"
+> vale para as extensões adotadas ([10](../spec/10-modulos.md)). O nome "módulo do Hidra" passou a
+> designar os pacotes escolhidos com `--with` (`accounts`, `rbac`, `admin`, `api`, `audit`, `tenant`),
+> pelo [ADR 0021](0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md). Extensão que não é
+> módulo do Hidra entra pelo instalador dela (`mix igniter.install ash_oban`), não por `--with`.
+
 ## Contexto
 
 Os sistemas precisam de módulos que se repetem: RBAC, arquivos em S3, histórico de alterações,

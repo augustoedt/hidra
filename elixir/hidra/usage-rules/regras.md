@@ -56,7 +56,7 @@ e o `hidra.check` o devolve com o arquivo da rota ou do resource.
 A web (`MeuAppWeb`) depende só do módulo raiz do app, que exporta os domains. Chame a code
 interface; não use `%MeuApp.Accounts.User{}` nem `MeuApp.Repo` na web.
 
-## Permissões (`rbac/*`)
+## Permissões (módulo `rbac`, `rbac/*`)
 
 O resource declara a permissão de cada action; o Hidra gera as policies.
 
@@ -70,30 +70,9 @@ end
 ```
 
 - Action nova: acrescente ao bloco na mesma mudança (`rbac/every-action-covered`).
-- Auditoria de um resource: `mix hidra.gen.audit Dominio.Resource --yes` (antes do
-  `hidra.gen.admin`, para o detalhe sair com o histórico).
-- Na interface do admin: `Role` é "Perfil de acesso", `realm` é "Aplicação" (Backoffice, Produto),
-  e o campo ganha rótulo com `--labels campo:Rótulo` (ADR 0019).
-- Nada de schema Ecto, `Repo`/`Ecto.Query` no negócio nem módulo "service" solto (`struct/*`):
-  dado é resource, regra é action, change ou validation. Módulo comum só com ADR no `@moduledoc`.
-- Com o módulo tenant: todo resource novo é `--tenant` (dado de cliente) ou `--global "ADR-0003:
-  motivo"` (dado da plataforma, com ADR em `docs/decisions/`). O tenant vem do scope, nunca de
-  parâmetro (`tenant/*`, ADR 0022). Partes do tenant que não se veem (filiais): `--tenant --unit`,
-  depois de `mix hidra.tenant.install --units`.
 - Resource novo com rbac: passe `--label` em português no `hidra.gen.resource`
   (`--label convites`), para as permissões e a área na tela de perfis não saírem em inglês.
-- Tela do admin para um resource: `mix hidra.gen.admin Dominio.Resource --nav Convites --yes`
-  depois de compilar (não no mesmo `hidra.plan` que cria o resource); sem `--nav`, o menu mostra o
-  nome do módulo em inglês.
-- Admin LiveView: páginas com `alias MeuAppWeb.Admin.Components, as: UI` (`<UI.button>`), dentro
-  do `<UI.admin_shell>`, e o item no `MeuAppWeb.Admin.Nav` com a permissão. Permissão só da web
-  (rota, menu) vai em `config :hidra, web_permissions`.
-- Mudou a API (rota, atributo público, action exposta): rode `mix hidra.openapi` e commite o
-  `priv/openapi.json` junto (`api/contract-versioned`).
 - Permissão nova: `mix hidra.gen.permission` antes de usar (`rbac/known-permission`).
-- Domain, resource, action e permissão nascem dos geradores (`mix hidra.gen --list --format json`),
-  não à mão. Vários de uma vez: um plano JSON e `mix hidra.plan apply plano.json --yes`; depois,
-  escreva só o que a lista `todo` da saída pede.
 - O próprio usuário (trocar a senha, editar o próprio perfil): `own [:action]` no `User`, ou
   `own [:read, :update], via: :user` num resource da conta. Com permissão e `own` na mesma action,
   vale um ou outro.
@@ -102,6 +81,46 @@ end
 - Na web, para esconder um botão: o helper gerado pelo Ash para o `define`,
   `MeuApp.Accounts.can_update_user?(current_scope, user)`. Ele roda as policies de verdade; quem
   autoriza continua sendo a policy.
+
+## Código novo e estrutura (`struct/*`)
+
+- Domain, resource, action e permissão nascem dos geradores (`mix hidra.gen --list --format json`),
+  não à mão. Vários de uma vez: um plano JSON e `mix hidra.plan apply plano.json --yes`; depois,
+  escreva só o que a lista `todo` da saída pede.
+- Nada de schema Ecto, `Repo`/`Ecto.Query` no negócio nem módulo "service" solto (`struct/*`):
+  dado é resource, regra é action, change ou validation. Módulo comum só com ADR no `@moduledoc`.
+- Resource sem teste é acusado (`struct/resource-has-access-test`): o gerador já cria o teste de
+  acesso no caminho espelhado (`test/<app>/<dominio>/<recurso>_test.exs`).
+- Auditoria de um resource (módulo `audit`): `mix hidra.gen.audit Dominio.Resource --yes`.
+
+## Contrato da API (módulo `api`)
+
+- Mudou a API (rota, atributo público, action exposta): rode `mix hidra.openapi` e commite o
+  `priv/openapi.json` junto (`api/contract-versioned`).
+
+## Admin (módulo `admin`)
+
+- Tela do admin para um resource: `mix hidra.gen.admin Dominio.Resource --nav Convites --yes`
+  depois de compilar (não no mesmo `hidra.plan` que cria o resource); sem `--nav`, o menu mostra o
+  nome do módulo em inglês.
+- Na interface do admin: `Role` é "Perfil de acesso", `realm` é "Aplicação" (Backoffice, Produto),
+  e o campo ganha rótulo com `--labels campo:Rótulo` (ADR 0019).
+- Admin LiveView: páginas com `alias MeuAppWeb.Admin.Components, as: UI` (`<UI.button>`), dentro
+  do `<UI.admin_shell>`, e o item no `MeuAppWeb.Admin.Nav` com a permissão. Permissão só da web
+  (rota, menu) vai em `config :hidra, web_permissions`.
+- Auditoria e admin juntos: rode o `hidra.gen.audit` antes do `hidra.gen.admin`, para o detalhe
+  sair com o histórico.
+
+## Tenant (módulo `tenant`, `tenant/*`)
+
+- Com o módulo tenant: todo resource novo é `--tenant` (dado de cliente) ou `--global "ADR-0003:
+  motivo"` (dado da plataforma, com ADR em `docs/decisions/`). O tenant vem do scope, nunca de
+  parâmetro (`tenant/*`, ADR 0022). Partes do tenant que não se veem (filiais): `--tenant --unit`,
+  depois de `mix hidra.tenant.install --units`.
+- Na web, chame a code interface com `scope: current_scope`; nunca `tenant:` nem `set_tenant`
+  (`tenant/no-tenant-from-params`).
+- Identity única entre tenants (`all_tenants?: true`), action com `multitenancy :bypass` e generic
+  action em resource de tenant pedem ADR ou policy própria; `mix hidra.explain tenant/<regra>`.
 
 ## Contas (`Hidra.Dsl.Account`)
 

@@ -1,7 +1,12 @@
 # ADR 0006 — Multitenancy opcional, por atributo
 
 - **Data:** 2026-11-25
-- **Status:** aceita (especificação)
+- **Status:** aceita (implementada na etapa 5 da modularização)
+
+> **Vigente hoje:** tudo, com três ajustes do [ADR 0022](0022-tenant-declarado-em-ash-explicito.md).
+> A escolha é o módulo `tenant` (`--with tenant`), não a flag `--tenancy`. O resource de tenant usa
+> a multitenancy do próprio Ash, e o global declara o motivo em `tenancy do global "ADR-..." end`.
+> Os papéis do sistema dos realms de tenant são criados em cada tenant, não globais.
 
 ## Contexto
 

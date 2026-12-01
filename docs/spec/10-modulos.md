@@ -1,8 +1,16 @@
-# 10 — Módulos
+# 10 — Módulos e extensões
 
-Decidido por [ADR 0012](../decisions/0012-modulos-como-extensoes-ash.md). Um módulo é uma
-extensão Ash ligada por flag (`--with`) ou gerador (`hidra.gen.<módulo>`). A extensão do
-ecossistema vem primeiro; o Hidra escreve extensão própria só para o que falta.
+"Módulo" tem dois sentidos no Hidra:
+
+- **Módulos do Hidra** ([ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)):
+  `accounts`, `rbac`, `admin`, `api`, `audit` e `tenant`, escolhidos com `--with` no `hidra.new` e no
+  `hidra.install`. Cada um é um pacote (ou parte do núcleo) que implementa `Hidra.Module`: regras,
+  geradores, instalador e o que acrescenta aos geradores do núcleo. Lista e dependências no
+  [README](../../README.md#módulos) e em [01](01-cli-e-templates.md#flags).
+- **Extensões do ecossistema Ash** ([ADR 0012](../decisions/0012-modulos-como-extensoes-ash.md)),
+  o catálogo abaixo: o que o projeto adota de terceiros e o que o Hidra acrescenta a cada uma. A
+  extensão do ecossistema vem primeiro; o Hidra escreve extensão própria só para o que falta.
+  Fora dos módulos do Hidra, uma extensão entra pelo instalador dela (`mix igniter.install ash_oban`).
 
 Versões e maturidade abaixo foram conferidas em 2026-11-26 e mudam; a versão usada é sempre a da
 matriz do pacote `hidra`.
@@ -11,17 +19,19 @@ matriz do pacote `hidra`.
 
 | Módulo | Extensão | Situação | O que o Hidra acrescenta |
 |---|---|---|---|
-| Autenticação | `ash_authentication`, `ash_authentication_phoenix` | Base, sempre instalada | Contas por realm, sessão relida por requisição ([02](02-rbac.md)) |
-| Permissões | `Hidra.Dsl.Permissions` (própria) | Fase 3 | Catálogo fixo, papéis no banco ([ADR 0003](../decisions/0003-papeis-editaveis-e-catalogo-fixo.md)) |
-| Histórico | `ash_paper_trail` | Base | Aba de histórico no admin |
+| Autenticação | `ash_authentication`, `ash_authentication_phoenix` | Módulo `accounts` (e `admin`) | Contas por realm, sessão relida por requisição ([02](02-rbac.md)) |
+| Permissões | `Hidra.Dsl.Permissions` (própria) | Módulo `rbac` | Catálogo fixo, papéis no banco ([ADR 0003](../decisions/0003-papeis-editaveis-e-catalogo-fixo.md)) |
+| Multitenancy | multitenancy por atributo do próprio Ash | Módulo `tenant` | Declaração de cada resource, isolamento testado, regras `tenant/*` ([07](07-multitenancy.md)) |
+| Histórico | `ash_paper_trail` | Módulo `audit` | Aba de histórico no admin |
+| API | `ash_json_api` | Módulo `api` | Regras `api/*`, contrato `openapi.json` ([03](03-api.md)) |
 | Arquivos e S3 | `ash_storage` (ash-project, 0.1.x) | A adotar | `--with storage`, `hidra.gen.attachment`, config do serviço por ambiente, upload no admin e no front |
-| Jobs | `ash_oban` | Opcional (`--with oban`) | Regra `tenant/oban-lists-tenants` |
+| Jobs | `ash_oban` | Por instalador próprio | Regra `tenant/oban-lists-tenants` |
 | Máquina de estado | `ash_state_machine` | Opcional | Gerador de transição com permissão |
 | Eventos | `ash_events` | Opcional | — |
 | Arquivamento | `ash_archival` | A avaliar | Destroy vira arquivamento nos resources marcados |
 | Criptografia de campo | `ash_cloak` | A avaliar | — |
 | Dinheiro | `ash_money`, `ash_double_entry` | A avaliar | — |
-| IA | `ash_ai` | Opcional (`--with ai`) | — |
+| IA | `ash_ai` | Por instalador próprio | — |
 | Cliente TypeScript | `ash_typescript` | A avaliar na fase 5 | Ver abaixo |
 
 ## Módulos de integração: formato
@@ -53,9 +63,8 @@ corpo de cada `run`.
 | `ash_rbac` | Papéis declarados no código, por resource | Criar papel exige deploy; o Hidra quer papéis no banco |
 | `ash_grant` (0.22, um mantenedor, descrita pelo autor como prova de conceito) | Strings de permissão `resource:instancia:acao:escopo`, escopos como `expr`, deny vence; papéis ficam a cargo de um resolver | Não gerencia papéis; é a parte que o Hidra precisa |
 
-Decisão da fase 3: avaliar se o `Hidra.Access` usa o avaliador do `ash_grant` por baixo (o
-resolver lendo os papéis do banco) ou mantém o avaliador próprio. O bloco `permissions`, os
-geradores e as regras do Hidra não mudam em nenhum dos dois casos.
+Resultado da fase 3: o `Hidra.Access` manteve o avaliador próprio; o bloco `permissions` cobriu o
+caso sem o `ash_grant`. Reavaliar só se o RBAC precisar de regras por atributo do registro.
 
 ## Arquivos e S3: `ash_storage`
 
