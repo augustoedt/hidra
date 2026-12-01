@@ -25,6 +25,7 @@ defmodule HidraAccounts.MixProject do
       {:ash, "~> 3.33"},
       {:igniter, "~> 0.8", optional: true},
       {:ash_authentication, "~> 4.15", optional: true},
+      {:plug, "~> 1.15", optional: true},
       {:simple_sat, "~> 0.1", only: :test}
     ]
   end

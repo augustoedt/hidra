@@ -5,6 +5,7 @@ defmodule Hidra.Modules.Api do
 
   @behaviour Hidra.Module
 
+  alias Hidra.Modules.Api.Gen, as: ApiGen
   alias Hidra.Rule
 
   @impl true
@@ -15,6 +16,11 @@ defmodule Hidra.Modules.Api do
 
   @impl true
   def description, do: "JSON:API e contrato openapi.json"
+
+  @compile {:no_warn_undefined, [Hidra.Modules.Api.Gen]}
+
+  @impl true
+  def gen_context(igniter, ctx), do: ApiGen.context(igniter, ctx)
 
   @rules [
     %Rule{

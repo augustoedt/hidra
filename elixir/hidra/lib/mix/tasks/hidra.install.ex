@@ -130,7 +130,9 @@ if Code.ensure_loaded?(Igniter) do
           value when value in [nil, []] -> []
           value -> ["--#{key}", Enum.join(value, ",")]
         end
-      end) ++ if(:rbac in modules, do: ["--rbac"], else: [])
+      end) ++
+        if(:rbac in modules, do: ["--rbac"], else: []) ++
+        if(:api in modules, do: ["--api"], else: [])
     end
 
     defp installer_args(igniter, :rbac, _modules) do
@@ -259,10 +261,11 @@ if Code.ensure_loaded?(Igniter) do
       end
     end
 
+    # O arquivo pode não estar aberto nesta execução do Igniter: cai para o disco.
     defp module_file_contains?(igniter, path, text) do
       case Rewrite.source(igniter.rewrite, path) do
         {:ok, source} -> String.contains?(Rewrite.Source.get(source, :content), text)
-        _ -> false
+        _ -> File.regular?(path) and String.contains?(File.read!(path), text)
       end
     end
   end

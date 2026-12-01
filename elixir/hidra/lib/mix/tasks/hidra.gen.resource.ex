@@ -52,6 +52,7 @@ if Code.ensure_loaded?(Igniter) do
           realm: :string,
           permissions: :string,
           label: :string,
+          api: :boolean,
           tenant: :boolean,
           unit: :boolean,
           global: :string,
@@ -109,24 +110,35 @@ if Code.ensure_loaded?(Igniter) do
       |> context(ctx)
     end
 
+    # Opção do gerador → módulo que a implementa.
+    @flag_modules [api: :api, tenant: :tenant, unit: :tenant, global: :tenant]
+
     # Módulos que mudam o resource antes do acesso (o tenant); `--tenant`/`--global` sem o
     # módulo tenant é erro.
     defp context(igniter, ctx) do
-      hooks = Gen.hooks(igniter, :gen_context, 2)
+      enabled = Gen.enabled_modules(igniter)
 
-      if hooks == [] and (ctx.options[:tenant] || ctx.options[:global] || ctx.options[:unit]) do
-        Igniter.add_issue(
-          igniter,
-          "--tenant, --unit e --global são do módulo tenant, que não está ligado: " <>
-            "mix hidra.install --with tenant (pacote hidra_tenant)."
-        )
-      else
-        hooks
+      missing =
+        for {flag, module} <- @flag_modules,
+            ctx.options[flag],
+            module not in enabled,
+            uniq: true,
+            do: module
+
+      if missing == [] do
+        igniter
+        |> Gen.hooks(:gen_context, 2)
         |> Enum.reduce_while({igniter, ctx}, &run_context/2)
         |> then(fn
           {igniter, :error} -> igniter
           {igniter, ctx} -> access(igniter, ctx)
         end)
+      else
+        Igniter.add_issue(
+          igniter,
+          "Opção de módulo não ligado (#{Enum.join(missing, ", ")}): " <>
+            Enum.map_join(missing, "; ", &"mix hidra.install --with #{&1} --yes") <> "."
+        )
       end
     end
 

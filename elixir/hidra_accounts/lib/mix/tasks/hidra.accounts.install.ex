@@ -20,8 +20,9 @@ if Code.ensure_loaded?(Igniter) do
 
     import Hidra.Gen.Install
 
+    alias Hidra.Gen.Igniter, as: Gen
     alias Igniter.Libs.Phoenix
-    alias Igniter.Project.{Config, Deps}
+    alias Igniter.Project.{Application, Config, Deps}
     alias Igniter.Project.Module, as: ProjectModule
 
     @supported_auth ~w(password google)
@@ -30,7 +31,7 @@ if Code.ensure_loaded?(Igniter) do
     def info(_argv, _parent) do
       %Igniter.Mix.Task.Info{
         group: :hidra,
-        schema: [realms: :csv, auth: :csv, rbac: :boolean, yes: :boolean],
+        schema: [realms: :csv, auth: :csv, rbac: :boolean, api: :boolean, yes: :boolean],
         aliases: [y: :yes],
         composes: ["ash_authentication.install", "ash.extend"]
       }
@@ -53,6 +54,12 @@ if Code.ensure_loaded?(Igniter) do
           |> install_accounts(ctx, auth)
           |> add_account_interfaces(ctx)
           |> unverified_sender_links(ctx)
+          |> then(
+            &if(igniter.args.options[:api] == true and "password" in auth,
+              do: api_auth(&1, ctx),
+              else: &1
+            )
+          )
           |> configure_modules([:accounts])
 
         ["apple" | _] ->
@@ -75,6 +82,146 @@ if Code.ensure_loaded?(Igniter) do
       case igniter.args.options[key] do
         value when value in [nil, []] -> default
         value -> value
+      end
+    end
+
+    # Login pela API (com o módulo api): `<Web>.ApiAuth` responde ao login com o token em JSON
+    # (`POST /api/auth/user/password/sign_in`), e o pipeline `:api` lê o `Authorization: Bearer`.
+    # Guia Get Started do AshAuthentication, seção do `AshAuthentication.Plug`.
+    defp api_auth(igniter, ctx) do
+      web = Phoenix.web_module(igniter)
+      api_auth = Module.concat(web, ApiAuth)
+      app = Application.app_name(igniter)
+
+      igniter
+      |> create_new(api_auth, """
+      @moduledoc \"\"\"
+      Login pela API: `POST /api/auth/user/password/sign_in` com
+      `{"user": {"email": ..., "password": ...}}` devolve `{"token": ...}`; o cliente manda o token
+      em `Authorization: Bearer <token>`. Gerado pelo Hidra (módulo accounts com api).
+      \"\"\"
+      use AshAuthentication.Plug, otp_app: #{inspect(app)}
+
+      import Plug.Conn
+
+      @impl true
+      def handle_success(conn, _activity, user, token) do
+        json(conn, 200, %{token: token, user: %{id: user.id, email: to_string(user.email)}})
+      end
+
+      @impl true
+      def handle_failure(conn, _activity, _reason),
+        do: json(conn, 401, %{error: "email ou senha inválidos"})
+
+      defp json(conn, status, body) do
+        conn
+        |> put_resp_content_type("application/json")
+        |> send_resp(status, JSON.encode!(body))
+      end
+      """)
+      |> wire_api_auth(api_auth, app)
+      |> api_auth_test(ctx, web, app)
+    end
+
+    defp wire_api_auth(igniter, api_auth, app) do
+      case Phoenix.list_routers(igniter) do
+        {igniter, [router]} ->
+          source = module_source(igniter, router)
+
+          igniter
+          |> bearer_plug(router, source, app)
+          |> auth_scope(router, source, api_auth)
+
+        {igniter, _routers} ->
+          Igniter.add_notice(
+            igniter,
+            "Hidra: acrescente ao router `forward \"/api/auth\", #{inspect(api_auth)}` e, no pipeline " <>
+              ":api, `plug Hidra.Account.Plug.Bearer, otp_app: #{inspect(app)}`."
+          )
+      end
+    end
+
+    # O AshAuthentication.Phoenix já põe o `load_from_bearer` no pipeline :api; sem ele, o do Hidra.
+    defp bearer_plug(igniter, router, source, app) do
+      if source =~ "load_from_bearer" or source =~ "Hidra.Account.Plug.Bearer",
+        do: igniter,
+        else:
+          Phoenix.append_to_pipeline(
+            igniter,
+            :api,
+            "plug Hidra.Account.Plug.Bearer, otp_app: #{inspect(app)}",
+            router: router
+          )
+    end
+
+    defp auth_scope(igniter, router, source, api_auth) do
+      if source =~ inspect(api_auth),
+        do: igniter,
+        else:
+          Phoenix.add_scope(
+            igniter,
+            "/api",
+            "pipe_through [:api]\nforward \"/auth\", #{inspect(api_auth)}\n",
+            router: router
+          )
+    end
+
+    defp api_auth_test(igniter, ctx, web, app) do
+      conn_case = Module.concat(web, ConnCase)
+      {conn_case?, igniter} = Gen.exists?(igniter, conn_case)
+
+      if conn_case? do
+        Igniter.create_new_file(
+          igniter,
+          "test/#{app}_web/api_auth_test.exs",
+          """
+          defmodule #{inspect(web)}.ApiAuthTest do
+            @moduledoc false
+            use #{inspect(conn_case)}, async: true
+
+            alias Hidra.Account.Plug.Bearer
+            alias #{inspect(ctx.user)}
+
+            @password "senha-de-teste-123"
+
+            # Conta da equipe criada direto (seed), com senha.
+            defp account do
+              email = "api\#{System.unique_integer([:positive])}@x.com"
+              {:ok, hashed} = AshAuthentication.BcryptProvider.hash(@password)
+              {email, Ash.Seed.seed!(User, %{email: email, hashed_password: hashed, realm: :backoffice})}
+            end
+
+            defp sign_in(conn, email, password),
+              do: post(conn, "/api/auth/user/password/sign_in", %{"user" => %{"email" => email, "password" => password}})
+
+            test "o login pela API devolve o token, e o token identifica a conta", %{conn: conn} do
+              {email, user} = account()
+              assert %{"token" => token} = conn |> sign_in(email, @password) |> json_response(200)
+
+              conn =
+                build_conn()
+                |> put_req_header("authorization", "Bearer " <> token)
+                |> Bearer.call(#{inspect(app)})
+
+              assert conn.assigns.current_user.id == user.id
+              assert Ash.PlugHelpers.get_actor(conn).id == user.id
+            end
+
+            test "senha errada devolve 401", %{conn: conn} do
+              {email, _user} = account()
+              assert %{"error" => _} = conn |> sign_in(email, "senha-errada") |> json_response(401)
+            end
+
+            test "sem token, nenhuma conta", %{conn: conn} do
+              conn = Bearer.call(conn, #{inspect(app)})
+              assert is_nil(conn.assigns[:current_user])
+            end
+          end
+          """,
+          on_exists: :skip
+        )
+      else
+        igniter
       end
     end
 
@@ -294,6 +441,7 @@ if Code.ensure_loaded?(Igniter) do
           @moduledoc false
           #{use_case}
 
+          alias Ash.Resource.Info
           alias #{inspect(ctx.user)}
 
           # Conta criada direto (seed); com senha, o campo `hashed_password` é obrigatório.
@@ -301,7 +449,7 @@ if Code.ensure_loaded?(Igniter) do
             attrs = %{email: "conta\#{System.unique_integer([:positive])}@x.com", realm: realm}
 
             attrs =
-              if Ash.Resource.Info.attribute(User, :hashed_password),
+              if Info.attribute(User, :hashed_password),
                 do: Map.put(attrs, :hashed_password, "x"),
                 else: attrs
 

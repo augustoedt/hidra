@@ -86,6 +86,57 @@ defmodule Mix.Tasks.Hidra.CoreTest do
              ~s|@moduledoc "Resource Note (gerado pelo hidra.gen.resource)."|
   end
 
+  @api_mix_exs String.replace(
+                 @mix_exs,
+                 ~s({:ash, "~> 3.0"},),
+                 ~s({:ash, "~> 3.0"},\n        {:ash_json_api, "~> 1.7"},)
+               )
+
+  test "--api expõe o resource: extensão, tipo, rotas no domain e o teste das rotas" do
+    igniter =
+      test_project(files: %{"mix.exs" => @api_mix_exs})
+      |> Igniter.compose_task("hidra.install", ["--with", "api", "--yes"])
+      |> apply_igniter!()
+      |> Igniter.compose_task("hidra.gen.resource", [
+        "Notes.Note",
+        "--attrs",
+        "body:string",
+        "--api"
+      ])
+
+    assert igniter.issues == []
+    resource = content(igniter, "lib/test/notes/note.ex") |> String.replace(~r/[\s()]/, "")
+    assert resource =~ "AshJsonApi.Resource"
+    assert resource =~ ~s(json_apidotype"note")
+
+    domain = content(igniter, "lib/test/notes.ex") |> String.replace(~r/[\s()]/, "")
+
+    assert domain =~
+             ~s(base_route"/notes",Test.Notes.Notedoindex:readget:readpost:createpatch:updatedelete:destroyend)
+
+    test = content(igniter, "test/test/notes/note_test.exs")
+    assert test =~ "rotas JSON:API"
+    assert test =~ ~s(AshJsonApi.Test.post(Test.Notes, "/notes")
+
+    # Rodar de novo não duplica a rota.
+    again =
+      igniter
+      |> apply_igniter!()
+      |> Igniter.compose_task("hidra.gen.resource", ["Notes.Note", "--api"])
+
+    assert again
+           |> content("lib/test/notes.ex")
+           |> String.split(~s(base_route "/notes"))
+           |> length() == 2
+  end
+
+  test "--api sem o módulo api diz o que instalar" do
+    assert [issue] =
+             Igniter.compose_task(project(), "hidra.gen.resource", ["Notes.Note", "--api"]).issues
+
+    assert issue =~ "mix igniter.install ash_json_api"
+  end
+
   test "catálogo sem os pacotes de módulos: domain, resource, action e audit" do
     assert Enum.map(Hidra.Gen.list(), & &1.name) == ~w(domain resource action audit)
   end

@@ -48,7 +48,9 @@ Ash comum e teste por ator); o tenant exige `--tenant [--unit]` ou `--global "AD
 teste de isolamento (`Hidra.Module.gen_context/2`). Domain novo nasce pelo `hidra.gen.domain`, e
 todo domain e resource gerado sai com `@moduledoc`. Validados em projetos reais pelos testes de
 integração de cada pacote e pelos cenários com Docker do `hidra.new`.
-Ainda não: `--format json` em cada gerador (o JSON sai do `hidra.plan`), rotas JSON:API e `--web`
+Com `--api`, o módulo api expõe o resource na JSON:API (rotas no domain, roteador e teste;
+[ADR 0023](../decisions/0023-api-utilizavel-rotas-geradas-e-login-com-token.md)).
+Ainda não: `--format json` em cada gerador (o JSON sai do `hidra.plan`), `--web`
 no `hidra.gen.resource`, `hidra.gen.change`/`validation`/`preparation` e `hidra.gen.eject`.
 
 Com o rbac, o `hidra.gen.action` exige uma de `--permission`, `--public` ou `--own`: sem ela a action ficaria
@@ -62,7 +64,7 @@ edição (`Hidra.Gen.Igniter`) localizam o domain pelo arquivo, não pela config
 | Gerador | Compõe | Gera |
 |---|---|---|
 | `hidra.gen.domain Access` | `ash.gen.domain`, `ash.extend` | domain com `Hidra.Domain`, `:ash_domains` e exports do Boundary |
-| `hidra.gen.resource Accounts.Invitation --attrs email:ci_string:required --label convites` | `hidra.gen.domain`, `ash.gen.resource` | resource com read paginada, code interface e teste de acesso; com rbac, `Hidra.Resource` e bloco `permissions` (permissões "Ver convites"/"Gerenciar convites" e a área "Convites"; sem `--label`, o plural em inglês); com tenant, `--tenant [--unit]` ou `--global`; previstos: rotas JSON:API e, com `--web`, as páginas do front |
+| `hidra.gen.resource Accounts.Invitation --attrs email:ci_string:required --label convites` | `hidra.gen.domain`, `ash.gen.resource` | resource com read paginada, code interface e teste de acesso; com rbac, `Hidra.Resource` e bloco `permissions` (permissões "Ver convites"/"Gerenciar convites" e a área "Convites"; sem `--label`, o plural em inglês); com tenant, `--tenant [--unit]` ou `--global`; com `--api`, rotas JSON:API no domain e teste; previsto: com `--web`, as páginas do front |
 | `hidra.gen.action Accounts.User :deactivate --type update` | edição Igniter | action, `define` no domain, permissão, rota (se exposta), teste |
 | `hidra.gen.permission users_invite "Convidar usuários"` | edição Igniter | entrada no catálogo de permissões; com `--area Usuários`, o nome da área em `@areas` se ainda não houver |
 | `hidra.gen.change`, `hidra.gen.validation`, `hidra.gen.preparation` | `ash.gen.change`, `ash.gen.validation`, `ash.gen.preparation` | módulo no lugar padrão, ligado na action, teste |

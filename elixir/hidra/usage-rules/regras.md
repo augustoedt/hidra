@@ -95,6 +95,10 @@ end
 
 ## Contrato da API (módulo `api`)
 
+- Expor um resource na API: `mix hidra.gen.resource Dominio.Recurso ... --api --yes` (rotas no
+  domain e teste), depois `mix ash.codegen` e `mix hidra.openapi`. O cliente entra por
+  `POST /api/auth/user/password/sign_in` e manda `Authorization: Bearer <token>`; nunca escreva
+  controller de login próprio.
 - Mudou a API (rota, atributo público, action exposta): rode `mix hidra.openapi` e commite o
   `priv/openapi.json` junto (`api/contract-versioned`).
 

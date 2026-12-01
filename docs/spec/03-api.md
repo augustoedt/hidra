@@ -24,6 +24,23 @@ use Ash.Domain, otp_app: :meu_app, extensions: [AshJsonApi.Domain, Hidra.Domain]
 | `api/provider-errors-as-validation` | Erro de serviço externo vira erro de validação (400 legível), nunca erro desconhecido (500) | Desenho: helper `Hidra.Errors.external/2` usado pelos geradores de integração | Sem isso, a falha do provedor aparece como "Something went wrong" |
 | `api/contract-versioned` | `priv/openapi.json` está atualizado | CI ([abaixo](#contrato-versionado)) | Padrão |
 
+## Expor um resource e autenticar o cliente
+
+Decidido por [ADR 0023](../decisions/0023-api-utilizavel-rotas-geradas-e-login-com-token.md).
+
+```bash
+mix hidra.gen.resource Blog.Post --attrs title:string:required --api --yes
+mix ash.codegen add_posts && mix hidra.openapi
+```
+
+- O resource ganha o AshJsonApi (tipo `"post"`), o domain ganha as rotas em
+  `base_route "/posts"` (`index`, `get`, `post`, `patch`, `delete`) e entra no roteador; o teste
+  gerado cria pelo POST e lista pelo GET, com as permissões do projeto.
+- Login: `POST /api/auth/user/password/sign_in` com `{"user": {"email", "password"}}` devolve
+  `{"token": ...}`; o cliente manda `Authorization: Bearer <token>`. Senha errada: 401.
+- O ator (com o papel) e o tenant da conta chegam ao AshJsonApi pelo `Hidra.Access.Plug`; sem
+  token, a requisição não tem ator e as policies negam.
+
 ## Contrato versionado
 
 1. `mix hidra.openapi` gera `api/priv/openapi.json` a partir do `AshJsonApi.OpenApi`, sem precisar do servidor rodando.
@@ -47,4 +64,4 @@ nas páginas entram no mesmo commit. Um PR que muda a API sem ajustar o front n�
 - Nome de rota em kebab-case no plural, igual ao `type` do JSON:API.
 - Filtros e ordenação expostos por allowlist na action (`derive_filter?`/`derive_sort?` desligados por padrão no `Hidra.Resource`).
 - Erros traduzidos pelo domínio gettext `errors` (pt_BR), com `mix ash.gen.gettext` no fluxo de upgrade.
-- Autenticação da API por bearer token do AshAuthentication. Quem guarda e envia o token é o BFF, nunca o browser.
+- Autenticação da API por bearer token do AshAuthentication (`/api/auth`, [acima](#expor-um-resource-e-autenticar-o-cliente)). No front web, quem guarda e envia o token é o BFF, nunca o browser; app estático com token no aparelho é ADR da fase 5.

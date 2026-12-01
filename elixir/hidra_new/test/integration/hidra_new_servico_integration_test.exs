@@ -66,6 +66,40 @@ defmodule HidraNew.ServicoIntegrationTest do
     assert log =~ "Projeto criado pelo mix hidra.new"
   end
 
+  test "API utilizável: login com token e resource exposto com --api, no Postgres" do
+    api = Path.join(@root, "api")
+
+    assert File.read!(Path.join(api, "lib/servico_web/router.ex")) =~
+             ~s(forward "/auth", ServicoWeb.ApiAuth)
+
+    for args <- [
+          ~w(hidra.gen.resource Blog.Post --attrs title:string:required --api --yes),
+          ~w(ash.codegen add_posts),
+          ~w(hidra.openapi)
+        ] do
+      {out, status} = System.cmd("mix", args, cd: api, stderr_to_stdout: true)
+      assert status == 0, "mix #{Enum.join(args, " ")}\n#{out}"
+    end
+
+    paths =
+      api
+      |> Path.join("priv/openapi.json")
+      |> File.read!()
+      |> JSON.decode!()
+      |> Map.fetch!("paths")
+
+    assert Map.has_key?(paths, "/posts")
+
+    # Roda os testes gerados (login pela API e as rotas do post) e todas as regras.
+    {out, status} =
+      System.cmd("mix", ["hidra.check", "--format", "json"], cd: api, stderr_to_stdout: true)
+
+    assert status == 0, out
+
+    assert File.read!(Path.join(api, "test/servico_web/api_auth_test.exs")) =~
+             "o login pela API devolve o token"
+  end
+
   test "rodar o hidra.check de novo continua passando" do
     {out, status} =
       System.cmd("mix", ["hidra.check", "--format", "json"],

@@ -28,12 +28,15 @@ if Code.ensure_loaded?(Plug.Conn) do
     def call(conn, scope) do
       user = Session.active_user(conn.assigns[:current_user])
 
+      tenant = Tenant.of(user)
+
+      # O AshJsonApi lê o ator e o tenant do conn (`Ash.PlugHelpers`): os mesmos do scope, com o
+      # papel carregado e `nil` para conta suspensa.
       conn
       |> assign(:current_user, user)
-      |> assign(
-        :current_scope,
-        struct(scope, current_user: user, current_tenant: Tenant.of(user))
-      )
+      |> assign(:current_scope, struct(scope, current_user: user, current_tenant: tenant))
+      |> Ash.PlugHelpers.set_actor(user)
+      |> Ash.PlugHelpers.set_tenant(tenant)
     end
   end
 

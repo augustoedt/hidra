@@ -31,7 +31,10 @@
 
 ## Em andamento
 
-Nada pela metade. A etapa 7 (documentação revista para o formato modular) foi a última concluída.
+Nada pela metade. Último concluído (2026-12-01): API utilizável
+([ADR 0023](../decisions/0023-api-utilizavel-rotas-geradas-e-login-com-token.md)):
+`hidra.gen.resource --api` e login pela API com token, validados no cenário "serviço" e de ponta a
+ponta (token → permissão) num projeto completo.
 
 ## Próximo passo
 

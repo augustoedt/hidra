@@ -52,7 +52,8 @@ defmodule Hidra.Tenancy.Verify do
           [:resources]
         )
 
-      action.type == :action and not covered?(action, conditions, true) ->
+      action.type == :action and not covered?(action, conditions, true) and
+          not auth_action?(action, conditions) ->
         Verifier.error(
           "tenant/generic-action-policy",
           dsl,
@@ -74,6 +75,21 @@ defmodule Hidra.Tenancy.Verify do
       _ -> false
     end)
   end
+
+  # Generic action do próprio AshAuthentication (reset de senha, sair de todos os aparelhos): ela
+  # só é chamada pelo fluxo de login, que o bypass `AshAuthenticationInteraction` do resource cobre.
+  defp auth_action?(%{run: {module, _opts}}, conditions) do
+    String.starts_with?(inspect(module), "AshAuthentication.") and
+      Enum.any?(conditions, fn
+        {check, _opts} ->
+          inspect(check) == "AshAuthentication.Checks.AshAuthenticationInteraction"
+
+        _ ->
+          false
+      end)
+  end
+
+  defp auth_action?(_action, _conditions), do: false
 
   defp conditions(resource) do
     resource

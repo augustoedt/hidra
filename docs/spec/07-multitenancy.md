@@ -116,7 +116,7 @@ de domain rodam no verifier `Hidra.Domain.Verifiers.ModuleRules` do núcleo
 | `tenant/global-needs-policy` | `multitenancy global? true` tem a policy `Hidra.Tenancy.Checks.ActorTenant` | Verifier de domain |
 | `tenant/identity-scoped` | Identity com `all_tenants?: true` cita um ADR (`tenancy do all_tenants nome: "ADR-..." end`) | Verifier de domain |
 | `tenant/bypass-needs-policy` | Action com `multitenancy :bypass` (ou `:bypass_all`, `:allow_global`) tem policy `action(:nome)` e ADR na `description` | Verifier de domain |
-| `tenant/generic-action-policy` | Generic action em resource de tenant tem policy `action(:nome)` ou `action_type(:action)` | Verifier de domain |
+| `tenant/generic-action-policy` | Generic action em resource de tenant tem policy `action(:nome)` ou `action_type(:action)`; as do próprio AshAuthentication (reset de senha, sair de todos os aparelhos) contam como cobertas pelo bypass `AshAuthenticationInteraction` do resource | Verifier de domain |
 | `tenant/oban-lists-tenants` | Trigger do AshOban em resource de tenant tem `list_tenants` (no bloco ou no trigger) | Verifier de domain (sem caso testado: o pacote não depende do AshOban) |
 | `tenant/no-tenant-from-params` | A web não passa `tenant:` nem chama `set_tenant`; o tenant vem do `scope:` | Credo |
 | `tenant/isolation-tested` | Resource de tenant (sem `global? true`) tem o `describe "isolamento entre tenants"` no teste do mesmo caminho | Credo |

@@ -13,7 +13,7 @@ verifiers Spark e checagens de CI) mantém o código dentro do padrão depois da
 ```bash
 mix archive.install git https://github.com/augustoedt/hidra.git sparse elixir/hidra_new
 mix hidra.new meu_app                                    # padrão: accounts, rbac, admin, api, audit
-mix hidra.new servico --with accounts,api                # só API e autenticação
+mix hidra.new servico --with accounts,api                # só API e autenticação (login com token)
 mix hidra.new loja --with accounts,rbac,admin,audit      # sem API JSON
 mix hidra.new saas --with accounts,rbac,admin,tenant     # multitenant
 ```
