@@ -6,6 +6,10 @@ defmodule Mix.Tasks.Hidra.Gen do
 
       mix hidra.gen --list
       mix hidra.gen --list --format json
+      mix hidra.gen --questions --format json
+
+  `--questions` lista o que perguntar ao usuário antes de gerar uma parte de negócio (um pedido
+  genérico como "crie um blog"), com o efeito de cada resposta no plano (`Hidra.Questions`).
 
   Para encomendar vários de uma vez, escreva um plano e use `mix hidra.plan`.
   """
@@ -14,9 +18,13 @@ defmodule Mix.Tasks.Hidra.Gen do
 
   @impl Mix.Task
   def run(argv) do
-    {opts, _rest} = OptionParser.parse!(argv, strict: [list: :boolean, format: :string])
+    {opts, _rest} =
+      OptionParser.parse!(argv, strict: [list: :boolean, questions: :boolean, format: :string])
 
     cond do
+      opts[:questions] ->
+        questions(opts[:format])
+
       !opts[:list] ->
         Mix.raise("Use `mix hidra.gen --list` (ou `--list --format json`) para ver os geradores.")
 
@@ -26,6 +34,16 @@ defmodule Mix.Tasks.Hidra.Gen do
       true ->
         Enum.each(Hidra.Gen.list(), &Mix.shell().info(line(&1)))
     end
+  end
+
+  defp questions("json"),
+    do: Mix.shell().info(Jason.encode!(%{questions: Hidra.Questions.list()}))
+
+  defp questions(_format) do
+    Enum.each(Hidra.Questions.list(), fn question ->
+      answers = Enum.map_join(question.answers, " / ", & &1.label)
+      Mix.shell().info("[#{question.module}] #{question.text}\n  #{answers}")
+    end)
   end
 
   defp line(gen) do

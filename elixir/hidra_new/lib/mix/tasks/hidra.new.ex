@@ -9,6 +9,7 @@ defmodule Mix.Tasks.Hidra.New do
       mix hidra.new meu_app --no-setup            # sem subir o Postgres nem rodar o check
       mix hidra.new loja    --with accounts,rbac,admin,audit
       mix hidra.new servico --with accounts,api   # só API, autenticação e regra de negócio
+      mix hidra.new --questions                   # o que perguntar antes, em JSON
 
   Faz, sem perguntas: a raiz (`AGENTS.md`, `README.md`, `docs/`, `docker-compose.yml`); o
   `api/` pelo `igniter.new` com `phx.new` e as dependências do Ash; o `hidra.install` (contas,
@@ -17,7 +18,12 @@ defmodule Mix.Tasks.Hidra.New do
   `mix hidra.check`.
 
   `--with` escolhe os módulos (ADR 0021): `accounts`, `rbac` (traz accounts), `admin` (traz
-  accounts e rbac), `api`, `audit`. Padrão: todos. Cada módulo instala só as dependências dele.
+  accounts e rbac), `api`, `audit`, `tenant`. Padrão: accounts, rbac, admin, api, audit. Cada
+  módulo instala só as dependências dele.
+
+  `--questions` imprime o catálogo de perguntas (`HidraNew.Questions`): com um pedido genérico,
+  pergunte ao usuário, monte o `--with`, o `--realms` e o `--auth` pelas respostas e rode os
+  comandos de `after` depois.
 
   Opções: `--app` (nome OTP; padrão, o nome do diretório), `--realms` (padrão
   `backoffice,product`), `--auth` (padrão `password`), `--db-port` (padrão 5432), `--hidra-path`
@@ -36,11 +42,18 @@ defmodule Mix.Tasks.Hidra.New do
     db_port: :integer,
     hidra_path: :string,
     with: :string,
-    setup: :boolean
+    setup: :boolean,
+    questions: :boolean
   ]
 
   @impl Mix.Task
   def run(argv) do
+    if "--questions" in argv,
+      do: Mix.shell().info(json(%{questions: HidraNew.Questions.list()})),
+      else: create(argv)
+  end
+
+  defp create(argv) do
     case OptionParser.parse(argv, strict: @switches) do
       {parsed, [name], []} ->
         name |> HidraNew.options(parsed) |> HidraNew.run() |> report()

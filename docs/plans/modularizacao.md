@@ -2,7 +2,7 @@
 
 ## Resumo
 
-- **Status:** em andamento; etapas 1 a 7 concluídas (7 em 2026-12-01); falta a etapa 8 (perguntas antes de gerar).
+- **Status:** concluído em 2026-12-01 (etapas 1 a 8).
 - **Decidido por:** [ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md).
 - **Objetivo:** um núcleo de lint e módulos opcionais (`hidra_accounts`, `hidra_rbac`,
   `hidra_admin`, `hidra_tenant`, `hidra_api`, `hidra_audit`), escolhidos no `mix hidra.new`. O
@@ -144,6 +144,12 @@ Detalhes abaixo, só para quem vai executar o plano.
    | Como entram: senha, Google? | `--auth` |
    | Outro sistema ou um front consome os dados por API? | `api` |
    | Precisa saber quem mudou o quê e quando? | `audit` |
+
+   Feito (2026-12-01): `mix hidra.new --questions` (projeto: login, perfis de acesso, contas do
+   produto, autenticação, admin, API, tenant, unidades, auditoria) e `mix hidra.gen --questions
+   --format json` (parte de negócio, pelas perguntas de cada módulo, `Hidra.Module.questions/0`),
+   com o efeito de cada resposta; testes de consistência contra os geradores e o `hidra.new`;
+   `AGENTS.md` gerado e regras de uso mandando perguntar ([06](../spec/06-uso-por-ia.md#perguntas-antes-de-gerar)).
 
 Começa pelas etapas 1 a 5 (módulos com `hidra.new --with`). O lint de estrutura (6) não depende
 dos pacotes separados e pode vir antes se o uso real pedir; as perguntas (8) ficam por último.

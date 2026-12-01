@@ -12,6 +12,27 @@ defmodule Hidra.Modules.Rbac do
   alias Hidra.Rule
 
   @impl true
+  def questions do
+    [
+      %{
+        id: "label",
+        text: "Como o recurso se chama nas telas, no plural (por exemplo, convites)?",
+        why:
+          "Vira a descrição das permissões (Ver convites, Gerenciar convites) e a área na tela de perfis de acesso.",
+        type: "text",
+        when: nil,
+        answers: [
+          %{
+            value: "<resposta>",
+            label: "texto livre",
+            effect: %{resource_opts: %{"label" => "<resposta>"}}
+          }
+        ]
+      }
+    ]
+  end
+
+  @impl true
   def name, do: :rbac
 
   @impl true

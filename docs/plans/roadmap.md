@@ -3,7 +3,7 @@
 ## Resumo
 
 - **Status:** fase 2 implementada em 2026-11-26.
-- **Fase atual:** 4 concluída em 2026-11-28; modularização (4b) com as etapas 1 a 7 concluídas; falta a etapa 8 (perguntas antes de gerar).
+- **Fase atual:** 4 concluída em 2026-11-28; modularização (4b) concluída em 2026-12-01 (etapas 1 a 8); próxima, a fase 5.
 - **Ordem de execução:** 1, 2, **3 (usuários e permissões)**, 4, **4b (modularização)**, 5, 2b, 5b, 6. Criação de
   usuários vem primeiro; tenancy e módulos de integração vêm depois.
 - **Próximo passo:** fase 4b, [plano de modularização](modularizacao.md): núcleo de lint e módulos

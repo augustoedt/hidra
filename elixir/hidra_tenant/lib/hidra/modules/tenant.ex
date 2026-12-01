@@ -267,6 +267,45 @@ defmodule Hidra.Modules.Tenant do
            ]
 
   @impl true
+  def questions do
+    [
+      %{
+        id: "tenant_scope",
+        text:
+          "Este dado é de cada cliente (cada um vê só o seu) ou da plataforma (igual para todos)?",
+        why:
+          "Todo recurso num projeto com tenant declara o lado (tenant/declared). Da plataforma exige um ADR.",
+        type: "choice",
+        when: nil,
+        answers: [
+          %{
+            value: "cliente",
+            label: "De cada cliente",
+            effect: %{resource_opts: %{"tenant" => true}}
+          },
+          %{
+            value: "plataforma",
+            label: "Da plataforma",
+            effect: %{resource_opts: %{"global" => "<ADR-NNNN: motivo>"}}
+          }
+        ]
+      },
+      %{
+        id: "tenant_unit",
+        text: "Dentro de cada cliente, cada unidade (filial, setor) vê só os registros dela?",
+        why:
+          "Com --unit, a conta presa a uma unidade só alcança a própria; precisa do mix hidra.tenant.install --units.",
+        type: "choice",
+        when: %{"tenant_scope" => "cliente"},
+        answers: [
+          %{value: "sim", label: "Sim", effect: %{resource_opts: %{"unit" => true}}},
+          %{value: "nao", label: "Não", effect: %{}}
+        ]
+      }
+    ]
+  end
+
+  @impl true
   def name, do: :tenant
 
   @impl true

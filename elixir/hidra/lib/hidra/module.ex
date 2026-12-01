@@ -56,6 +56,9 @@ defmodule Hidra.Module do
   """
   @callback verify_domain(map()) :: [Exception.t()]
 
+  @doc "Perguntas que a IA faz antes de gerar uma parte de negócio (`Hidra.Questions`)."
+  @callback questions() :: [map()]
+
   @doc "Checks Credo do módulo (ligados pelo plugin `Hidra.Credo` quando o módulo está carregado)."
   @callback credo_checks() :: [module()]
 
@@ -71,5 +74,6 @@ defmodule Hidra.Module do
                       gen_context: 2,
                       verify_domain: 1,
                       credo_checks: 0,
+                      questions: 0,
                       gen_action: 2
 end

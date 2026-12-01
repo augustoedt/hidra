@@ -1,7 +1,7 @@
 # ADR 0021 — Hidra modular: núcleo de lint e módulos opcionais
 
 - **Data:** 2026-11-28
-- **Status:** aceita (direção; implementação no [plano de modularização](../plans/modularizacao.md))
+- **Status:** aceita e implementada (fase 4b concluída em 2026-12-01; [plano de modularização](../plans/modularizacao.md))
 
 ## Contexto
 

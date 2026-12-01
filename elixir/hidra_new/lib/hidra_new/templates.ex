@@ -26,6 +26,9 @@ defmodule HidraNew.Templates do
 
     ## Como trabalhar
 
+    - Pedido genérico ("crie um blog", "um cadastro de pedidos"): antes de gerar, rode
+      `cd api && mix hidra.gen --questions --format json`, faça ao usuário as perguntas que valem e
+      monte o plano com as respostas. Não presuma uma resposta.
     - Código novo nasce dos geradores, não à mão: `cd api && mix hidra.gen --list --format json`.
       Vários de uma vez: um plano JSON e `mix hidra.plan apply plano.json --yes`.
     - Toda action declara quem pode chamá-la no bloco `permissions` (permissão do catálogo,

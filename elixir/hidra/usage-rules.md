@@ -9,6 +9,7 @@ O Hidra verifica se o projeto Phoenix + Ash segue o padrão. As regras não são
 |---|---|
 | Instalar o Hidra e módulos | `mix hidra.install --with accounts,rbac --yes` (módulos: `accounts`, `rbac`, `admin`, `api`, `audit`, `tenant`) |
 | Ver o que existe (resources, actions, permissão de cada uma) | `mix hidra.info --format json` (`--resource Nome` para um só) |
+| Pedido genérico de uma parte nova ("crie um blog") | `mix hidra.gen --questions --format json`: pergunte ao usuário, monte o plano com as respostas |
 | Ver os geradores ligados no projeto | `mix hidra.gen --list --format json` |
 | Criar código novo (domain, resource, action, permissão, tela) | o gerador do catálogo; vários de uma vez: `mix hidra.plan apply plano.json --yes` |
 | Verificar durante a tarefa | `mix hidra.check --changed --format json` |
@@ -22,6 +23,11 @@ aparecem.
 
 ## Ciclo
 
+0. Pedido genérico (uma parte nova inteira, sem os detalhes): rode
+   `mix hidra.gen --questions --format json`, faça ao usuário só as perguntas que valem (respeite o
+   `when`), e use o `effect` de cada resposta para montar o passo `resource` e os passos a mais do
+   plano. Não presuma: uma resposta errada (dado de cliente tratado como da plataforma, recurso
+   fora da API) é mais cara de desfazer do que perguntar.
 1. Rode `mix hidra.info --format json` (ou `--resource Nome`) para ver resources, actions e
    permissões antes de abrir arquivos.
 2. Faça a mudança.

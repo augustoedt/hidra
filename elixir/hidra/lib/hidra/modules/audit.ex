@@ -6,6 +6,28 @@ defmodule Hidra.Modules.Audit do
   @behaviour Hidra.Module
 
   @impl true
+  def questions do
+    [
+      %{
+        id: "audit",
+        text: "Precisa saber quem mudou cada registro e quando (histórico de alterações)?",
+        why:
+          "O hidra.gen.audit liga o AshPaperTrail no recurso; o detalhe no admin mostra o histórico.",
+        type: "choice",
+        when: nil,
+        answers: [
+          %{
+            value: "sim",
+            label: "Sim",
+            effect: %{steps: [%{"gen" => "audit", "args" => ["<Resource>"], "opts" => %{}}]}
+          },
+          %{value: "nao", label: "Não", effect: %{}}
+        ]
+      }
+    ]
+  end
+
+  @impl true
   def name, do: :audit
 
   @impl true

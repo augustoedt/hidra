@@ -6,7 +6,7 @@
 
 ## Onde estamos
 
-- **Backend pronto (fases 1 a 4) e modularizado (fase 4b, etapas 1 a 7).** Repositório público em
+- **Backend pronto (fases 1 a 4) e modularizado (fase 4b concluída, etapas 1 a 8).** Repositório público em
   `github.com/augustoedt/hidra` (branch `main`); nada publicado no Hex nem no npm.
 - **Pacotes** ([ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)):
 
@@ -31,17 +31,18 @@
 
 ## Em andamento
 
-Nada pela metade. Último concluído (2026-12-01): API utilizável
+Nada pela metade. Últimos concluídos (2026-12-01): etapa 8, perguntas antes de gerar
+([06](../spec/06-uso-por-ia.md#perguntas-antes-de-gerar)), e a API utilizável
 ([ADR 0023](../decisions/0023-api-utilizavel-rotas-geradas-e-login-com-token.md)):
 `hidra.gen.resource --api` e login pela API com token, validados no cenário "serviço" e de ponta a
 ponta (token → permissão) num projeto completo.
 
 ## Próximo passo
 
-1. Fase 4b, etapa 8 (por último): catálogo de perguntas antes de gerar
-   ([plano](../plans/modularizacao.md)).
-2. Fase 5: front SvelteKit, já como módulo ([roadmap](../plans/roadmap.md)).
-3. Módulos de integração (5b) depois da fase 5.
+1. Fase 5: front SvelteKit, já como módulo ([roadmap](../plans/roadmap.md)). Começa por dois ADRs:
+   hey-api ou `ash_typescript` para o cliente da API, e o modo "cliente público" (app estático com
+   token no aparelho e Channels) ao lado do BFF.
+2. Módulos de integração (5b) depois da fase 5.
 
 ## Questões em aberto
 

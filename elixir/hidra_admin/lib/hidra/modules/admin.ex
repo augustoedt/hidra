@@ -6,6 +6,37 @@ defmodule Hidra.Modules.Admin do
   @behaviour Hidra.Module
 
   @impl true
+  def questions do
+    [
+      %{
+        id: "admin",
+        text:
+          "A equipe precisa de uma tela no admin para este recurso (listar, ver, criar, editar)?",
+        why:
+          "O hidra.gen.admin gera as páginas, o item no menu e o teste de acesso; roda depois de compilar o recurso.",
+        type: "choice",
+        when: nil,
+        answers: [
+          %{
+            value: "sim",
+            label: "Sim",
+            effect: %{
+              steps: [
+                %{
+                  "gen" => "admin",
+                  "args" => ["<Resource>"],
+                  "opts" => %{"nav" => "<resposta:label>"}
+                }
+              ]
+            }
+          },
+          %{value: "nao", label: "Não", effect: %{}}
+        ]
+      }
+    ]
+  end
+
+  @impl true
   def name, do: :admin
 
   @impl true

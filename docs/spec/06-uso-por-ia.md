@@ -111,3 +111,24 @@ Métricas:
 - tokens gastos por tarefa, com e sem os geradores ([09](09-geradores.md#como-medir)).
 
 Rodar a cada release, para saber se uma mudança no framework ajudou ou atrapalhou o agente.
+
+## Perguntas antes de gerar
+
+Implementado na etapa 8 da modularização
+([ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)). Um pedido
+genérico não vira código direto: a IA pergunta ao usuário as escolhas que mudam a montagem e
+monta o comando ou o plano com as respostas. Quem pergunta é a IA, na conversa; os comandos
+continuam sem prompt.
+
+| Momento | Comando | De onde vêm as perguntas |
+|---|---|---|
+| Antes de criar o projeto | `mix hidra.new --questions` | `HidraNew.Questions` (login, perfis de acesso, contas do produto, senha ou Google, admin, API, tenant, unidades, auditoria) |
+| Antes de criar uma parte de negócio | `mix hidra.gen --questions --format json` | `Hidra.Module.questions/0` de cada módulo ligado: `api` (`--api`), `audit` (passo `audit`), `rbac` (`--label`), `admin` (passo `admin --nav`), `tenant` (`--tenant`/`--global`, `--unit`) |
+
+Cada pergunta traz o texto, o porquê, `when` (só vale com certa resposta de outra) e as respostas
+com o efeito exato: módulo do `--with`, opção do gerador, passo do plano ou comando a rodar
+depois. Os testes de cada pacote conferem que todo efeito existe nos geradores
+(`Hidra.Questions.problems/1`) e que as respostas viram passos que o `hidra.plan` aceita; no
+archive, que viram opções válidas do `hidra.new`. O `AGENTS.md` gerado e as regras de uso mandam
+perguntar antes de gerar.
+

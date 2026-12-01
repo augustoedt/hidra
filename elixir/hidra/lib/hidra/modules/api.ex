@@ -9,6 +9,25 @@ defmodule Hidra.Modules.Api do
   alias Hidra.Rule
 
   @impl true
+  def questions do
+    [
+      %{
+        id: "api",
+        text:
+          "Este recurso precisa aparecer na API (um app, um front ou outro sistema vai consumir)?",
+        why:
+          "Com --api o gerador escreve as rotas JSON:API e o teste delas; sem, o recurso fica só no servidor.",
+        type: "choice",
+        when: nil,
+        answers: [
+          %{value: "sim", label: "Sim", effect: %{resource_opts: %{"api" => true}}},
+          %{value: "nao", label: "Não", effect: %{}}
+        ]
+      }
+    ]
+  end
+
+  @impl true
   def name, do: :api
 
   @impl true
