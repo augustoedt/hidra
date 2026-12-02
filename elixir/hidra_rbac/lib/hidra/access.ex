@@ -56,4 +56,28 @@ defmodule Hidra.Access do
     do: permission in permissions or Enum.any?(@reserved, &(&1 in permissions))
 
   def can?(_actor, _permission), do: false
+
+  @doc """
+  Permissões efetivas do ator, para o front decidir o que mostrar (`GET /api/session`): as do
+  papel; quem tem uma permissão reservada tem todas as do catálogo
+  (`config :hidra, permission_catalog`). Conta suspensa ou sem papel carregado: nenhuma. Quem
+  autoriza continua sendo a policy no backend.
+  """
+  @spec permissions(term()) :: [atom()]
+  def permissions(%{status: status}) when status != :active, do: []
+
+  def permissions(%{role: %{permissions: permissions}}) when is_list(permissions) do
+    if Enum.any?(@reserved, &(&1 in permissions)),
+      do: catalog() -- @reserved,
+      else: permissions
+  end
+
+  def permissions(_actor), do: []
+
+  defp catalog do
+    case Application.get_env(:hidra, :permission_catalog) do
+      nil -> []
+      catalog -> catalog.values()
+    end
+  end
 end

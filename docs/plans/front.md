@@ -19,6 +19,8 @@ Detalhes abaixo, só para quem vai executar o plano.
 
 1. **Backend da sessão e do modo `public`:** `GET /api/session` (conta, realm, permissões,
    tenant) e CORS restrito às origens declaradas.
+   Feita (2026-12-02): [03](../spec/03-api.md#sessão-e-cors); validada num projeto real com `curl`
+   (sessão com token, 401 sem token, preflight da origem declarada com 204 e nada para as outras).
 2. **Gerador do front, modo `bff`:** `sv create` com versão fixada e os templates do Hidra por
    cima (sem pacotes npm próprios por ora): `hooks.server.ts` com o cookie e o RPC por requisição,
    `/login`, `/logout`, grupo `(app)` com guarda e shell, o `ash_typescript` gerando em

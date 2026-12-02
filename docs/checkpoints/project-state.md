@@ -41,7 +41,7 @@ ponta (token → permissão) num projeto completo.
 ## Próximo passo
 
 1. Fase 5: front gerado ([plano](../plans/front.md), [ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md)):
-   modos `bff` e `public` e base visual `--ui`. Próxima, a parte 1 (`GET /api/session` e CORS).
+   modos `bff` e `public` e base visual `--ui`. Parte 1 (`GET /api/session` e CORS) feita; próxima, a parte 2 (front `bff`).
 2. Módulos de integração (5b) depois da fase 5.
 
 ## Questões em aberto
@@ -55,6 +55,8 @@ ponta (token → permissão) num projeto completo.
 
 ## Armadilhas conhecidas
 
+- `Hidra.Gen.Install.module_source/2` precisa cair para o disco: um instalador que lê um arquivo
+  que o Igniter ainda não abriu (o endpoint, no CORS) recebia vazio e pulava a edição sem aviso.
 - O Ash não aceita policy de filtro (`expr(...)`) na criação: a regra "só no próprio tenant ou
   unidade" usa um check simples no create (`Hidra.Tenancy.Checks.ActorTenant`, `ActorUnit`) e o
   filtro na leitura, alteração e exclusão.

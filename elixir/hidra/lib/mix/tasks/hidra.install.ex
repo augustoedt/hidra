@@ -89,6 +89,7 @@ if Code.ensure_loaded?(Igniter) do
     defp install(igniter, modules, explicit?) do
       igniter
       |> configure_core()
+      |> cors(modules)
       |> then(
         &Enum.reduce(@installers, &1, fn {name, installer}, igniter ->
           if name in modules,
@@ -240,6 +241,45 @@ if Code.ensure_loaded?(Igniter) do
       |> Config.configure_new("config.exs", :ash, [:redact_sensitive_values_in_errors?], true)
       |> Formatter.import_dep(:hidra)
       |> credo_config()
+    end
+
+    # CORS para o front no modo `public` (ADR 0025): o plug entra antes do router, e as origens
+    # ficam vazias (nada liberado) até o projeto declarar as do app.
+    defp cors(igniter, modules) do
+      if Enum.any?([:api, :typescript], &(&1 in modules)) do
+        igniter
+        |> Config.configure_new("config.exs", :hidra, [:cors_origins], [])
+        |> cors_plug(Phoenix.web_module_name(igniter, "Endpoint"))
+      else
+        igniter
+      end
+    end
+
+    defp cors_plug(igniter, endpoint) do
+      source = Install.module_source(igniter, endpoint)
+
+      if source == "" or source =~ "Hidra.Plug.Cors",
+        do: igniter,
+        else:
+          Igniter.update_elixir_file(
+            igniter,
+            ProjectModule.proper_location(igniter, endpoint),
+            &before_router/1
+          )
+    end
+
+    defp before_router(zipper) do
+      text = zipper |> Sourceror.Zipper.topmost_root() |> Sourceror.to_string()
+
+      new =
+        Regex.replace(
+          ~r/(\n(\s*)plug [A-Z][\w.]*\.Router\n)/,
+          text,
+          "\n\\2plug Hidra.Plug.Cors\\1",
+          global: false
+        )
+
+      {:ok, new |> Sourceror.parse_string!() |> Sourceror.Zipper.zip()}
     end
 
     defp credo_config(igniter) do

@@ -119,8 +119,106 @@ if Code.ensure_loaded?(Igniter) do
         |> send_resp(status, JSON.encode!(body))
       end
       """)
+      |> create_new(Module.concat(web, SessionController), session_controller(web))
       |> wire_api_auth(api_auth, app)
+      |> wire_session(web)
       |> api_auth_test(ctx, web, app)
+      |> session_test(ctx, web, app)
+    end
+
+    defp session_controller(web) do
+      """
+      @moduledoc \"\"\"
+      `GET /api/session`: a conta logada pelo token (ADR 0025), com papel, permissões efetivas e
+      tenant, para o front decidir o que mostrar. Sem conta, 401.
+      \"\"\"
+      use #{inspect(web)}, :controller
+
+      alias Hidra.Account.Session
+
+      def show(conn, _params) do
+        case conn.assigns[:current_user] do
+          nil -> conn |> put_status(401) |> json(%{error: "sem sessão"})
+          user -> json(conn, Session.payload(user))
+        end
+      end
+      """
+    end
+
+    defp wire_session(igniter, web) do
+      case Phoenix.list_routers(igniter) do
+        {igniter, [router]} ->
+          if module_source(igniter, router) =~ "SessionController",
+            do: igniter,
+            else:
+              Phoenix.add_scope(
+                igniter,
+                "/api",
+                "pipe_through [:api]\nget \"/session\", SessionController, :show\n",
+                router: router,
+                arg2: web
+              )
+
+        {igniter, _routers} ->
+          igniter
+      end
+    end
+
+    defp session_test(igniter, ctx, web, app) do
+      conn_case = Module.concat(web, ConnCase)
+      {conn_case?, igniter} = Gen.exists?(igniter, conn_case)
+
+      if conn_case? do
+        Igniter.create_new_file(
+          igniter,
+          "test/#{app}_web/session_test.exs",
+          """
+          defmodule #{inspect(web)}.SessionTest do
+            @moduledoc false
+            use #{inspect(conn_case)}, async: true
+
+            alias AshAuthentication.BcryptProvider
+            alias #{inspect(ctx.user)}
+
+            @password "senha-de-teste-123"
+
+            defp token do
+              email = "sessao\#{System.unique_integer([:positive])}@x.com"
+              {:ok, hashed} = BcryptProvider.hash(@password)
+              Ash.Seed.seed!(User, %{email: email, hashed_password: hashed, realm: :backoffice})
+
+              %{"token" => token} =
+                build_conn()
+                |> post("/api/auth/user/password/sign_in", %{"user" => %{"email" => email, "password" => @password}})
+                |> json_response(200)
+
+              {email, token}
+            end
+
+            test "com o token, a sessão traz a conta e as permissões" do
+              {email, token} = token()
+
+              session =
+                build_conn()
+                |> put_req_header("authorization", "Bearer " <> token)
+                |> get("/api/session")
+                |> json_response(200)
+
+              assert session["user"]["email"] == email
+              assert session["user"]["realm"] == "backoffice"
+              assert is_list(session["permissions"])
+            end
+
+            test "sem token, 401", %{conn: conn} do
+              assert %{"error" => _} = conn |> get("/api/session") |> json_response(401)
+            end
+          end
+          """,
+          on_exists: :skip
+        )
+      else
+        igniter
+      end
     end
 
     defp wire_api_auth(igniter, api_auth, app) do

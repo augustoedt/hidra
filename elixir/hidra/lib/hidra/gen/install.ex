@@ -78,9 +78,10 @@ if Code.ensure_loaded?(Igniter) do
     def module_source(igniter, module) do
       path = ProjectModule.proper_location(igniter, module)
 
+      # Arquivo que o Igniter ainda não abriu nesta execução está só no disco.
       case Rewrite.source(igniter.rewrite, path) do
         {:ok, source} -> Rewrite.Source.get(source, :content)
-        _ -> ""
+        _ -> if File.regular?(path), do: File.read!(path), else: ""
       end
     end
 
