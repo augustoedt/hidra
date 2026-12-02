@@ -139,6 +139,16 @@ if Code.ensure_loaded?(Igniter) do
                      rpc(writer(), %{"action" => "list_#{ctx.plural}", "fields" => ["id"]})
           end
 
+          # O mesmo RPC pelo canal (WebSocket): o ator e o tenant vêm do socket, como no UserSocket.
+          test "pelo canal, com o ator do socket" do
+            create = %{"action" => "create_#{ctx.singular}", "input" => rpc_input(), "fields" => ["id"]}
+            socket = %Phoenix.Socket{assigns: %{ash_actor: writer(), ash_tenant: Process.get(:tenant)}}
+            assert %{"success" => true} = Hidra.Rpc.run(#{inspect(app)}, socket, create)
+
+            anonymous = %Phoenix.Socket{assigns: %{ash_actor: nil, ash_tenant: Process.get(:tenant)}}
+            assert %{"success" => false} = Hidra.Rpc.run(#{inspect(app)}, anonymous, create)
+          end
+
           test "sem ator, o RPC recusa a criação" do
             create = %{"action" => "create_#{ctx.singular}", "input" => rpc_input(), "fields" => ["id"]}
             assert %{"success" => false} = rpc(nil, create)

@@ -72,6 +72,7 @@ if Code.ensure_loaded?(Igniter) do
       |> create_new(Module.concat(web, UserSocket), socket(igniter, web, app, prefix))
       |> wire_router(web)
       |> wire_endpoint(web)
+      |> socket_test(web, app, prefix)
       |> configure_modules([:typescript])
       |> Igniter.add_notice(
         "Hidra: exponha resources com `mix hidra.gen.resource ... --rpc` e gere o TypeScript com " <>
@@ -172,6 +173,72 @@ if Code.ensure_loaded?(Igniter) do
       @impl true
       def id(_socket), do: nil
       """
+    end
+
+    # Teste do socket gerado (ADR 0024, "Como verificar"): token válido conecta com a conta; token
+    # inválido, ausente ou revogado no logout é recusado. Só com login por senha (o teste entra pela
+    # estratégia de senha para obter um token de verdade).
+    defp socket_test(igniter, web, app, prefix) do
+      user = Module.concat([prefix, Accounts, User])
+
+      if Gen.source(igniter, user) =~ "hashed_password" do
+        {use_case, igniter} = Gen.use_case(igniter)
+
+        Igniter.create_new_file(
+          igniter,
+          "test/#{app}_web/user_socket_test.exs",
+          """
+          defmodule #{inspect(Module.concat(web, UserSocketTest))} do
+            @moduledoc false
+            #{use_case}
+
+            alias AshAuthentication.{BcryptProvider, Info, Strategy}
+            alias AshAuthentication.TokenResource.Actions
+            alias #{inspect(Module.concat([prefix, Accounts, Token]))}
+            alias #{inspect(user)}
+            alias #{inspect(Module.concat(web, UserSocket))}
+
+            @password "senha-de-teste-123"
+
+            # Conta da equipe criada direto e o token de um login de verdade (estratégia de senha).
+            defp signed_in do
+              email = "socket\#{System.unique_integer([:positive])}@x.com"
+              {:ok, hashed} = BcryptProvider.hash(@password)
+              Ash.Seed.seed!(User, %{email: email, hashed_password: hashed, realm: :backoffice})
+
+              {:ok, user} =
+                User
+                |> Info.strategy!(:password)
+                |> Strategy.action(:sign_in, %{"email" => email, "password" => @password})
+
+              {user, user.__metadata__.token}
+            end
+
+            defp connect(params), do: UserSocket.connect(params, %Phoenix.Socket{}, %{})
+
+            test "token válido conecta com a conta" do
+              {user, token} = signed_in()
+              assert {:ok, socket} = connect(%{"token" => token})
+              assert socket.assigns.ash_actor.id == user.id
+            end
+
+            test "token inválido ou ausente é recusado" do
+              assert :error = connect(%{"token" => "token-invalido"})
+              assert :error = connect(%{})
+            end
+
+            test "token revogado (logout) é recusado" do
+              {_user, token} = signed_in()
+              assert :ok = Actions.revoke(Token, token)
+              assert :error = connect(%{"token" => token})
+            end
+          end
+          """,
+          on_exists: :skip
+        )
+      else
+        igniter
+      end
     end
 
     defp wire_router(igniter, web) do

@@ -120,4 +120,6 @@ instala o `ash_typescript` do jeito do Hidra, sem o instalador dele.
 - O tenant vem só da conta: o `Hidra.Rpc` descarta o `tenant` mandado pelo cliente, e a regra
   `typescript/use-hidra-rpc` barra a chamada direta ao `AshTypescript.Rpc` na web.
 - O front precisa de `zod`, `phoenix` e `@types/phoenix` (TypeScript estrito).
+- Testes gerados: o do socket (token válido, inválido e revogado) e, em cada `--rpc`, o do RPC pelo
+  HTTP e pelo canal. O cenário "serviço" do `hidra.new` também roda `tsc --strict` no TypeScript gerado.
 

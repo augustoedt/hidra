@@ -55,8 +55,14 @@ Achados que o Hidra precisa tratar:
 ## Como verificar
 
 - `cd elixir/hidra_new && mix test --include docker`: o cenário "serviço" (`accounts,api,typescript`)
-  gera um resource com `--rpc`, o TypeScript (`priv/typescript/`) e o `hidra.check` roda o teste do
-  RPC gerado (cria e lista com o ator, recusa sem ator; com `--tenant`, o tenant do cliente é ignorado).
+  repete o spike a cada rodada, e é ele que diz se uma versão nova do `ash_typescript` pode entrar:
+  - gera um resource com `--rpc` e o TypeScript (`priv/typescript/`), e o `hidra.check` roda os
+    testes gerados: o RPC cria e lista com o ator e recusa sem ator, pelo HTTP e pelo caminho do
+    canal (com `--tenant`, o tenant do cliente é ignorado);
+  - o teste do socket gerado: token válido conecta com a conta; inválido, ausente e revogado no
+    logout são recusados;
+  - `tsc --strict` no TypeScript gerado com `typescript`, `zod`, `phoenix` e `@types/phoenix` em
+    versões fixas (precisa do Bun; sem ele, o cenário avisa que pulou).
 - O módulo foi validado de ponta a ponta em 2026-12-02 com o mesmo cliente do spike contra o que o
   `hidra.typescript.install` instala: 8 de 8 (HTTP com Bearer e Channel, permissões, token inválido)
   e `tsc --strict` limpo.

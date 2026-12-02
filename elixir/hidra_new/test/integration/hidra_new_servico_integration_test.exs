@@ -105,6 +105,9 @@ defmodule HidraNew.ServicoIntegrationTest do
     assert File.read!(Path.join(api, "lib/servico_web/user_socket.ex")) =~
              "Token.user(:servico, token)"
 
+    assert File.exists?(Path.join(api, "test/servico_web/user_socket_test.exs"))
+    type_check(Path.join(api, "priv/typescript"))
+
     # Roda os testes gerados (login pela API e as rotas do post) e todas as regras.
     {out, status} =
       System.cmd("mix", ["hidra.check", "--format", "json"], cd: api, stderr_to_stdout: true)
@@ -113,6 +116,55 @@ defmodule HidraNew.ServicoIntegrationTest do
 
     assert File.read!(Path.join(api, "test/servico_web/api_auth_test.exs")) =~
              "o login pela API devolve o token"
+  end
+
+  # O TypeScript gerado passa no `tsc --strict` com as dependências do front em versões fixas
+  # (ADR 0024: zod, phoenix e @types/phoenix). Precisa do Bun; sem ele, avisa e não checa.
+  @ts_deps %{
+    "typescript" => "5.6.3",
+    "zod" => "3.23.8",
+    "phoenix" => "1.7.14",
+    "@types/phoenix" => "1.6.6"
+  }
+
+  defp type_check(generated) do
+    case System.find_executable("bun") do
+      nil ->
+        IO.puts(
+          :stderr,
+          "aviso: sem o Bun, a checagem tsc --strict do TypeScript gerado foi pulada"
+        )
+
+      bun ->
+        check = Path.join(Path.dirname(@root), "ts_check")
+        File.rm_rf!(check)
+        File.mkdir_p!(Path.join(check, "src"))
+
+        for file <- File.ls!(generated),
+            do: File.cp!(Path.join(generated, file), Path.join([check, "src", file]))
+
+        File.write!(
+          Path.join(check, "package.json"),
+          JSON.encode!(%{
+            name: "ts-check",
+            private: true,
+            type: "module",
+            devDependencies: @ts_deps
+          })
+        )
+
+        {_out, 0} = System.cmd(bun, ["install"], cd: check, stderr_to_stdout: true)
+
+        {out, status} =
+          System.cmd(
+            bun,
+            ~w(x tsc --noEmit --strict --target es2022 --module esnext --moduleResolution bundler --skipLibCheck src/ash_rpc.ts),
+            cd: check,
+            stderr_to_stdout: true
+          )
+
+        assert status == 0, "tsc --strict no TypeScript gerado:\n#{out}"
+    end
   end
 
   test "rodar o hidra.check de novo continua passando" do
