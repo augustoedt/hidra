@@ -8,7 +8,7 @@ SvelteKit em TypeScript estrito ([abaixo](#typescript)), Tailwind com typography
 ESLint, Prettier, Vitest, Playwright, `svelte-adapter-bun`, gerenciador de pacotes bun. A
 `sv create` roda com a versão fixada no framework, e o template do Hidra é aplicado por cima pelos
 add-ons do `@hidra/sv` ([09](09-geradores.md#add-ons-do-sv)). A troca do hey-api pelo
-`ash_typescript` está em avaliação ([10](10-modulos.md#cliente-typescript-hey-api-ou-ashtypescript)).
+`ash_typescript` foi testado e é a escolha do [ADR 0024](../decisions/0024-cliente-typescript-ash-typescript-por-evidencia.md) ([10](10-modulos.md#cliente-typescript-hey-api-ou-ashtypescript)).
 
 ## Estrutura gerada
 

@@ -82,3 +82,7 @@ instalador para Svelte, mas a documentação descreve uso em SPA (cliente no bro
 exige BFF ([ADR 0004](../decisions/0004-front-fala-com-o-backend-so-pelo-servidor.md)). Na fase
 5, testar se ele funciona em `load` e form actions do servidor (`customFetch`, hooks de
 requisição); só então decidir, por ADR.
+
+Testado em 2026-12-01 ([ADR 0024](../decisions/0024-cliente-typescript-ash-typescript-por-evidencia.md),
+aceita): funciona no servidor e por Channel, com token e permissões; o Hidra precisa ignorar o
+tenant enviado pelo cliente e instalar as rotas no pipeline da API.

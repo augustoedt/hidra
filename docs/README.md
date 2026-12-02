@@ -64,6 +64,7 @@ ADRs: uma decisão por arquivo, com contexto, consequências e como verificar.
 - [0019](decisions/0019-nomes-de-realms-e-termos-do-admin.md): realms `backoffice` e `product`; termos do admin (Perfil de acesso, Aplicação, Criação/Edição).
 - [0020](decisions/0020-hidra-new-e-codigo-gerado-no-credo-estrito.md): `hidra.new` só com `api/` por ora; `hidra.tidy` ajusta o código gerado para o Credo estrito.
 - [0021](decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md): Hidra modular, com núcleo de lint e módulos opcionais (accounts, rbac, admin, tenant, api, audit) escolhidos no `hidra.new`.
+- [0024](decisions/0024-cliente-typescript-ash-typescript-por-evidencia.md): cliente TypeScript pelo `ash_typescript`, decidido por spike; JSON:API para consumidores de fora.
 - [0023](decisions/0023-api-utilizavel-rotas-geradas-e-login-com-token.md): `hidra.gen.resource --api` gera as rotas JSON:API; login pela API com token em `/api/auth`; o ator do AshJsonApi vem do `Hidra.Access.Plug`.
 - [0022](decisions/0022-tenant-declarado-em-ash-explicito.md): tenant num pacote próprio; resource de tenant com a multitenancy do Ash escrita no resource, global com `tenancy do global "ADR-..." end`.
 

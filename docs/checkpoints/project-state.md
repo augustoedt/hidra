@@ -50,7 +50,8 @@ ponta (token → permissão) num projeto completo.
    definir as versões de Phoenix, Ash, SvelteKit e `sv`.
 2. **Opções do `sv add` sem prompt:** a documentação de add-ons da comunidade não mostra como passar
    opções na linha de comando; confirmar na fase 5 ([09](../spec/09-geradores.md#add-ons-do-sv)).
-3. **hey-api ou `ash_typescript`:** decidir na fase 5, depois de testar o `ash_typescript` em BFF.
+3. **Cliente TypeScript:** spike feito em 2026-12-01; proposta `ash_typescript` para os clientes
+   TypeScript e JSON:API para os de fora ([ADR 0024](../decisions/0024-cliente-typescript-ash-typescript-por-evidencia.md)).
 4. **`ash_grant` no RBAC:** não adotado na fase 3 (o bloco `permissions` cobriu o caso); reavaliar só se o RBAC precisar de regras por atributo.
 
 ## Armadilhas conhecidas
