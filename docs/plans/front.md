@@ -1,0 +1,35 @@
+# Plano — Front gerado (fase 5)
+
+## Resumo
+
+- **Status:** em andamento desde 2026-12-02; decisões nos ADRs [0024](../decisions/0024-cliente-typescript-ash-typescript-por-evidencia.md)
+  (cliente TypeScript) e [0025](../decisions/0025-modos-de-front-e-base-visual.md) (modos e base visual).
+- **Objetivo:** o `hidra.new --front svelte` gera `web/` em SvelteKit e TypeScript estrito, nos
+  modos `bff` e `public` e com a base visual `shadcn`, `daisyui` ou `tailwind`, já com login,
+  sessão, área segura e o cliente TypeScript ligados.
+- **Gate:** cada parte termina com o cenário com Docker do `hidra.new` passando, com login de
+  verdade pelo front.
+- **Proibido sem aprovação:** publicar pacotes no npm; mudar o ADR 0004 além da exceção do 0025.
+
+Detalhes abaixo, só para quem vai executar o plano.
+
+---
+
+## Partes
+
+1. **Backend da sessão e do modo `public`:** `GET /api/session` (conta, realm, permissões,
+   tenant) e CORS restrito às origens declaradas.
+2. **Gerador do front, modo `bff`:** `sv create` com versão fixada e os templates do Hidra por
+   cima (sem pacotes npm próprios por ora): `hooks.server.ts` com o cookie e o RPC por requisição,
+   `/login`, `/logout`, grupo `(app)` com guarda e shell, o `ash_typescript` gerando em
+   `web/src/lib/server/`. O `hidra.check` roda `svelte-check` e o lint do `web/`.
+3. **Modo `public`:** `adapter-static`, token no cliente (com o ponto de troca do armazenamento),
+   RPC com Bearer do cliente, socket com reconexão e o guarda no cliente.
+4. **Base visual `--ui`:** `shadcn`, `daisyui` (com o arquivo de tema) e `tailwind` para as telas
+   geradas.
+5. **Prova:** cenários com Docker para `bff` e `public`, com login, sessão e, no `public`, uma
+   action pelo canal.
+
+Depois (fora desta primeira entrega): tradução (Paraglide), o admin no modo `api`
+(`hidra.gen.admin` gerando Svelte), regras de lint do front (`front/*`) e os pacotes npm próprios,
+quando houver código repetido que os justifique.

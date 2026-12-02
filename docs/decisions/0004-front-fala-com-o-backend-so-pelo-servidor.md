@@ -3,6 +3,10 @@
 - **Data:** 2026-11-25
 - **Status:** aceita (especificação)
 
+> **Vigente hoje:** para o modo `bff` do front gerado. O modo `public` (app estático com o token no
+> cliente e Channels) é a exceção registrada no [ADR 0025](0025-modos-de-front-e-base-visual.md).
+> O cliente da API passou a ser o `ash_typescript` ([ADR 0024](0024-cliente-typescript-ash-typescript-por-evidencia.md)), não o hey-api.
+
 ## Contexto
 
 Um SPA chamando a API direto do browser precisa guardar o token em JavaScript, expor CORS e

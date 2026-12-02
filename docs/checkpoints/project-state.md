@@ -40,9 +40,8 @@ ponta (token → permissão) num projeto completo.
 
 ## Próximo passo
 
-1. Fase 5: front SvelteKit, já como módulo ([roadmap](../plans/roadmap.md)). O cliente TypeScript
-   está pronto (módulo `typescript`, ADR 0024); falta o front gerado (`web/`, login, área segura) e
-   o ADR do modo "cliente público" (app estático com token no aparelho e Channels).
+1. Fase 5: front gerado ([plano](../plans/front.md), [ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md)):
+   modos `bff` e `public` e base visual `--ui`. Próxima, a parte 1 (`GET /api/session` e CORS).
 2. Módulos de integração (5b) depois da fase 5.
 
 ## Questões em aberto
