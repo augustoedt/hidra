@@ -49,7 +49,9 @@ teste de isolamento (`Hidra.Module.gen_context/2`). Domain novo nasce pelo `hidr
 todo domain e resource gerado sai com `@moduledoc`. Validados em projetos reais pelos testes de
 integração de cada pacote e pelos cenários com Docker do `hidra.new`.
 Com `--api`, o módulo api expõe o resource na JSON:API (rotas no domain, roteador e teste;
-[ADR 0023](../decisions/0023-api-utilizavel-rotas-geradas-e-login-com-token.md)).
+[ADR 0023](../decisions/0023-api-utilizavel-rotas-geradas-e-login-com-token.md)); com `--rpc`, o
+módulo typescript declara as funções TypeScript das actions e o teste do RPC
+([ADR 0024](../decisions/0024-cliente-typescript-ash-typescript-por-evidencia.md)).
 Ainda não: `--format json` em cada gerador (o JSON sai do `hidra.plan`), `--web`
 no `hidra.gen.resource`, `hidra.gen.change`/`validation`/`preparation` e `hidra.gen.eject`.
 

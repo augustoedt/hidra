@@ -28,6 +28,7 @@ defmodule Hidra.MixProject do
       {:credo, "~> 1.7", runtime: false},
       {:ash, "~> 3.33"},
       {:ash_json_api, "~> 1.7", optional: true},
+      {:ash_typescript, "~> 0.19.3", optional: true},
       {:boundary, "~> 0.12", optional: true, runtime: false},
       {:igniter, "~> 0.8", optional: true},
       {:plug, "~> 1.15", optional: true},

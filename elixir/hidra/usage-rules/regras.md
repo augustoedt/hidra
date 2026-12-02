@@ -115,6 +115,14 @@ end
 - Auditoria e admin juntos: rode o `hidra.gen.audit` antes do `hidra.gen.admin`, para o detalhe
   sair com o histórico.
 
+## Cliente TypeScript (módulo `typescript`)
+
+- Expor um resource ao front ou app TypeScript: `mix hidra.gen.resource Dominio.Recurso ... --rpc --yes`,
+  depois `mix ash_typescript.codegen` (escreve `priv/typescript/`). As funções têm o nome das
+  actions (`listPosts`, `createPost`) e mandam o token em `headers`.
+- Controller ou canal de RPC chama `Hidra.Rpc.run/3` e `Hidra.Rpc.validate/3`, nunca o
+  `AshTypescript.Rpc` direto (`typescript/use-hidra-rpc`): o Hidra descarta o tenant mandado pelo cliente.
+
 ## Tenant (módulo `tenant`, `tenant/*`)
 
 - Com o módulo tenant: todo resource novo é `--tenant` (dado de cliente) ou `--global "ADR-0003:

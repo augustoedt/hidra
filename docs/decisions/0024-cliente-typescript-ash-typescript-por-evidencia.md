@@ -54,6 +54,9 @@ Achados que o Hidra precisa tratar:
 
 ## Como verificar
 
-- Ao implementar o módulo: um teste de integração que gera o cliente num projeto real e repete o
-  spike (HTTP com token, Channel, permissão negada, tipos com `tsc --strict`) e um teste que manda
-  `tenant` no parâmetro e prova que ele é ignorado.
+- `cd elixir/hidra_new && mix test --include docker`: o cenário "serviço" (`accounts,api,typescript`)
+  gera um resource com `--rpc`, o TypeScript (`priv/typescript/`) e o `hidra.check` roda o teste do
+  RPC gerado (cria e lista com o ator, recusa sem ator; com `--tenant`, o tenant do cliente é ignorado).
+- O módulo foi validado de ponta a ponta em 2026-12-02 com o mesmo cliente do spike contra o que o
+  `hidra.typescript.install` instala: 8 de 8 (HTTP com Bearer e Channel, permissões, token inválido)
+  e `tsc --strict` limpo.

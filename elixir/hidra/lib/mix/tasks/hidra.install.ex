@@ -38,7 +38,8 @@ if Code.ensure_loaded?(Igniter) do
       accounts: {"hidra.accounts.install", Mix.Tasks.Hidra.Accounts.Install, :hidra_accounts},
       rbac: {"hidra.rbac.install", Mix.Tasks.Hidra.Rbac.Install, :hidra_rbac},
       admin: {"hidra.admin.install", Mix.Tasks.Hidra.Admin.Install, :hidra_admin},
-      tenant: {"hidra.tenant.install", Mix.Tasks.Hidra.Tenant.Install, :hidra_tenant}
+      tenant: {"hidra.tenant.install", Mix.Tasks.Hidra.Tenant.Install, :hidra_tenant},
+      typescript: {"hidra.typescript.install", Mix.Tasks.Hidra.Typescript.Install, :hidra}
     ]
 
     @impl Igniter.Mix.Task
@@ -132,7 +133,7 @@ if Code.ensure_loaded?(Igniter) do
         end
       end) ++
         if(:rbac in modules, do: ["--rbac"], else: []) ++
-        if(:api in modules, do: ["--api"], else: [])
+        if(:api in modules or :typescript in modules, do: ["--api"], else: [])
     end
 
     defp installer_args(igniter, :rbac, _modules) do

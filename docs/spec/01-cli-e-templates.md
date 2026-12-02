@@ -38,7 +38,7 @@ responder prompts do `sv` e do Igniter.
 
 | Flag | Valores | Padrão | Efeito |
 |---|---|---|---|
-| `--with` | lista: `accounts`, `rbac`, `admin`, `api`, `audit`, `tenant` | `accounts,rbac,admin,api,audit` | Módulos do Hidra. Cada um traz o próprio pacote e as próprias dependências (`accounts` → `ash_authentication`; `admin` → `ash_authentication_phoenix`; `api` → `ash_json_api`; `audit` → `ash_paper_trail`); `rbac` traz `accounts`, e `admin` traz `accounts` e `rbac`. `tenant` liga a multitenancy por atributo e as regras `tenant/*` ([07](07-multitenancy.md)). |
+| `--with` | lista: `accounts`, `rbac`, `admin`, `api`, `audit`, `tenant`, `typescript` | `accounts,rbac,admin,api,audit` | Módulos do Hidra. Cada um traz o próprio pacote e as próprias dependências (`accounts` → `ash_authentication`; `admin` → `ash_authentication_phoenix`; `api` → `ash_json_api`; `audit` → `ash_paper_trail`); `rbac` traz `accounts`, e `admin` traz `accounts` e `rbac`. `tenant` liga a multitenancy por atributo e as regras `tenant/*` ([07](07-multitenancy.md)); `typescript`, o cliente TypeScript ([04](04-front-sveltekit.md#cliente-typescript)). |
 | `--realms` | lista de átomos | `backoffice,product` | Tipos de conta. Gera um `User` único para autenticação e um perfil por realm com os campos próprios (`BackofficeProfile`, `ProductProfile`), cada realm com os próprios papéis ([ADR 0015](../decisions/0015-usuario-unico-com-perfil-por-realm.md)). |
 | `--auth` | `password`, `google` | `password` | Estratégias de login ([ADR 0017](../decisions/0017-autenticacao-senha-e-google.md)). |
 | `--hidra-path` | caminho | (GitHub) | Usa um checkout local do Hidra (testes do próprio Hidra). |
@@ -98,9 +98,9 @@ A ajuda completa de cada um está em `mix help <comando>`; o catálogo de gerado
 | Comando | Módulo | O que faz |
 |---|---|---|
 | `mix hidra.install --with a,b` | núcleo | Aplica o padrão a um projeto Phoenix/Ash existente: Credo, formatter, Ash, Boundary e o instalador de cada módulo. Idempotente, sem prompt. |
-| `mix hidra.accounts.install`, `hidra.rbac.install`, `hidra.admin.install`, `hidra.tenant.install` | cada módulo | Instaladores dos módulos, chamados pelo `hidra.install`. |
+| `mix hidra.accounts.install`, `hidra.rbac.install`, `hidra.admin.install`, `hidra.tenant.install`, `hidra.typescript.install` | cada módulo | Instaladores dos módulos, chamados pelo `hidra.install`. |
 | `mix hidra.gen.domain Nome` | núcleo | Domain com `Hidra.Domain`, `:ash_domains` e as exports do Boundary. |
-| `mix hidra.gen.resource Dominio.Nome [--attrs ...] [--label rótulo] [--api]` | núcleo | Resource com read paginada, code interface e teste de acesso. Com `--api` (módulo api), as rotas JSON:API no domain e o teste delas ([03](03-api.md#expor-um-resource-e-autenticar-o-cliente)). Com rbac, `Hidra.Resource`, bloco `permissions` e permissões no catálogo; sem ele, policy Ash comum. Com tenant, exige `--tenant [--unit]` ou `--global "ADR-NNNN"` e gera o teste de isolamento. |
+| `mix hidra.gen.resource Dominio.Nome [--attrs ...] [--label rótulo] [--api]` | núcleo | Resource com read paginada, code interface e teste de acesso. Com `--api` (módulo api), as rotas JSON:API no domain e o teste delas ([03](03-api.md#expor-um-resource-e-autenticar-o-cliente)); com `--rpc` (módulo typescript), as funções TypeScript das actions e o teste do RPC. Com rbac, `Hidra.Resource`, bloco `permissions` e permissões no catálogo; sem ele, policy Ash comum. Com tenant, exige `--tenant [--unit]` ou `--global "ADR-NNNN"` e gera o teste de isolamento. |
 | `mix hidra.gen.action Dominio.Nome acao --type tipo` | núcleo (+rbac) | Action, `define` no domain e, com rbac, a linha no bloco `permissions` (`--permission`, `--public` ou `--own`). |
 | `mix hidra.gen.permission nome "Descrição" [--area Nome]` | rbac | Permissão no catálogo. |
 | `mix hidra.gen.admin Dominio.Nome [--nav Rótulo]` | admin | Páginas do admin para o resource, item no menu e teste de acesso ([08](08-admin.md)). |

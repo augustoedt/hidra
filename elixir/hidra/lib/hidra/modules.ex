@@ -17,6 +17,7 @@ defmodule Hidra.Modules do
     Hidra.Modules.Admin,
     Hidra.Modules.Api,
     Hidra.Modules.Audit,
+    Hidra.Modules.Typescript,
     Hidra.Modules.Tenant
   ]
 

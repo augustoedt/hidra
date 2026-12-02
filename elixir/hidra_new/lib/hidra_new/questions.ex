@@ -77,6 +77,18 @@ defmodule HidraNew.Questions do
       ]
     },
     %{
+      id: "typescript",
+      text:
+        "O front (web) ou um app (celular) vai ser escrito em TypeScript e falar com o backend?",
+      why:
+        "Liga o cliente TypeScript (ash_typescript): funções tipadas por action, pelo HTTP com token e por Channel.",
+      when: nil,
+      answers: [
+        %{value: "sim", label: "Sim", effect: %{with: ["typescript"]}},
+        %{value: "nao", label: "Não", effect: %{}}
+      ]
+    },
+    %{
       id: "tenant",
       text:
         "Vários clientes (empresas) vão usar o mesmo sistema, cada um vendo só os próprios dados?",

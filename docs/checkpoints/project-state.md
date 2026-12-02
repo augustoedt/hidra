@@ -31,7 +31,8 @@
 
 ## Em andamento
 
-Nada pela metade. Últimos concluídos (2026-12-01): etapa 8, perguntas antes de gerar
+Nada pela metade. Último concluído (2026-12-02): o módulo `typescript` (cliente TypeScript pelo
+`ash_typescript`, ADR 0024), validado de ponta a ponta. Antes (2026-12-01): etapa 8, perguntas antes de gerar
 ([06](../spec/06-uso-por-ia.md#perguntas-antes-de-gerar)), e a API utilizável
 ([ADR 0023](../decisions/0023-api-utilizavel-rotas-geradas-e-login-com-token.md)):
 `hidra.gen.resource --api` e login pela API com token, validados no cenário "serviço" e de ponta a
@@ -39,9 +40,9 @@ ponta (token → permissão) num projeto completo.
 
 ## Próximo passo
 
-1. Fase 5: front SvelteKit, já como módulo ([roadmap](../plans/roadmap.md)). Começa por dois ADRs:
-   hey-api ou `ash_typescript` para o cliente da API, e o modo "cliente público" (app estático com
-   token no aparelho e Channels) ao lado do BFF.
+1. Fase 5: front SvelteKit, já como módulo ([roadmap](../plans/roadmap.md)). O cliente TypeScript
+   está pronto (módulo `typescript`, ADR 0024); falta o front gerado (`web/`, login, área segura) e
+   o ADR do modo "cliente público" (app estático com token no aparelho e Channels).
 2. Módulos de integração (5b) depois da fase 5.
 
 ## Questões em aberto
@@ -50,8 +51,7 @@ ponta (token → permissão) num projeto completo.
    definir as versões de Phoenix, Ash, SvelteKit e `sv`.
 2. **Opções do `sv add` sem prompt:** a documentação de add-ons da comunidade não mostra como passar
    opções na linha de comando; confirmar na fase 5 ([09](../spec/09-geradores.md#add-ons-do-sv)).
-3. **Cliente TypeScript:** spike feito em 2026-12-01; proposta `ash_typescript` para os clientes
-   TypeScript e JSON:API para os de fora ([ADR 0024](../decisions/0024-cliente-typescript-ash-typescript-por-evidencia.md)).
+3. **Cliente TypeScript:** decidido (ADR 0024) e implementado como o módulo `typescript`.
 4. **`ash_grant` no RBAC:** não adotado na fase 3 (o bloco `permissions` cobriu o caso); reavaliar só se o RBAC precisar de regras por atributo.
 
 ## Armadilhas conhecidas

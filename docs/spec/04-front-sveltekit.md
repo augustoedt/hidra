@@ -101,3 +101,23 @@ O grupo `(app)/admin` é gerado a partir do template do admin ([08](08-admin.md)
 e as mesmas páginas do modo `liveview`, com shadcn-svelte. Cada página é protegida no
 `+layout.server.ts` pela permissão dela (o backend também protege cada rota). A tela de papéis
 consome as rotas JSON:API do `Role`, e `mix hidra.gen.admin` gera as páginas dos outros resources.
+
+## Cliente TypeScript
+
+Decidido por evidência no [ADR 0024](../decisions/0024-cliente-typescript-ash-typescript-por-evidencia.md):
+o módulo `typescript` (`--with typescript`, ou `mix hidra.install --with typescript --yes`)
+instala o `ash_typescript` do jeito do Hidra, sem o instalador dele.
+
+- `mix hidra.gen.resource Blog.Post ... --rpc` declara no domain as funções do resource
+  (`listPosts`, `getPost`, `createPost`, `updatePost`, `destroyPost`) e o teste do RPC; depois,
+  `mix ash_typescript.codegen` escreve `api/priv/typescript/` (funções, tipos e Zod).
+- HTTP: `POST /rpc/run` e `/rpc/validate` no pipeline `:api`, com `Authorization: Bearer <token>`
+  (o do login pela API, [03](03-api.md#expor-um-resource-e-autenticar-o-cliente)). As funções
+  aceitam `headers` e `customFetch`, e rodam no servidor do SvelteKit (BFF) ou num app estático.
+- Channel: `new Socket("/socket", {params: {token}})` e o canal `"rpc:*"`; as funções `...Channel`
+  mandam a mesma action pelo WebSocket. O socket valida o token como o HTTP (assinatura,
+  propósito e revogação) e guarda a conta com o papel.
+- O tenant vem só da conta: o `Hidra.Rpc` descarta o `tenant` mandado pelo cliente, e a regra
+  `typescript/use-hidra-rpc` barra a chamada direta ao `AshTypescript.Rpc` na web.
+- O front precisa de `zod`, `phoenix` e `@types/phoenix` (TypeScript estrito).
+

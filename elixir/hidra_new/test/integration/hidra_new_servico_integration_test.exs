@@ -37,7 +37,7 @@ defmodule HidraNew.ServicoIntegrationTest do
           "--db-port",
           @port,
           "--with",
-          "accounts,api"
+          "accounts,api,typescript"
         ],
         cd: Path.expand("../..", __DIR__),
         stderr_to_stdout: true
@@ -57,10 +57,16 @@ defmodule HidraNew.ServicoIntegrationTest do
           ~w(AGENTS.md docs/checkpoints/project-state.md docker-compose.yml api/mix.exs api/priv/openapi.json),
         do: assert(File.exists?(Path.join(@root, file)), file)
 
-    assert result["modules"] == ["accounts", "api"]
+    assert result["modules"] == ["accounts", "api", "typescript"]
     refute File.exists?(Path.join(@root, "api/lib/servico/access.ex"))
     refute File.exists?(Path.join(@root, "api/lib/servico_web/admin"))
-    assert File.read!(Path.join(@root, "api/config/config.exs")) =~ "modules: [:accounts, :api]"
+
+    [_, modules] =
+      Regex.run(~r/modules: \[([^\]]*)\]/, File.read!(Path.join(@root, "api/config/config.exs")))
+
+    # Cada instalador acrescenta o seu módulo quando roda: a ordem não importa.
+    assert modules |> String.split(", ") |> Enum.sort() == ~w(:accounts :api :typescript)
+
     assert File.read!(Path.join(@root, "api/lib/servico.ex")) =~ "use Boundary"
     {log, 0} = System.cmd("git", ["log", "--oneline"], cd: @root)
     assert log =~ "Projeto criado pelo mix hidra.new"
@@ -73,9 +79,10 @@ defmodule HidraNew.ServicoIntegrationTest do
              ~s(forward "/auth", ServicoWeb.ApiAuth)
 
     for args <- [
-          ~w(hidra.gen.resource Blog.Post --attrs title:string:required --api --yes),
+          ~w(hidra.gen.resource Blog.Post --attrs title:string:required --api --rpc --yes),
           ~w(ash.codegen add_posts),
-          ~w(hidra.openapi)
+          ~w(hidra.openapi),
+          ~w(ash_typescript.codegen)
         ] do
       {out, status} = System.cmd("mix", args, cd: api, stderr_to_stdout: true)
       assert status == 0, "mix #{Enum.join(args, " ")}\n#{out}"
@@ -89,6 +96,14 @@ defmodule HidraNew.ServicoIntegrationTest do
       |> Map.fetch!("paths")
 
     assert Map.has_key?(paths, "/posts")
+
+    # Cliente TypeScript (ash_typescript): funções por action, pelo HTTP e pelo Channel.
+    ts = File.read!(Path.join(api, "priv/typescript/ash_rpc.ts"))
+    assert ts =~ "export async function createPost"
+    assert ts =~ "export async function listPostsChannel"
+
+    assert File.read!(Path.join(api, "lib/servico_web/user_socket.ex")) =~
+             "Token.user(:servico, token)"
 
     # Roda os testes gerados (login pela API e as rotas do post) e todas as regras.
     {out, status} =

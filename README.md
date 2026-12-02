@@ -32,6 +32,7 @@ Num projeto Phoenix/Ash que já existe: `mix hidra.install --with <módulos> --y
 | `tenant` | multitenancy por atributo, unidade opcional, regras `tenant/*` | — | [`elixir/hidra_tenant`](elixir/hidra_tenant/README.md) |
 | `api` | JSON:API e contrato `openapi.json` | — | `elixir/hidra` |
 | `audit` | auditoria com AshPaperTrail | — | `elixir/hidra` |
+| `typescript` | cliente TypeScript pelo `ash_typescript`: funções tipadas por action, pelo HTTP com token e por Channel | — | `elixir/hidra` |
 
 O `mix hidra.new` está no archive [`elixir/hidra_new`](elixir/hidra_new/README.md).
 

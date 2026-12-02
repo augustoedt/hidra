@@ -53,6 +53,7 @@ if Code.ensure_loaded?(Igniter) do
           permissions: :string,
           label: :string,
           api: :boolean,
+          rpc: :boolean,
           tenant: :boolean,
           unit: :boolean,
           global: :string,
@@ -111,7 +112,7 @@ if Code.ensure_loaded?(Igniter) do
     end
 
     # Opção do gerador → módulo que a implementa.
-    @flag_modules [api: :api, tenant: :tenant, unit: :tenant, global: :tenant]
+    @flag_modules [api: :api, rpc: :typescript, tenant: :tenant, unit: :tenant, global: :tenant]
 
     # Módulos que mudam o resource antes do acesso (o tenant); `--tenant`/`--global` sem o
     # módulo tenant é erro.

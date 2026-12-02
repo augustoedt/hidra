@@ -16,9 +16,12 @@ defmodule HidraNew do
     "admin" => %{requires: ~w(accounts rbac), deps: ~w(ash_authentication_phoenix)},
     "api" => %{requires: [], deps: ~w(ash_json_api)},
     "audit" => %{requires: [], deps: ~w(ash_paper_trail)},
-    "tenant" => %{requires: [], deps: []}
+    "tenant" => %{requires: [], deps: []},
+    # O ash_typescript entra pelo instalador do Hidra (hidra.typescript.install), não pelo
+    # `--install` do igniter.new, que rodaria o instalador dele (rotas no pipeline do navegador).
+    "typescript" => %{requires: [], deps: []}
   }
-  @order ~w(accounts rbac admin api audit tenant)
+  @order ~w(accounts rbac admin api audit tenant typescript)
   @default ~w(accounts rbac admin api audit)
 
   @type opts :: %{
