@@ -130,6 +130,8 @@ defmodule HidraNew do
       {"postgres (docker compose)",
        fn -> cmd(runner, "docker", ["compose", "up", "-d", "--wait"], opts.path) end},
       {"ash.setup", fn -> cmd(runner, "mix", ["ash.setup"], api) end},
+      # O `ash.setup` não roda o seed (só o alias `setup` roda): os papéis e a conta de dono de dev.
+      {"seeds", fn -> cmd(runner, "mix", ["run", "priv/repo/seeds.exs"], api) end},
       {"hidra.check", fn -> cmd(runner, "mix", ["hidra.check"], api) end}
     ]
   end
@@ -148,10 +150,14 @@ defmodule HidraNew do
           [
             "cd #{opts.name}",
             "docker compose up -d --wait",
-            "cd api && mix ash.setup",
+            "cd api && mix ash.setup && mix run priv/repo/seeds.exs",
             "mix hidra.check"
           ]
-        end
+        end,
+      dev_account:
+        if("rbac" in opts.modules,
+          do: "conta de dono para desenvolvimento: email e senha em api/priv/repo/seeds.exs"
+        )
     }
   end
 

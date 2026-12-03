@@ -41,8 +41,8 @@ ponta (token → permissão) num projeto completo.
 ## Próximo passo
 
 1. Fase 5: front gerado ([plano](../plans/front.md), [ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md)):
-   modos `bff` e `public` e base visual `--ui`. Partes 1 (`GET /api/session` e CORS) e 2 (`mix hidra.gen.web`, modo `bff`) feitas; próxima, a
-   parte 3 (modo `public`).
+   modos `bff` e `public` e base visual `--ui`. Partes 1 (`GET /api/session` e CORS) e 2 (`mix hidra.gen.web`, modo `bff`) feitas, mais a
+   conta de dono de dev no seed ([02](../spec/02-rbac.md)); próxima, a parte 3 (modo `public`).
 2. Módulos de integração (5b) depois da fase 5.
 
 ## Questões em aberto
@@ -56,6 +56,8 @@ ponta (token → permissão) num projeto completo.
 
 ## Armadilhas conhecidas
 
+- `mix ash.setup` não roda o `priv/repo/seeds.exs` (só o alias `mix setup` roda); o `hidra.new` roda
+  o seed numa etapa própria.
 - SvelteKit 3 (do `sv@1.7.1`): env por `src/env.ts` + `$app/env/private`, `Handle` em
   `@sveltejs/kit/hooks`, `dev` em `$app/env`, imports `#lib/...js` e `resolve()` com id de rota
   (`'/(app)'`). Templates no formato antigo quebram o `svelte-check`.

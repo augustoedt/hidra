@@ -52,6 +52,7 @@ defmodule HidraNew.Templates do
     docker compose up -d --wait      # Postgres na porta #{opts.db_port}
     cd api
     mix ash.setup
+    mix run priv/repo/seeds.exs      # papéis do sistema e, com rbac, a conta de dono de dev
     mix phx.server                   # http://localhost:4000#{if "admin" in opts.modules, do: ", admin em /admin", else: ""}
     ```
     #{owner(opts)}
@@ -67,8 +68,10 @@ defmodule HidraNew.Templates do
     if "rbac" in opts.modules do
       """
 
-      O primeiro dono do sistema: registre a conta em `/register` e dê a ela o perfil de acesso
-      `owner` do realm `backoffice` pelo console (`iex -S mix`), com o ator de sistema do Hidra.
+      Em desenvolvimento, o seed cria a conta de dono do backoffice: o email e a senha (só deste
+      projeto) estão em `api/priv/repo/seeds.exs`. Em produção o seed não cria conta: registre-a
+      em `/register` e dê a ela o perfil de acesso `owner` do realm `backoffice` pelo console
+      (`iex -S mix`), com o ator de sistema do Hidra.
       """
     else
       ""

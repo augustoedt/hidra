@@ -61,6 +61,7 @@ if Code.ensure_loaded?(Igniter) do
         |> add_role_interfaces(ctx)
         |> wire_router(ctx)
         |> create_access_test(ctx, igniter.args.options[:password] != false)
+        |> dev_owner_seed(ctx, igniter.args.options[:password] != false)
         |> configure_modules([:rbac])
       else
         Igniter.add_issue(
@@ -104,7 +105,10 @@ if Code.ensure_loaded?(Igniter) do
       |> Igniter.compose_task("ash.extend", [inspect(ctx.access), "Hidra.Domain"])
       |> create_new(Module.concat(ctx.access, Permission), permission_module())
       |> create_resource(Module.concat(ctx.access, Role), role_module(ctx), ctx.access)
-      |> create_new(Module.concat(ctx.access, Seeds), seeds_module(ctx))
+      |> create_new(
+        Module.concat(ctx.access, Seeds),
+        seeds_module(ctx, igniter.args.options[:password] != false)
+      )
     end
 
     defp permission_module do
@@ -189,9 +193,10 @@ if Code.ensure_loaded?(Igniter) do
       """
     end
 
-    defp seeds_module(ctx) do
+    defp seeds_module(ctx, password?) do
       role = inspect(Module.concat(ctx.access, Role))
       realms = Enum.map_join(ctx.realms, ", ", &inspect/1)
+      dev_owner = if password? and :backoffice in ctx.realms, do: dev_owner_fun(ctx), else: ""
 
       """
       @moduledoc \"\"\"
@@ -243,7 +248,82 @@ if Code.ensure_loaded?(Igniter) do
         |> Ash.Query.set_tenant(tenant)
         |> Ash.exists?(actor: actor)
       end
+      #{dev_owner}
       """
+    end
+
+    defp dev_owner_fun(ctx) do
+      role = inspect(Module.concat(ctx.access, Role))
+      user = inspect(ctx.user)
+
+      """
+
+      @doc \"\"\"
+      Conta de dono do backoffice para desenvolvimento, chamada pelo `priv/repo/seeds.exs` só em dev.
+      Idempotente: email que já existe fica como está. Entra por `Ash.Seed`, como nos testes, com a
+      senha passada pelo hash da estratégia de senha.
+      \"\"\"
+      def dev_owner(email, password) do
+        actor = Hidra.Access.system_actor()
+
+        #{user}
+        |> Ash.Query.filter(email == ^email)
+        |> Ash.read_one!(actor: actor) || create_dev_owner(email, password, actor)
+      end
+
+      defp create_dev_owner(email, password, actor) do
+        owner =
+          #{role}
+          |> Ash.Query.filter(key == :owner and realm == :backoffice)
+          |> Ash.read_one!(actor: actor) ||
+            raise "sem o papel :owner do backoffice; rode #{inspect(Module.concat(ctx.access, Seeds))}.run() antes"
+
+        {:ok, hashed} =
+          AshAuthentication.Info.strategy!(#{user}, :password).hash_provider.hash(password)
+
+        Ash.Seed.seed!(#{user}, %{
+          email: email,
+          realm: :backoffice,
+          role_id: owner.id,
+          hashed_password: hashed
+        })
+      end
+      """
+    end
+
+    defp append_once(content, block),
+      do: if(content =~ "dev_owner(", do: content, else: content <> block)
+
+    # `priv/repo/seeds.exs` (que o `mix setup` e o `hidra.new` rodam; o `ash.setup` não) ganha a conta de dono de dev, com uma
+    # senha aleatória deste projeto: entra-se no admin e no front logo depois do setup.
+    defp dev_owner_seed(igniter, ctx, password?) do
+      seeds = Module.concat(ctx.access, Seeds)
+      path = "priv/repo/seeds.exs"
+
+      cond do
+        not password? or :backoffice not in ctx.realms ->
+          igniter
+
+        not (module_source(igniter, seeds) =~ "def dev_owner") ->
+          igniter
+
+        true ->
+          password = 18 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
+
+          block = """
+
+          # Conta de dono do backoffice para desenvolvimento (hidra.rbac.install), com uma senha só
+          # deste projeto. Roda só em dev (`mix setup` ou `mix run priv/repo/seeds.exs`).
+          if Mix.env() == :dev do
+            :ok = #{inspect(seeds)}.run()
+            #{inspect(seeds)}.dev_owner("dono@exemplo.test", "#{password}")
+          end
+          """
+
+          Igniter.create_or_update_file(igniter, path, String.trim_leading(block), fn source ->
+            Rewrite.Source.update(source, :content, &append_once(&1, block))
+          end)
+      end
     end
 
     # Code interface que as telas do admin (papéis e contas) chamam.
@@ -361,6 +441,20 @@ if Code.ensure_loaded?(Igniter) do
 
       password = if password?, do: ", hashed_password: \"seed\"", else: ""
 
+      dev_owner_test =
+        if password? and :backoffice in ctx.realms,
+          do: """
+
+            test "dev_owner: cria o dono do backoffice uma vez, com login por senha" do
+              user = Seeds.dev_owner("dev@exemplo.test", "senha-de-dev-123")
+
+              assert user.realm == :backoffice
+              assert user.role_id == role(:owner).id
+              assert Seeds.dev_owner("dev@exemplo.test", "outra-senha-456").id == user.id
+            end
+          """,
+          else: ""
+
       """
       defmodule #{inspect(ctx.access)}Test do
         @moduledoc false
@@ -396,6 +490,7 @@ if Code.ensure_loaded?(Igniter) do
 
         defp actor(permissions), do: %{id: Ash.UUID.generate(), role: %{permissions: permissions}}
 
+        #{dev_owner_test}
         test "cobertura: toda permissão do catálogo é usada por alguma action" do
           {:ok, manifest} = Hidra.Manifest.generate(#{inspect(ctx.app)})
           assert Hidra.Manifest.problems(manifest).unused_permissions == []

@@ -50,6 +50,31 @@ defmodule HidraNew.IntegrationTest do
     assert log =~ "Projeto criado pelo mix hidra.new"
   end
 
+  test "o setup cria a conta de dono de dev, e ela entra com a senha do seeds.exs" do
+    seeds = File.read!(Path.join(@root, "api/priv/repo/seeds.exs"))
+
+    [email, password] =
+      Regex.run(~r/dev_owner\("([^"]+)", "([^"]+)"\)/, seeds, capture: :all_but_first)
+
+    script = """
+    strategy = AshAuthentication.Info.strategy!(MeuApp.Accounts.User, :password)
+    {:ok, user} = AshAuthentication.Strategy.action(strategy, :sign_in, %{"email" => "#{email}", "password" => "#{password}"})
+    user = Ash.load!(user, :role, actor: Hidra.Access.system_actor())
+    IO.puts("dono:" <> to_string(user.realm) <> ":" <> to_string(user.role.key))
+    """
+
+    {out, status} =
+      System.cmd(
+        "mix",
+        ["run", "-e", script],
+        cd: Path.join(@root, "api"),
+        stderr_to_stdout: true
+      )
+
+    assert status == 0, out
+    assert out =~ "dono:backoffice:owner"
+  end
+
   test "rodar o hidra.check de novo continua passando" do
     {out, status} =
       System.cmd("mix", ["hidra.check", "--format", "json"],

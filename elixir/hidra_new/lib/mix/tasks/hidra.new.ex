@@ -14,7 +14,8 @@ defmodule Mix.Tasks.Hidra.New do
   Faz, sem perguntas: a raiz (`AGENTS.md`, `README.md`, `docs/`, `docker-compose.yml`); o
   `api/` pelo `igniter.new` com `phx.new` e as dependências do Ash; o `hidra.install` (contas,
   perfis de acesso, permissões, admin LiveView, Boundary); a migração inicial; o repositório git.
-  Com setup (padrão), sobe o Postgres pelo `docker compose`, roda `mix ash.setup` e o
+  Com setup (padrão), sobe o Postgres pelo `docker compose`, roda `mix ash.setup`, o seed
+  (`priv/repo/seeds.exs`: papéis do sistema e, com rbac, a conta de dono de dev) e o
   `mix hidra.check`.
 
   `--with` escolhe os módulos (ADR 0021): `accounts`, `rbac` (traz accounts), `admin` (traz

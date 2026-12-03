@@ -120,7 +120,10 @@ defmodule Hidra.Integration.HidraInstallTest do
       )
 
     assert status == 0, out
-    assert out =~ "5 tests, 0 failures"
+    assert out =~ "6 tests, 0 failures"
+
+    assert File.read!(Path.join(@root, "priv/repo/seeds.exs")) =~
+             ~s|.dev_owner("dono@exemplo.test", "|
   end
 
   test "fluxo real: seed, cadastro por senha, login e permissões" do

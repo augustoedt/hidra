@@ -148,8 +148,13 @@ que chama o `hidra.accounts.install` e o `hidra.rbac.install` (`--realms backoff
 - domain `Access` com `Hidra.Domain`: `Permission` (com `users_read`, `users_manage`, `roles_manage`
   e as reservadas `internal_owner` e `system`), `Role` (com `NoEscalation`, `RoleNotInUse` na
   exclusão e identity `[:key, :realm]`) e `Seeds` (idempotente: `owner` interno e `member` por realm);
+- conta de dono para desenvolvimento (com senha e realm `backoffice`): `Seeds.dev_owner/2` e um bloco
+  no `priv/repo/seeds.exs`, só em dev, com `dono@exemplo.test` e uma senha aleatória deste projeto.
+  O `hidra.new` e o alias `mix setup` rodam o seed (o `mix ash.setup` sozinho não roda), então dá
+  para entrar no admin e no front logo depois; o resultado do `hidra.new` diz onde estão o email e
+  a senha;
 - `test/<app>/access_test.exs`: cobertura do catálogo, escalada (atribuir papel e conceder
-  permissão reservada), revogação no próximo `load_role` e papel em uso. Contas entram por
+  permissão reservada), revogação no próximo `load_role`, papel em uso e o `dev_owner`. Contas entram por
   `Ash.Seed`, sem `authorize?: false` (guia Test Resources);
 - `MeuApp.Scope` (`Ash.Scope.ToOpts`);
 - contas pelo instalador do AshAuthentication (só roda se o `User` não existe, porque ele não é
