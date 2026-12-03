@@ -388,6 +388,16 @@ defmodule Hidra.Modules.Core do
       fix: "Rode `mix ash.codegen <nome_da_mudanca>` e revise a migração gerada."
     },
     %Rule{
+      id: "check/web",
+      mechanism: "hidra.check: bun run check e bun run lint no web/",
+      origin: "padrão do framework",
+      message: "O front não passou nas verificações.",
+      why:
+        "Erro de tipo ou de lint no front quebra o build ou esconde um bug que o backend não vê.",
+      fix:
+        "Rode `bun run check` e `bun run lint` dentro de `web/` e corrija o que aparecer em `detail` (`bun run format` resolve a formatação)."
+    },
+    %Rule{
       id: "check/test",
       mechanism: "hidra.check: mix test",
       origin: "padrão do framework",

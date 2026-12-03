@@ -4,78 +4,90 @@ Decidido por [ADR 0004](../decisions/0004-front-fala-com-o-backend-so-pelo-servi
 
 ## Base
 
-SvelteKit em TypeScript estrito ([abaixo](#typescript)), Tailwind com typography e forms, shadcn-svelte, Paraglide (pt-br, en),
-ESLint, Prettier, Vitest, Playwright, `svelte-adapter-bun`, gerenciador de pacotes bun. A
-`sv create` roda com a versão fixada no framework, e o template do Hidra é aplicado por cima pelos
-add-ons do `@hidra/sv` ([09](09-geradores.md#add-ons-do-sv)). A troca do hey-api pelo
-`ash_typescript` foi testado e é a escolha do [ADR 0024](../decisions/0024-cliente-typescript-ash-typescript-por-evidencia.md) ([10](10-modulos.md#cliente-typescript-hey-api-ou-ashtypescript)).
+`mix hidra.gen.web` (rodado em `api/`) cria o `web/` ao lado do `api/`
+([ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md), modo `bff`, base `tailwind`):
 
-## Estrutura gerada
+1. `sv create` na versão fixada no gerador (`sv@1.7.1`): TypeScript, Tailwind com typography e
+   forms, Prettier, ESLint e `adapter-bun`, instalando com o Bun;
+2. os templates do Hidra por cima (`priv/templates/sveltekit/`: `shared/`, o modo e a base
+   visual). O que já existe não é sobrescrito; só o `app.d.ts` e a página de boas-vindas do
+   `sv create`, enquanto intocados, são trocados;
+3. com o módulo `typescript`: `zod`, `phoenix` e `@types/phoenix` em versões fixas, e a saída do
+   `ash_typescript` apontada para `web/src/lib/server/ash/` (fora do Prettier e do ESLint).
+
+Sem pacotes npm próprios por ora ([plano](../plans/front.md)). Tradução, `shadcn`/`daisyui`, o
+modo `public` e o admin em Svelte vêm nas próximas partes.
+
+## Estrutura gerada (modo `bff`)
 
 ```
-web/                                 dentro do monorepo, ao lado de api/
-├── hidra.config.ts                 openapi: '../api/priv/openapi.json'; URL do backend por ambiente
-├── openapi-ts.config.ts            hey-api com os plugins de SDK, tipos e zod
-├── src/hooks.server.ts             sessão + cliente da API por requisição
-├── src/lib/server/api/             SDK gerado (não editar; regenerado por `bun run api:gen`)
-├── src/lib/server/session.ts       leitura do cookie e GET /api/session
-├── src/lib/auth/can.ts             can(session, permission)
-├── src/lib/primitives/             único lugar onde $effect é permitido
-├── src/routes/(auth)/login/        página e form action de login
+web/                                     dentro do monorepo, ao lado de api/
+├── src/env.ts                           API_URL (defineEnvVars), lido em $app/env/private
+├── src/app.d.ts                         App.Locals: token e session
+├── src/hooks.server.ts                  cookie → GET /api/session a cada requisição
+├── src/lib/session.ts                   tipo Session (o que /api/session devolve)
+├── src/lib/auth/can.ts                  can(session, permission): só decide o que aparece
+├── src/lib/server/auth.ts               signIn, fetchSession, signOut contra a API
+├── src/lib/server/rpc.ts                rpc(locals): token e URL por requisição para o ash_typescript
+├── src/lib/server/ash/                  gerado pelo `mix ash_typescript.codegen` (não editar)
+├── src/routes/login/                    página e form action de login (cookie httpOnly)
+├── src/routes/logout/                   form action: DELETE /api/session (revoga) e apaga o cookie
 ├── src/routes/(app)/+layout.server.ts   guarda: sem sessão → /login
-├── src/routes/(app)/+layout.svelte      shell da área segura (sidebar, usuário, sair)
-└── src/routes/(app)/admin/         só com --admin api (template de 08-admin.md)
+├── src/routes/(app)/+layout.svelte      shell da área segura (conta, perfil, sair)
+└── src/routes/(app)/+page.svelte        painel inicial (conta, perfil, permissões)
 ```
 
 ## TypeScript
 
-O front é TypeScript, não JavaScript:
-
-- `sv create` roda com `--types ts`; `tsconfig.json` com `strict: true`, `noUncheckedIndexedAccess`
-  e `noImplicitOverride`;
-- todo arquivo em `src/` é `.ts` ou `.svelte` com `<script lang="ts">`;
-- configuração em `.ts` onde a ferramenta aceita (`vite.config.ts`, `eslint.config.ts`,
-  `hidra.config.ts`, `openapi-ts.config.ts`, `playwright.config.ts`). A exceção é o
-  `svelte.config.js`, enquanto o SvelteKit da versão fixada não ler `.ts`; ela fica listada no
-  `@hidra/eslint-plugin` e em mais nenhum lugar;
-- `bun run check` (`svelte-check`) faz parte do `hidra.check`, sem erros nem avisos;
-- os pacotes `@hidra/sveltekit` e `@hidra/eslint-plugin` são escritos em TypeScript e publicam os tipos.
+- `sv create --types ts` com `strict`; todo arquivo em `src/` é `.ts` ou `.svelte` com
+  `<script lang="ts">`;
+- imports internos pelo `#lib/...` do `package.json` (o padrão do SvelteKit da versão fixada);
+- `bun run check` (`svelte-check`) e `bun run lint` (Prettier e ESLint com tipos) fazem parte do
+  `hidra.check` (etapa `web`, regra `check/web`), sem erros nem avisos.
 
 ## Fluxo de uma requisição
 
-1. `hooks.server.ts` lê o cookie de sessão (httpOnly, só o servidor vê o token).
-2. Cria um cliente hey-api **para esta requisição** com `baseUrl` e o bearer token, e guarda em `locals.api`.
-3. Chama `GET /api/session` e guarda o resultado em `locals.session`: usuário, realm, `permissions`,
-   módulos e, com tenancy ligada, o tenant ativo. O front nunca envia o tenant: o backend o tira do ator. A sessão é relida a cada requisição, então uma permissão revogada vale no próximo clique.
-4. `+layout.server.ts` do grupo `(app)` redireciona para `/login` se não houver sessão.
-5. `+page.server.ts` chama `locals.api` e devolve só o que a página precisa.
+1. `hooks.server.ts` lê o cookie `hidra_token` (httpOnly, só o servidor vê o token).
+2. Chama `GET /api/session` e guarda o token e a sessão em `locals`: conta, realm, papel,
+   `permissions` efetivas, tenant e unidade. O front nunca envia o tenant: o backend o tira do
+   ator. A sessão é relida a cada requisição, então uma permissão ou um token revogado vale no
+   próximo clique (o cookie inválido é apagado).
+3. `+layout.server.ts` do grupo `(app)` redireciona para `/login` se não houver sessão.
+4. `+page.server.ts` chama as funções do `ash_typescript` com `...rpc(locals)` e devolve só o que a
+   página precisa.
 
-O cliente por requisição não é detalhe: um cliente global com o token configurado faria uma
-requisição usar o token de outro usuário.
+`rpc(locals)` monta as opções **por requisição**: um cliente global com o token configurado faria
+uma requisição usar o token de outro usuário.
 
 ## Validação
 
-O plugin `zod` do hey-api gera os schemas, e o cliente valida as respostas com eles. Resposta
-fora do contrato falha no servidor do front com um erro claro, em vez de chegar à tela como `undefined`.
+O `ash_typescript` gera os schemas zod (`ash_zod.ts`) junto das funções; a action valida no
+backend do mesmo jeito.
 
 ## Padrões de página
 
 ```ts
-// src/routes/(app)/users/+page.server.ts
-export const load = async ({ locals }) => {
-  const { data } = await locals.api.listUsers({ query: { page: { limit: 20 } } });
-  return { users: data };
+// src/routes/(app)/posts/+page.server.ts
+import { listPosts } from '#lib/server/ash/ash_rpc.js';
+import { rpc } from '#lib/server/rpc.js';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ locals }) => {
+	const result = await listPosts({ fields: ['id', 'title'], ...rpc(locals) });
+	return { posts: result.success ? result.data : [] };
 };
 ```
 
 ```svelte
-<!-- src/routes/(app)/users/+page.svelte -->
+<!-- src/routes/(app)/posts/+page.svelte -->
 <script lang="ts">
-  import { can } from '$lib/auth/can';
-  let { data } = $props();
+	import { can } from '#lib/auth/can.js';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 </script>
 
-{#if can(data.session, 'users_manage')}
+{#if can(data.session, 'posts_manage')}
   <!-- ações de edição -->
 {/if}
 ```

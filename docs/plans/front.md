@@ -25,6 +25,9 @@ Detalhes abaixo, só para quem vai executar o plano.
    cima (sem pacotes npm próprios por ora): `hooks.server.ts` com o cookie e o RPC por requisição,
    `/login`, `/logout`, grupo `(app)` com guarda e shell, o `ash_typescript` gerando em
    `web/src/lib/server/`. O `hidra.check` roda `svelte-check` e o lint do `web/`.
+   Feita (2026-12-02): `mix hidra.gen.web` ([04](../spec/04-front-sveltekit.md)), `DELETE /api/session`
+   (logout com revogação) e a etapa `web` do `hidra.check`; validada num projeto real no navegador
+   (redireciona sem sessão, erro de senha, painel com permissões, logout revogando o token).
 3. **Modo `public`:** `adapter-static`, token no cliente (com o ponto de troca do armazenamento),
    RPC com Bearer do cliente, socket com reconexão e o guarda no cliente.
 4. **Base visual `--ui`:** `shadcn`, `daisyui` (com o arquivo de tema) e `tailwind` para as telas

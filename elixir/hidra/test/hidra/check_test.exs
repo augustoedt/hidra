@@ -42,6 +42,27 @@ defmodule Hidra.CheckTest do
     assert_received {:mix, ["test"], [{"MIX_ENV", "test"}]}
   end
 
+  test "com web/, a etapa web roda check e lint e traz o achado", %{tmp_dir: tmp_dir} do
+    root = project(tmp_dir)
+    web = Path.join(tmp_dir, "web")
+    File.mkdir_p!(web)
+    File.write!(Path.join(web, "package.json"), "{}")
+    me = self()
+
+    web_runner = fn args, cd ->
+      send(me, {:bun, args, cd})
+      if args == ["run", "lint"], do: {"eslint: 1 problem", 1}, else: {"", 0}
+    end
+
+    result = Check.run(root: root, runner: runner(%{}), web_runner: web_runner)
+
+    assert result.status == "failed"
+    assert [%{rule: "check/web", detail: detail}] = result.findings
+    assert detail =~ "eslint"
+    assert_received {:bun, ["run", "check"], ^web}
+    assert_received {:bun, ["run", "lint"], ^web}
+  end
+
   test "com router do AshJsonApi, a etapa openapi roda e traz o achado", %{tmp_dir: tmp_dir} do
     root = project(tmp_dir)
 

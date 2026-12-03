@@ -119,21 +119,23 @@ if Code.ensure_loaded?(Igniter) do
         |> send_resp(status, JSON.encode!(body))
       end
       """)
-      |> create_new(Module.concat(web, SessionController), session_controller(web))
+      |> create_new(Module.concat(web, SessionController), session_controller(web, app))
       |> wire_api_auth(api_auth, app)
       |> wire_session(web)
       |> api_auth_test(ctx, web, app)
       |> session_test(ctx, web, app)
     end
 
-    defp session_controller(web) do
+    defp session_controller(web, app) do
       """
       @moduledoc \"\"\"
       `GET /api/session`: a conta logada pelo token (ADR 0025), com papel, permissões efetivas e
-      tenant, para o front decidir o que mostrar. Sem conta, 401.
+      tenant, para o front decidir o que mostrar. Sem conta, 401. `DELETE /api/session`: logout,
+      revoga o token (ele deixa de valer no HTTP e no socket).
       \"\"\"
       use #{inspect(web)}, :controller
 
+      alias AshAuthentication.Plug.Helpers
       alias Hidra.Account.Session
 
       def show(conn, _params) do
@@ -142,19 +144,33 @@ if Code.ensure_loaded?(Igniter) do
           user -> json(conn, Session.payload(user))
         end
       end
+
+      def delete(conn, _params) do
+        conn
+        |> Helpers.revoke_bearer_tokens(#{inspect(app)})
+        |> send_resp(204, "")
+      end
       """
     end
 
     defp wire_session(igniter, web) do
       case Phoenix.list_routers(igniter) do
         {igniter, [router]} ->
-          if module_source(igniter, router) =~ "SessionController",
+          source = module_source(igniter, router)
+
+          # Cada rota entra só se faltar: projeto de antes do logout ganha só o `delete`.
+          routes =
+            [
+              {~r/get\(?\s*"\/session"/, ~s|get "/session", SessionController, :show|},
+              {~r/delete\(?\s*"\/session"/, ~s|delete "/session", SessionController, :delete|}
+            ]
+            |> Enum.reject(fn {present, _route} -> source =~ present end)
+            |> Enum.map_join(fn {_present, route} -> route <> "\n" end)
+
+          if routes == "",
             do: igniter,
             else:
-              Phoenix.add_scope(
-                igniter,
-                "/api",
-                "pipe_through [:api]\nget \"/session\", SessionController, :show\n",
+              Phoenix.add_scope(igniter, "/api", "pipe_through [:api]\n" <> routes,
                 router: router,
                 arg2: web
               )
@@ -207,6 +223,14 @@ if Code.ensure_loaded?(Igniter) do
               assert session["user"]["email"] == email
               assert session["user"]["realm"] == "backoffice"
               assert is_list(session["permissions"])
+            end
+
+            test "logout revoga o token: depois dele, 401" do
+              {_email, token} = token()
+              authed = fn -> put_req_header(build_conn(), "authorization", "Bearer " <> token) end
+
+              assert authed.() |> delete("/api/session") |> response(204)
+              assert %{"error" => _} = authed.() |> get("/api/session") |> json_response(401)
             end
 
             test "sem token, 401", %{conn: conn} do

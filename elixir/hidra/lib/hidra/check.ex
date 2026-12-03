@@ -10,7 +10,7 @@ defmodule Hidra.Check do
   4. `codegen`: `mix ash.codegen --check`, quando o projeto usa Ash
   5. `openapi`: `mix hidra.openapi --check`, quando o projeto tem router do AshJsonApi
   6. `test`: `mix test` (`mix test --stale` com `changed: true`)
-  7. `web`: verificações do front (fase 5 do roadmap; por ora `skipped`)
+  7. `web`: `bun run check` (svelte-check) e `bun run lint` (Prettier e ESLint) no `web/` do monorepo
 
   O resultado tem `status` (`"passed"` ou `"failed"`), a lista de `steps` e a lista de
   `findings` (`Hidra.Finding`).
@@ -56,6 +56,7 @@ defmodule Hidra.Check do
       modules: opts[:modules] || Hidra.Modules.names(),
       root: root,
       runner: opts[:runner] || fn args, env -> mix(args, env, root) end,
+      web_runner: opts[:web_runner] || (&bun/2),
       on_step: opts[:on_step] || fn _ -> :ok end
     }
 
@@ -171,11 +172,33 @@ defmodule Hidra.Check do
   end
 
   defp run_step("web", ctx) do
-    if File.dir?(Path.join(ctx.root, "../web")) or File.dir?(Path.join(ctx.root, "web")) do
-      {:skipped, "as verificações do front entram na fase 5"}
-    else
-      {:skipped, "o monorepo não tem web/"}
+    case Enum.find([Path.join(ctx.root, "../web"), Path.join(ctx.root, "web")], &web_app?/1) do
+      nil -> {:skipped, "o monorepo não tem web/ com package.json"}
+      web -> web_check(ctx, Path.expand(web))
     end
+  end
+
+  defp web_app?(dir), do: File.regular?(Path.join(dir, "package.json"))
+
+  defp web_check(ctx, web) do
+    findings =
+      for script <- ["check", "lint"],
+          {out, status} = ctx.web_runner.(["run", script], web),
+          status != 0 do
+        Finding.from_rule("check/web",
+          file: "web/",
+          message: "`bun run #{script}` falhou.",
+          detail: Parse.tail(out)
+        )
+      end
+
+    if findings == [], do: :ok, else: {:error, findings}
+  end
+
+  defp bun(args, cd) do
+    if System.find_executable("bun"),
+      do: System.cmd("bun", args, cd: cd, stderr_to_stdout: true),
+      else: {"o front precisa do Bun (https://bun.sh) para as verificações", 1}
   end
 
   defp openapi_check(ctx) do

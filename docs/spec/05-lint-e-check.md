@@ -142,7 +142,7 @@ Estado em 2026-11-26 (fase 2, `Hidra.Check`):
 - roda de `api/` (ou de qualquer projeto Mix). Rodar da raiz do monorepo depende do archive
   `hidra_new`, da fase 4;
 - cada etapa que falha vira achados com regra própria (`check/format`, `check/compile`,
-  `check/credo`, `check/credo-config`, `check/boundary-config`, `check/codegen`, `check/test`,
+  `check/credo`, `check/credo-config`, `check/boundary-config`, `check/codegen`, `check/test`, `check/web`,
   `api/contract-versioned`, `check/openapi-config`), todas com
   texto no `hidra.explain`;
 - `docs/no-silent-disable` roda antes do Credo, lendo os comentários pelo parser do Elixir,
