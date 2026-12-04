@@ -41,8 +41,9 @@ ponta (token → permissão) num projeto completo.
 ## Próximo passo
 
 1. Fase 5: front gerado ([plano](../plans/front.md), [ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md)):
-   modos `bff` e `public` e base visual `--ui`. Partes 1 (`GET /api/session` e CORS) e 2 (`mix hidra.gen.web`, modo `bff`) feitas, mais a
-   conta de dono de dev no seed ([02](../spec/02-rbac.md)); próxima, a parte 3 (modo `public`).
+   modos `bff` e `public` e base visual `--ui`. Feitas: parte 1 (`GET /api/session` e CORS), 2
+   (`mix hidra.gen.web`, modo `bff`) e 3 (`--mode public`), mais a conta de dono de dev no seed
+   ([02](../spec/02-rbac.md)). Próxima, a parte 4 (`--ui daisyui|shadcn`).
 2. Módulos de integração (5b) depois da fase 5.
 
 ## Questões em aberto

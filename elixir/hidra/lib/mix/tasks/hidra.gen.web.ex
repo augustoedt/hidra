@@ -5,14 +5,27 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
   Cria o front SvelteKit do monorepo (fase 5, ADR 0025), rodando dentro de `api/`:
 
       mix hidra.gen.web                       # ../web, modo bff, base tailwind
+      mix hidra.gen.web --mode public         # app estático (SPA, Capacitor), token no cliente
       mix hidra.gen.web --mode bff --ui tailwind --title "Meu App"
 
+  Modos:
+
+    * `bff` (padrão): o servidor do SvelteKit fala com a API; o token fica num cookie httpOnly e
+      o navegador nunca o vê (`adapter-bun`, `hooks.server.ts`, `/logout` como form action).
+    * `public`: app estático (`adapter-static` com fallback) que fala direto com a API; o token fica
+      no cliente, com um ponto único de troca do armazenamento (`useTokenStore`). Com o módulo
+      typescript, também o socket com reconexão. A origem do dev (`http://localhost:5173`) entra
+      no `cors_origins` do `config/dev.exs`; a de produção é declarada à mão.
+
+  Passos:
+
   1. Sem `web/`, cria pelo `sv create` na versão fixada (TypeScript, Tailwind com typography e
-     forms, Prettier, ESLint, adaptador bun no `bff`), instalando com o Bun.
+     forms, Prettier, ESLint e o adaptador do modo), instalando com o Bun.
   2. Escreve os arquivos do Hidra por cima, sem sobrescrever o que já existe: sessão e login pela
-     API, `hooks.server.ts`, `/login`, `/logout` (revoga o token) e a área segura `(app)`.
+     API, `/login`, logout (revoga o token) e a área segura `(app)` com shell e painel.
   3. Com o módulo typescript, acrescenta `zod`, `phoenix` e `@types/phoenix` em versões fixas e
-     aponta a saída do `ash_typescript` para `web/src/lib/server/ash/` (só o servidor importa).
+     aponta a saída do `ash_typescript` para o front: `src/lib/server/ash/` no `bff` (só o
+     servidor importa) e `src/lib/ash/` no `public`.
   4. Formata com o Prettier do próprio front.
 
   Precisa do Bun. Rodar de novo não muda os arquivos que já existem.
@@ -21,12 +34,13 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
   use Mix.Task
 
   @sv "1.7.1"
-  @modes ~w(bff)
+  @modes ~w(bff public)
   @uis ~w(tailwind)
   @ts_deps ["zod@3.23.8", "phoenix@1.7.14"]
   @ts_dev_deps ["@types/phoenix@1.6.6"]
   @default_rpc_output "priv/typescript/ash_rpc.ts"
-  @generated "src/lib/server/ash"
+  @generated %{"bff" => "src/lib/server/ash", "public" => "src/lib/ash"}
+  @dev_origin "http://localhost:5173"
 
   @impl Mix.Task
   def run(argv) do
@@ -56,17 +70,22 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
 
   defp generate(path, mode, ui, title) do
     unless File.dir?(path), do: create(path, mode)
-    remove_defaults(path)
+    remove_defaults(path, mode)
+    typescript? = typescript?()
+
+    dirs =
+      ["shared", mode, "ui/#{ui}/shared", "ui/#{ui}/#{mode}"] ++
+        if(typescript? and mode == "public", do: ["public-typescript"], else: [])
 
     written =
-      for dir <- ["shared", mode, "ui/#{ui}"], reduce: [] do
+      for dir <- dirs, reduce: [] do
         acc -> acc ++ copy(Path.join(templates(), dir), path, title: title)
       end
 
-    ignore_generated(path)
+    ignore_generated(path, @generated[mode])
     tailwind_source(path)
-    typescript? = typescript?()
-    if typescript?, do: typescript(path)
+    if mode == "public", do: public(path)
+    if typescript?, do: typescript(path, mode)
     bun!(["run", "format"], path)
 
     Mix.shell().info(
@@ -129,37 +148,38 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
   # Arquivos do `sv create` que o Hidra substitui, só enquanto estão intocados: a página de
   # boas-vindas ocupa a rota "/" (a da área segura) e o `app.d.ts` vazio não tipa `locals`.
   @defaults %{
-    "src/routes/+page.svelte" => "svelte.dev/docs/kit",
-    "src/app.d.ts" => "// interface Locals {}"
+    "src/routes/+page.svelte" => {"svelte.dev/docs/kit", ~w(bff public)},
+    "src/app.d.ts" => {"// interface Locals {}", ~w(bff)}
   }
 
-  defp remove_defaults(path) do
-    for {file, marker} <- @defaults,
+  defp remove_defaults(path, mode) do
+    for {file, {marker, modes}} <- @defaults,
+        mode in modes,
         file = Path.join(path, file),
         File.regular?(file) and File.read!(file) =~ marker,
         do: File.rm!(file)
   end
 
   # O TypeScript gerado pelo ash_typescript fica versionado, mas fora do Prettier e do ESLint.
-  defp ignore_generated(path) do
+  defp ignore_generated(path, generated) do
     prettier = Path.join(path, ".prettierignore")
 
-    if File.regular?(prettier) and not (File.read!(prettier) =~ @generated),
+    if File.regular?(prettier) and not (File.read!(prettier) =~ generated),
       do:
         File.write!(
           prettier,
-          File.read!(prettier) <> "\n# Gerado pelo ash_typescript\n/#{@generated}/\n"
+          File.read!(prettier) <> "\n# Gerado pelo ash_typescript\n/#{generated}/\n"
         )
 
     eslint = Path.join(path, "eslint.config.js")
 
-    if File.regular?(eslint) and not (File.read!(eslint) =~ @generated) do
+    if File.regular?(eslint) and not (File.read!(eslint) =~ generated) do
       File.write!(
         eslint,
         String.replace(
           File.read!(eslint),
           "includeIgnoreFile(gitignorePath),",
-          "includeIgnoreFile(gitignorePath),\n\t{ ignores: ['#{@generated}/'] },",
+          "includeIgnoreFile(gitignorePath),\n\t{ ignores: ['#{generated}/'] },",
           global: false
         )
       )
@@ -188,19 +208,48 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
     File.regular?("mix.exs") and File.read!("mix.exs") =~ ":ash_typescript"
   end
 
-  defp typescript(path) do
+  # Modo public: o app é estático (fallback para as rotas do cliente) e a origem do dev entra no
+  # CORS do backend, que só libera as origens declaradas.
+  defp public(path) do
+    vite = Path.join(path, "vite.config.ts")
+
+    if File.regular?(vite) and File.read!(vite) =~ "adapter: adapter()" do
+      File.write!(
+        vite,
+        String.replace(
+          File.read!(vite),
+          "adapter: adapter()",
+          "adapter: adapter({ fallback: 'index.html' })"
+        )
+      )
+    end
+
+    dev = "config/dev.exs"
+
+    if File.regular?(dev) and not (File.read!(dev) =~ "cors_origins") do
+      File.write!(
+        dev,
+        File.read!(dev) <>
+          "\n# Origem do front em modo public no dev (mix hidra.gen.web --mode public).\n" <>
+          "config :hidra, cors_origins: [#{inspect(@dev_origin)}]\n"
+      )
+    end
+  end
+
+  defp typescript(path, mode) do
     package = File.read!(Path.join(path, "package.json"))
     unless package =~ ~s("zod"), do: bun!(["add" | @ts_deps], path)
     unless package =~ ~s("@types/phoenix"), do: bun!(["add", "-d" | @ts_dev_deps], path)
-    rpc_output(path)
+    rpc_output(path, @generated[mode])
   end
 
-  # O TypeScript do ash_typescript vai para `web/src/lib/server/ash/`: só o servidor importa (ADR 0004).
-  defp rpc_output(path) do
+  # O TypeScript do ash_typescript vai para dentro do front: no `bff`, em `src/lib/server/ash/`
+  # (só o servidor importa, ADR 0004); no `public`, em `src/lib/ash/`.
+  defp rpc_output(path, generated) do
     config = "config/config.exs"
 
     target =
-      Path.relative_to(Path.join(path, "src/lib/server/ash/ash_rpc.ts"), File.cwd!(), force: true)
+      Path.relative_to(Path.join([path, generated, "ash_rpc.ts"]), File.cwd!(), force: true)
 
     if File.regular?(config) and File.read!(config) =~ @default_rpc_output do
       File.write!(config, String.replace(File.read!(config), @default_rpc_output, target))

@@ -37,6 +37,23 @@ defmodule Mix.Tasks.Hidra.Gen.WebTest do
     assert File.read!(Path.join(web, "src/routes/layout.css")) =~ "@source '../';"
   end
 
+  test "modo public: token no cliente, sem servidor, adapter com fallback", %{web: web} do
+    File.write!(Path.join(web, "vite.config.ts"), "adapter: adapter()\n")
+    Web.run(["--path", web, "--mode", "public", "--title", "Meu Teste"])
+
+    for file <- ~w[src/env.ts src/lib/config.ts src/lib/auth/token.ts src/lib/auth/api.ts
+                   src/lib/rpc.ts src/routes/+layout.ts src/routes/(app)/+layout.ts
+                   src/routes/login/+page.ts src/routes/(app)/+page.svelte],
+        do: assert(File.regular?(Path.join(web, file)), file)
+
+    refute File.exists?(Path.join(web, "src/hooks.server.ts"))
+    refute File.exists?(Path.join(web, "src/lib/server"))
+    refute File.exists?(Path.join(web, "src/routes/logout"))
+    assert File.read!(Path.join(web, "src/app.d.ts")) =~ "interface Locals {}"
+    assert File.read!(Path.join(web, "vite.config.ts")) =~ "fallback: 'index.html'"
+    assert File.read!(Path.join(web, "src/routes/login/+page.svelte")) =~ "setToken(token)"
+  end
+
   test "rodar de novo não sobrescreve o que o projeto mudou", %{web: web} do
     Web.run(["--path", web])
     page = Path.join(web, "src/routes/(app)/+page.svelte")
@@ -47,8 +64,8 @@ defmodule Mix.Tasks.Hidra.Gen.WebTest do
   end
 
   test "modo e base que ainda não existem falham com a lista", %{web: web} do
-    assert_raise Mix.Error, ~r/Modos: bff/, fn ->
-      Web.run(["--path", web, "--mode", "public"])
+    assert_raise Mix.Error, ~r/Modos: bff, public/, fn ->
+      Web.run(["--path", web, "--mode", "outro"])
     end
 
     assert_raise Mix.Error, ~r/Bases: tailwind/, fn ->

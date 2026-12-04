@@ -1,0 +1,80 @@
+<script lang="ts">
+	import { goto, invalidate } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { signIn } from '#lib/auth/api.js';
+	import { setToken } from '#lib/auth/token.js';
+
+	let email = $state('');
+	let password = $state('');
+	let error = $state<string | null>(null);
+	let submitting = $state(false);
+
+	async function submit(event: SubmitEvent) {
+		event.preventDefault();
+		submitting = true;
+		error = null;
+
+		const token = await signIn(email, password).catch(() => null);
+
+		if (token) {
+			await setToken(token);
+			await invalidate('hidra:session');
+			await goto(resolve('/(app)'));
+		} else {
+			error = 'Email ou senha inválidos.';
+		}
+
+		submitting = false;
+	}
+</script>
+
+<svelte:head>
+	<title>Entrar · <%= @title %></title>
+</svelte:head>
+
+<main class="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+	<div class="w-full max-w-sm">
+		<p class="mb-6 text-center text-2xl font-semibold tracking-tight text-slate-900"><%= @title %></p>
+
+		<form
+			onsubmit={submit}
+			class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+		>
+			<h1 class="text-lg font-medium text-slate-900">Entrar</h1>
+
+			{#if error}
+				<p role="alert" class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+			{/if}
+
+			<label class="flex flex-col gap-1 text-sm font-medium text-slate-700">
+				Email
+				<input
+					bind:value={email}
+					type="email"
+					autocomplete="email"
+					required
+					class="rounded-md border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500"
+				/>
+			</label>
+
+			<label class="flex flex-col gap-1 text-sm font-medium text-slate-700">
+				Senha
+				<input
+					bind:value={password}
+					type="password"
+					autocomplete="current-password"
+					required
+					class="rounded-md border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500"
+				/>
+			</label>
+
+			<button
+				type="submit"
+				disabled={submitting}
+				class="mt-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-60"
+			>
+				{submitting ? 'Entrando…' : 'Entrar'}
+			</button>
+		</form>
+	</div>
+</main>

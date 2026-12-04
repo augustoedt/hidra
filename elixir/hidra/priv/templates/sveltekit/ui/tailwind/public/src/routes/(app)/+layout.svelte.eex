@@ -1,0 +1,45 @@
+<script lang="ts">
+	import { goto, invalidate } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { signOut } from '#lib/auth/api.js';
+	import { clearToken, getToken } from '#lib/auth/token.js';
+	import type { LayoutProps } from './$types';
+
+	let { data, children }: LayoutProps = $props();
+
+	/** Logout: revoga o token no backend e apaga no cliente (o socket se desconecta). */
+	async function logout() {
+		const token = await getToken();
+		if (token) await signOut(token).catch(() => undefined);
+		await clearToken();
+		await invalidate('hidra:session');
+		await goto(resolve('/login'));
+	}
+</script>
+
+<div class="min-h-screen bg-slate-50">
+	<header class="border-b border-slate-200 bg-white">
+		<div class="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
+			<a href={resolve('/(app)')} class="font-semibold tracking-tight text-slate-900"><%= @title %></a>
+
+			<div class="flex items-center gap-4 text-sm">
+				<div class="text-right leading-tight">
+					<p class="font-medium text-slate-900">{data.session.user.email}</p>
+					<p class="text-slate-500">{data.session.role?.name ?? 'Sem perfil de acesso'}</p>
+				</div>
+
+				<button
+					type="button"
+					onclick={logout}
+					class="rounded-md border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-100"
+				>
+					Sair
+				</button>
+			</div>
+		</div>
+	</header>
+
+	<main class="mx-auto max-w-5xl px-4 py-8">
+		{@render children()}
+	</main>
+</div>

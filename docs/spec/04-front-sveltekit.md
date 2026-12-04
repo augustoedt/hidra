@@ -5,18 +5,20 @@ Decidido por [ADR 0004](../decisions/0004-front-fala-com-o-backend-so-pelo-servi
 ## Base
 
 `mix hidra.gen.web` (rodado em `api/`) cria o `web/` ao lado do `api/`
-([ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md), modo `bff`, base `tailwind`):
+([ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md), `--mode bff|public`, base `tailwind`):
 
 1. `sv create` na versão fixada no gerador (`sv@1.7.1`): TypeScript, Tailwind com typography e
-   forms, Prettier, ESLint e `adapter-bun`, instalando com o Bun;
-2. os templates do Hidra por cima (`priv/templates/sveltekit/`: `shared/`, o modo e a base
-   visual). O que já existe não é sobrescrito; só o `app.d.ts` e a página de boas-vindas do
-   `sv create`, enquanto intocados, são trocados;
+   forms, Prettier, ESLint e o adaptador do modo (`adapter-bun` no `bff`, `adapter-static` com
+   `fallback: 'index.html'` no `public`), instalando com o Bun;
+2. os templates do Hidra por cima (`priv/templates/sveltekit/`: `shared/`, o modo, e a base visual
+   em `ui/<base>/shared` e `ui/<base>/<modo>`). O que já existe não é sobrescrito; só a página de
+   boas-vindas e, no `bff`, o `app.d.ts` do `sv create`, enquanto intocados, são trocados;
 3. com o módulo `typescript`: `zod`, `phoenix` e `@types/phoenix` em versões fixas, e a saída do
-   `ash_typescript` apontada para `web/src/lib/server/ash/` (fora do Prettier e do ESLint).
+   `ash_typescript` apontada para o front (fora do Prettier e do ESLint): `src/lib/server/ash/` no
+   `bff`, `src/lib/ash/` no `public`.
 
-Sem pacotes npm próprios por ora ([plano](../plans/front.md)). Tradução, `shadcn`/`daisyui`, o
-modo `public` e o admin em Svelte vêm nas próximas partes.
+Sem pacotes npm próprios por ora ([plano](../plans/front.md)). Tradução, `shadcn`/`daisyui` e o
+admin em Svelte vêm nas próximas partes.
 
 ## Estrutura gerada (modo `bff`)
 
@@ -36,6 +38,39 @@ web/                                     dentro do monorepo, ao lado de api/
 ├── src/routes/(app)/+layout.svelte      shell da área segura (conta, perfil, sair)
 └── src/routes/(app)/+page.svelte        painel inicial (conta, perfil, permissões)
 ```
+
+## Modo `public`
+
+App estático (SPA, Capacitor, front em outro domínio) que fala direto com a API. Usa o
+`GET /api/session` e o CORS da [03](03-api.md#sessão-e-cors); o gerador põe a origem do dev
+(`http://localhost:5173`) no `cors_origins` do `config/dev.exs`, e a de produção é declarada à mão.
+
+```
+web/
+├── src/env.ts                     API_URL público e estático (embutido no build)
+├── src/lib/config.ts              apiUrl e socketUrl (ws:// ou wss://)
+├── src/lib/auth/token.ts          get/set/clearToken, useTokenStore (troca do armazenamento), onTokenCleared
+├── src/lib/auth/api.ts            signIn, fetchSession, signOut
+├── src/lib/rpc.ts                 await rpc(): Bearer do cliente e URL da API para o ash_typescript
+├── src/lib/socket.ts              só com typescript: connectSocket, rpcChannel, desconecta no logout
+├── src/lib/ash/                   gerado pelo `mix ash_typescript.codegen` (não editar)
+├── src/routes/+layout.ts          ssr = false; lê a sessão (depends 'hidra:session')
+├── src/routes/(app)/+layout.ts    guarda no cliente: sem sessão → /login
+└── src/routes/login/              login no cliente: guarda o token e invalida a sessão
+```
+
+- **Token:** fica no cliente, no `localStorage` por padrão. Um app Capacitor chama
+  `useTokenStore({get, set, clear})` com o armazenamento seguro antes do primeiro uso; o resto
+  do código não muda. O guarda no cliente só decide a navegação: quem autoriza é a API.
+- **Sessão:** lida ao abrir o app e a cada `invalidate('hidra:session')` (login e logout). Token
+  que deixou de valer é apagado e a área segura volta ao login.
+- **Logout:** `DELETE /api/session` (revoga), apaga o token e o socket se desconecta
+  (`onTokenCleared`).
+- **Socket:** `/socket` com o token nos `params`; o phoenix.js reconecta com espera crescente.
+  As funções `...Channel` do ash_typescript recebem `channel: await rpcChannel()`. Em produção,
+  a origem do front também entra no `check_origin` do endpoint (o `/socket` não passa pelo CORS).
+- **Build:** `API_URL=https://api.exemplo.com bun run build` gera `build/` estático com a URL
+  embutida.
 
 ## TypeScript
 

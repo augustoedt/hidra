@@ -30,6 +30,9 @@ Detalhes abaixo, só para quem vai executar o plano.
    (redireciona sem sessão, erro de senha, painel com permissões, logout revogando o token).
 3. **Modo `public`:** `adapter-static`, token no cliente (com o ponto de troca do armazenamento),
    RPC com Bearer do cliente, socket com reconexão e o guarda no cliente.
+   Feita (2026-12-03): `mix hidra.gen.web --mode public` ([04](../spec/04-front-sveltekit.md#modo-public));
+   validada num projeto real no navegador (guarda, login de outra origem pelo CORS, painel, post
+   criado por HTTP e listado pelo canal do socket, logout revogando o token) e no build estático.
 4. **Base visual `--ui`:** `shadcn`, `daisyui` (com o arquivo de tema) e `tailwind` para as telas
    geradas.
 5. **Prova:** cenários com Docker para `bff` e `public`, com login, sessão e, no `public`, uma
