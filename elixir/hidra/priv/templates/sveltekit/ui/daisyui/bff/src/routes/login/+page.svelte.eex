@@ -1,0 +1,57 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import type { PageProps } from './$types';
+
+	let { form }: PageProps = $props();
+	let submitting = $state(false);
+</script>
+
+<svelte:head>
+	<title>Entrar · <%= @title %></title>
+</svelte:head>
+
+<main class="flex min-h-screen items-center justify-center bg-base-200 px-4">
+	<div class="w-full max-w-sm">
+		<p class="mb-6 text-center text-2xl font-semibold"><%= @title %></p>
+
+		<div class="card border border-base-300 bg-base-100 shadow-sm">
+			<form
+				method="POST"
+				class="card-body gap-4"
+				use:enhance={() => {
+					submitting = true;
+					return async ({ update }) => {
+						await update();
+						submitting = false;
+					};
+				}}
+			>
+				<h1 class="card-title">Entrar</h1>
+
+				{#if form?.error}
+					<div role="alert" class="alert alert-error alert-soft">{form?.error}</div>
+				{/if}
+
+			<label class="flex flex-col gap-1">
+				<span class="text-sm font-medium">Email</span>
+				<input name="email" value={form?.email ?? ''} type="email" autocomplete="email" required class="input w-full" />
+			</label>
+
+			<label class="flex flex-col gap-1">
+				<span class="text-sm font-medium">Senha</span>
+				<input
+					name="password"
+					type="password"
+					autocomplete="current-password"
+					required
+					class="input w-full"
+				/>
+			</label>
+
+				<button type="submit" disabled={submitting} class="btn mt-2 btn-primary">
+					{submitting ? 'Entrando…' : 'Entrar'}
+				</button>
+			</form>
+		</div>
+	</div>
+</main>

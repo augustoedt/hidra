@@ -1,0 +1,11 @@
+@import 'tailwindcss';
+@source '../';
+@plugin '@tailwindcss/typography';
+/* Só o tema do app (theme.css): os temas prontos do daisyUI, inclusive o escuro automático, ficam
+   desligados. Para modo escuro, acrescente um segundo tema em theme.css com prefersdark: true. */
+@plugin 'daisyui' {
+	themes: false;
+}
+
+/* Tema do app: cores e raios em theme.css (https://daisyui.com/docs/themes/). */
+@import './theme.css';

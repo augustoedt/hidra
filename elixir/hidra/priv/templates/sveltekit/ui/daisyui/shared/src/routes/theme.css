@@ -1,0 +1,34 @@
+@plugin 'daisyui/theme' {
+	name: 'hidra';
+	default: true;
+	prefersdark: false;
+	color-scheme: light;
+	--color-base-100: oklch(100% 0 0);
+	--color-base-200: oklch(98% 0.003 247);
+	--color-base-300: oklch(93% 0.01 256);
+	--color-base-content: oklch(21% 0.034 264);
+	--color-primary: oklch(51% 0.23 277);
+	--color-primary-content: oklch(96% 0.02 272);
+	--color-secondary: oklch(55% 0.046 257);
+	--color-secondary-content: oklch(98% 0.003 247);
+	--color-accent: oklch(60% 0.118 184);
+	--color-accent-content: oklch(98% 0.014 180);
+	--color-neutral: oklch(27% 0.033 256);
+	--color-neutral-content: oklch(98% 0.003 247);
+	--color-info: oklch(62% 0.214 259);
+	--color-info-content: oklch(97% 0.014 254);
+	--color-success: oklch(62% 0.194 149);
+	--color-success-content: oklch(98% 0.018 155);
+	--color-warning: oklch(76% 0.188 70);
+	--color-warning-content: oklch(28% 0.066 53);
+	--color-error: oklch(57% 0.245 27);
+	--color-error-content: oklch(97% 0.013 17);
+	--radius-selector: 1rem;
+	--radius-field: 0.5rem;
+	--radius-box: 0.75rem;
+	--size-selector: 0.25rem;
+	--size-field: 0.25rem;
+	--border: 1px;
+	--depth: 0;
+	--noise: 0;
+}

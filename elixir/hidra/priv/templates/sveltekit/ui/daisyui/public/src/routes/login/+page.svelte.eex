@@ -1,0 +1,69 @@
+<script lang="ts">
+	import { goto, invalidate } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { signIn } from '#lib/auth/api.js';
+	import { setToken } from '#lib/auth/token.js';
+
+	let email = $state('');
+	let password = $state('');
+	let error = $state<string | null>(null);
+	let submitting = $state(false);
+
+	async function submit(event: SubmitEvent) {
+		event.preventDefault();
+		submitting = true;
+		error = null;
+
+		const token = await signIn(email, password).catch(() => null);
+
+		if (token) {
+			await setToken(token);
+			await invalidate('hidra:session');
+			await goto(resolve('/(app)'));
+		} else {
+			error = 'Email ou senha inválidos.';
+		}
+
+		submitting = false;
+	}
+</script>
+
+<svelte:head>
+	<title>Entrar · <%= @title %></title>
+</svelte:head>
+
+<main class="flex min-h-screen items-center justify-center bg-base-200 px-4">
+	<div class="w-full max-w-sm">
+		<p class="mb-6 text-center text-2xl font-semibold"><%= @title %></p>
+
+		<div class="card border border-base-300 bg-base-100 shadow-sm">
+			<form onsubmit={submit} class="card-body gap-4">
+				<h1 class="card-title">Entrar</h1>
+
+				{#if error}
+					<div role="alert" class="alert alert-error alert-soft">{error}</div>
+				{/if}
+
+			<label class="flex flex-col gap-1">
+				<span class="text-sm font-medium">Email</span>
+				<input bind:value={email} type="email" autocomplete="email" required class="input w-full" />
+			</label>
+
+			<label class="flex flex-col gap-1">
+				<span class="text-sm font-medium">Senha</span>
+				<input
+					bind:value={password}
+					type="password"
+					autocomplete="current-password"
+					required
+					class="input w-full"
+				/>
+			</label>
+
+				<button type="submit" disabled={submitting} class="btn mt-2 btn-primary">
+					{submitting ? 'Entrando…' : 'Entrar'}
+				</button>
+			</form>
+		</div>
+	</div>
+</main>

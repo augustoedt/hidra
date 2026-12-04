@@ -35,6 +35,9 @@ Detalhes abaixo, só para quem vai executar o plano.
    criado por HTTP e listado pelo canal do socket, logout revogando o token) e no build estático.
 4. **Base visual `--ui`:** `shadcn`, `daisyui` (com o arquivo de tema) e `tailwind` para as telas
    geradas.
+   Feita (2026-12-04): [04](../spec/04-front-sveltekit.md#base-visual---ui); as seis combinações
+   (modo × base) geradas num projeto real passam em `check`, `lint` e `build`, e as telas do
+   `daisyui` e do `shadcn` foram conferidas no navegador.
 5. **Prova:** cenários com Docker para `bff` e `public`, com login, sessão e, no `public`, uma
    action pelo canal.
 

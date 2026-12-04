@@ -42,8 +42,9 @@ ponta (token → permissão) num projeto completo.
 
 1. Fase 5: front gerado ([plano](../plans/front.md), [ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md)):
    modos `bff` e `public` e base visual `--ui`. Feitas: parte 1 (`GET /api/session` e CORS), 2
-   (`mix hidra.gen.web`, modo `bff`) e 3 (`--mode public`), mais a conta de dono de dev no seed
-   ([02](../spec/02-rbac.md)). Próxima, a parte 4 (`--ui daisyui|shadcn`).
+   (`mix hidra.gen.web`, modo `bff`), 3 (`--mode public`) e 4 (`--ui tailwind|daisyui|shadcn`),
+   mais a conta de dono de dev no seed ([02](../spec/02-rbac.md)). Próxima, a parte 5 (prova com
+   Docker dos dois modos).
 2. Módulos de integração (5b) depois da fase 5.
 
 ## Questões em aberto
@@ -57,6 +58,11 @@ ponta (token → permissão) num projeto completo.
 
 ## Armadilhas conhecidas
 
+- `adapter-bun` só faz o build com `bun --bun vite build`; o gerador troca o script `build` no `bff`.
+- daisyUI 5 liga os temas prontos, e o escuro ganha do tema do app num sistema em modo escuro: o
+  `layout.css` gerado usa `themes: false`.
+- `shadcn-svelte init` (1.8) pergunta no terminal mesmo com `--preset`, e entrada por pipe não
+  responde: o gerador escreve o que o `init` escreveria e só roda o `add --yes`.
 - `mix ash.setup` não roda o `priv/repo/seeds.exs` (só o alias `mix setup` roda); o `hidra.new` roda
   o seed numa etapa própria.
 - SvelteKit 3 (do `sv@1.7.1`): env por `src/env.ts` + `$app/env/private`, `Handle` em

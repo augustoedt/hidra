@@ -1,0 +1,83 @@
+<script lang="ts">
+	import { goto, invalidate } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { signIn } from '#lib/auth/api.js';
+	import { setToken } from '#lib/auth/token.js';
+	import * as Alert from '#lib/components/ui/alert/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import * as Field from '#lib/components/ui/field/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+
+	let email = $state('');
+	let password = $state('');
+	let error = $state<string | null>(null);
+	let submitting = $state(false);
+
+	async function submit(event: SubmitEvent) {
+		event.preventDefault();
+		submitting = true;
+		error = null;
+
+		const token = await signIn(email, password).catch(() => null);
+
+		if (token) {
+			await setToken(token);
+			await invalidate('hidra:session');
+			await goto(resolve('/(app)'));
+		} else {
+			error = 'Email ou senha inválidos.';
+		}
+
+		submitting = false;
+	}
+</script>
+
+<svelte:head>
+	<title>Entrar · <%= @title %></title>
+</svelte:head>
+
+<main class="flex min-h-screen items-center justify-center bg-muted px-4">
+	<div class="flex w-full max-w-sm flex-col gap-6">
+		<p class="text-center text-2xl font-semibold tracking-tight"><%= @title %></p>
+
+		<Card.Root>
+			<Card.Header>
+				<Card.Title>Entrar</Card.Title>
+				<Card.Description>Use o email e a senha da sua conta.</Card.Description>
+			</Card.Header>
+
+			<Card.Content>
+				<form onsubmit={submit}>
+					<Field.Group>
+						{#if error}
+							<Alert.Root variant="destructive">
+								<Alert.Description>{error}</Alert.Description>
+							</Alert.Root>
+						{/if}
+
+						<Field.Field>
+							<Field.Label for="email">Email</Field.Label>
+							<Input id="email" bind:value={email} type="email" autocomplete="email" required />
+						</Field.Field>
+
+						<Field.Field>
+							<Field.Label for="password">Senha</Field.Label>
+							<Input
+								id="password"
+								bind:value={password}
+								type="password"
+								autocomplete="current-password"
+								required
+							/>
+						</Field.Field>
+
+						<Button type="submit" disabled={submitting}>
+							{submitting ? 'Entrando…' : 'Entrar'}
+						</Button>
+					</Field.Group>
+				</form>
+			</Card.Content>
+		</Card.Root>
+	</div>
+</main>

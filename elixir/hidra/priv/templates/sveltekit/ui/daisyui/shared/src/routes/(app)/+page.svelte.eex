@@ -1,0 +1,45 @@
+<script lang="ts">
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+	const session = $derived(data.session);
+</script>
+
+<svelte:head>
+	<title>Painel · <%= @title %></title>
+</svelte:head>
+
+<h1 class="text-2xl font-semibold">Painel</h1>
+<p class="mt-1 text-base-content/70">Olá, {session.user.email}.</p>
+
+<div class="mt-6 grid gap-4 sm:grid-cols-3">
+	<section class="card border border-base-300 bg-base-100">
+		<div class="card-body">
+			<h2 class="text-sm text-base-content/60">Conta</h2>
+			<p class="font-medium">{session.user.email}</p>
+			<p class="text-sm text-base-content/60">Aplicação: {session.user.realm}</p>
+		</div>
+	</section>
+
+	<section class="card border border-base-300 bg-base-100">
+		<div class="card-body">
+			<h2 class="text-sm text-base-content/60">Perfil de acesso</h2>
+			<p class="font-medium">{session.role?.name ?? 'Sem perfil de acesso'}</p>
+		</div>
+	</section>
+
+	<section class="card border border-base-300 bg-base-100">
+		<div class="card-body">
+			<h2 class="text-sm text-base-content/60">Permissões</h2>
+			{#if session.permissions.length > 0}
+				<ul class="flex flex-wrap gap-1.5">
+					{#each session.permissions as permission (permission)}
+						<li class="badge badge-soft badge-primary">{permission}</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="text-sm text-base-content/60">Nenhuma.</p>
+			{/if}
+		</div>
+	</section>
+</div>

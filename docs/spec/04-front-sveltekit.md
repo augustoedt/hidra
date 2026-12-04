@@ -5,7 +5,7 @@ Decidido por [ADR 0004](../decisions/0004-front-fala-com-o-backend-so-pelo-servi
 ## Base
 
 `mix hidra.gen.web` (rodado em `api/`) cria o `web/` ao lado do `api/`
-([ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md), `--mode bff|public`, base `tailwind`):
+([ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md), `--mode bff|public`, `--ui tailwind|daisyui|shadcn`):
 
 1. `sv create` na versão fixada no gerador (`sv@1.7.1`): TypeScript, Tailwind com typography e
    forms, Prettier, ESLint e o adaptador do modo (`adapter-bun` no `bff`, `adapter-static` com
@@ -17,8 +17,25 @@ Decidido por [ADR 0004](../decisions/0004-front-fala-com-o-backend-so-pelo-servi
    `ash_typescript` apontada para o front (fora do Prettier e do ESLint): `src/lib/server/ash/` no
    `bff`, `src/lib/ash/` no `public`.
 
-Sem pacotes npm próprios por ora ([plano](../plans/front.md)). Tradução, `shadcn`/`daisyui` e o
-admin em Svelte vêm nas próximas partes.
+No `bff`, o script `build` vira `bun --bun vite build` (o `adapter-bun` só faz o build rodando no
+Bun). Sem pacotes npm próprios por ora ([plano](../plans/front.md)). Tradução e o admin em Svelte
+vêm depois.
+
+## Base visual (`--ui`)
+
+Uma ou outra, todas sobre o Tailwind; a lógica das telas (login, shell, painel) é a mesma, muda a
+marcação. Cada base traz o próprio `src/routes/layout.css` (o do `sv create`, intocado, é trocado).
+
+| Base | O que entra | Onde trocar o visual |
+|---|---|---|
+| `tailwind` (padrão) | classes do Tailwind, `@tailwindcss/forms` | nas próprias telas |
+| `daisyui` | `daisyui@5.8.1`; temas prontos desligados (`themes: false`) | `src/routes/theme.css` (cores, raios; um segundo tema com `prefersdark` dá o modo escuro) |
+| `shadcn` | `shadcn-svelte@1.8.1` e dependências fixas; `components.json`; tema do preset padrão no `layout.css`; `alert badge button card field input label separator` pelo `shadcn-svelte add` | `shadcn-svelte init --preset <código>` ou as variáveis do `layout.css` |
+
+No `daisyui` e no `shadcn` o `@tailwindcss/forms` sai (reestiliza os inputs deles). Os componentes
+do shadcn ficam em `src/lib/components/ui/`, fora do ESLint (código de terceiro, atualizado por
+`shadcn-svelte update`). O gerador não usa o `shadcn-svelte init`, que pergunta no terminal: escreve
+o que ele escreveria e roda o `add --yes`, que não pergunta.
 
 ## Estrutura gerada (modo `bff`)
 

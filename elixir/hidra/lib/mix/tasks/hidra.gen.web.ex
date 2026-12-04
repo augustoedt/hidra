@@ -6,7 +6,8 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
 
       mix hidra.gen.web                       # ../web, modo bff, base tailwind
       mix hidra.gen.web --mode public         # app estático (SPA, Capacitor), token no cliente
-      mix hidra.gen.web --mode bff --ui tailwind --title "Meu App"
+      mix hidra.gen.web --ui daisyui          # base visual: tailwind (padrão), daisyui ou shadcn
+      mix hidra.gen.web --mode bff --ui shadcn --title "Meu App"
 
   Modos:
 
@@ -16,6 +17,15 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
       no cliente, com um ponto único de troca do armazenamento (`useTokenStore`). Com o módulo
       typescript, também o socket com reconexão. A origem do dev (`http://localhost:5173`) entra
       no `cors_origins` do `config/dev.exs`; a de produção é declarada à mão.
+
+  Bases visuais (`--ui`), uma ou outra, todas sobre o Tailwind:
+
+    * `tailwind` (padrão): classes do Tailwind direto, com `@tailwindcss/forms`.
+    * `daisyui`: componentes por classe (`btn`, `card`, `input`) e o tema do app em
+      `src/routes/theme.css` (cores, raios), para trocar sem mexer nas telas.
+    * `shadcn`: componentes shadcn-svelte copiados para `src/lib/components/ui/` pelo
+      `shadcn-svelte add` (fora do ESLint, como código de terceiro), com o `components.json` e o
+      tema do preset padrão no `layout.css`. Outro preset: `shadcn-svelte init --preset <código>`.
 
   Passos:
 
@@ -35,7 +45,13 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
 
   @sv "1.7.1"
   @modes ~w(bff public)
-  @uis ~w(tailwind)
+  @uis ~w(tailwind daisyui shadcn)
+  @daisyui "daisyui@5.8.1"
+  @shadcn "shadcn-svelte@1.8.1"
+  @shadcn_deps ~w(shadcn-svelte@1.8.1 bits-ui@2.21.0 @internationalized/date@3.12.4
+                  tailwind-variants@3.3.1 tw-animate-css@1.4.0 cn@0.5.2 @lucide/svelte@1.76.0
+                  @fontsource-variable/inter@5.3.0)
+  @shadcn_components ~w(alert badge button card field input label separator)
   @ts_deps ["zod@3.23.8", "phoenix@1.7.14"]
   @ts_dev_deps ["@types/phoenix@1.6.6"]
   @default_rpc_output "priv/typescript/ash_rpc.ts"
@@ -71,6 +87,7 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
   defp generate(path, mode, ui, title) do
     unless File.dir?(path), do: create(path, mode)
     remove_defaults(path, mode)
+    if mode == "bff", do: bun_build(path)
     typescript? = typescript?()
 
     dirs =
@@ -84,6 +101,7 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
 
     ignore_generated(path, @generated[mode])
     tailwind_source(path)
+    ui(path, ui)
     if mode == "public", do: public(path)
     if typescript?, do: typescript(path, mode)
     bun!(["run", "format"], path)
@@ -147,18 +165,28 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
 
   # Arquivos do `sv create` que o Hidra substitui, só enquanto estão intocados: a página de
   # boas-vindas ocupa a rota "/" (a da área segura) e o `app.d.ts` vazio não tipa `locals`.
-  @defaults %{
-    "src/routes/+page.svelte" => {"svelte.dev/docs/kit", ~w(bff public)},
-    "src/app.d.ts" => {"// interface Locals {}", ~w(bff)}
-  }
+  @defaults [
+    {"src/routes/+page.svelte", {:contains, "svelte.dev/docs/kit"}},
+    {"src/app.d.ts", {:contains, "// interface Locals {}"}, ~w(bff)},
+    {"src/routes/layout.css",
+     {:equals,
+      "@import 'tailwindcss';\n@plugin '@tailwindcss/forms';\n@plugin '@tailwindcss/typography';"}}
+  ]
 
   defp remove_defaults(path, mode) do
-    for {file, {marker, modes}} <- @defaults,
+    for default <- @defaults,
+        {file, test, modes} = with_modes(default),
         mode in modes,
         file = Path.join(path, file),
-        File.regular?(file) and File.read!(file) =~ marker,
+        File.regular?(file) and untouched?(File.read!(file), test),
         do: File.rm!(file)
   end
+
+  defp with_modes({file, test}), do: {file, test, @modes}
+  defp with_modes(default), do: default
+
+  defp untouched?(content, {:contains, marker}), do: content =~ marker
+  defp untouched?(content, {:equals, original}), do: String.trim(content) == original
 
   # O TypeScript gerado pelo ash_typescript fica versionado, mas fora do Prettier e do ESLint.
   defp ignore_generated(path, generated) do
@@ -171,6 +199,10 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
           File.read!(prettier) <> "\n# Gerado pelo ash_typescript\n/#{generated}/\n"
         )
 
+    ignore_eslint(path, generated)
+  end
+
+  defp ignore_eslint(path, generated) do
     eslint = Path.join(path, "eslint.config.js")
 
     if File.regular?(eslint) and not (File.read!(eslint) =~ generated) do
@@ -202,6 +234,51 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
         )
       )
     end
+  end
+
+  # O `adapter-bun` só faz o build rodando no Bun (`bun --bun`); com `vite build` puro ele falha.
+  defp bun_build(path) do
+    package = Path.join(path, "package.json")
+
+    if File.regular?(package) and File.read!(package) =~ ~s("build": "vite build") do
+      File.write!(
+        package,
+        String.replace(
+          File.read!(package),
+          ~s("build": "vite build"),
+          ~s("build": "bun --bun vite build")
+        )
+      )
+    end
+  end
+
+  defp ui(_path, "tailwind"), do: :ok
+
+  defp ui(path, "daisyui") do
+    package = File.read!(Path.join(path, "package.json"))
+    unless package =~ ~s("daisyui"), do: bun!(["add", "-d", @daisyui], path)
+    without_forms(path)
+  end
+
+  defp ui(path, "shadcn") do
+    package = File.read!(Path.join(path, "package.json"))
+    unless package =~ ~s("bits-ui"), do: bun!(["add", "-d" | @shadcn_deps], path)
+    without_forms(path)
+
+    missing =
+      Enum.reject(@shadcn_components, &File.dir?(Path.join(path, "src/lib/components/ui/#{&1}")))
+
+    if missing != [], do: bun!(["x", @shadcn, "add" | missing] ++ ["--yes"], path)
+    ignore_eslint(path, "src/lib/components/ui")
+  end
+
+  # O `@tailwindcss/forms` reestiliza inputs e briga com os do daisyUI e do shadcn.
+  defp without_forms(path) do
+    package = File.read!(Path.join(path, "package.json"))
+    css = Path.join(path, "src/routes/layout.css")
+
+    if package =~ ~s("@tailwindcss/forms") and not (File.read!(css) =~ "@tailwindcss/forms"),
+      do: bun!(["remove", "@tailwindcss/forms"], path)
   end
 
   defp typescript? do

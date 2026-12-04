@@ -1,0 +1,55 @@
+<script lang="ts">
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+	const session = $derived(data.session);
+</script>
+
+<svelte:head>
+	<title>Painel · <%= @title %></title>
+</svelte:head>
+
+<div class="flex flex-col gap-6">
+	<div>
+		<h1 class="text-2xl font-semibold tracking-tight">Painel</h1>
+		<p class="text-muted-foreground">Olá, {session.user.email}.</p>
+	</div>
+
+	<div class="grid gap-4 sm:grid-cols-3">
+		<Card.Root>
+			<Card.Header>
+				<Card.Description>Conta</Card.Description>
+				<Card.Title>{session.user.email}</Card.Title>
+			</Card.Header>
+			<Card.Content class="text-sm text-muted-foreground">
+				Aplicação: {session.user.realm}
+			</Card.Content>
+		</Card.Root>
+
+		<Card.Root>
+			<Card.Header>
+				<Card.Description>Perfil de acesso</Card.Description>
+				<Card.Title>{session.role?.name ?? 'Sem perfil de acesso'}</Card.Title>
+			</Card.Header>
+		</Card.Root>
+
+		<Card.Root>
+			<Card.Header>
+				<Card.Description>Permissões</Card.Description>
+			</Card.Header>
+			<Card.Content>
+				{#if session.permissions.length > 0}
+					<ul class="flex flex-wrap gap-1.5">
+						{#each session.permissions as permission (permission)}
+							<li><Badge variant="secondary">{permission}</Badge></li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="text-sm text-muted-foreground">Nenhuma.</p>
+				{/if}
+			</Card.Content>
+		</Card.Root>
+	</div>
+</div>

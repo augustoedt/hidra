@@ -68,8 +68,8 @@ defmodule Mix.Tasks.Hidra.Gen.WebTest do
       Web.run(["--path", web, "--mode", "outro"])
     end
 
-    assert_raise Mix.Error, ~r/Bases: tailwind/, fn ->
-      Web.run(["--path", web, "--ui", "daisyui"])
+    assert_raise Mix.Error, ~r/Bases: tailwind, daisyui, shadcn/, fn ->
+      Web.run(["--path", web, "--ui", "outra"])
     end
   end
 end
