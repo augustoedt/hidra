@@ -65,5 +65,6 @@ defmodule Hidra.Dsl.Account do
 
   use Spark.Dsl.Extension,
     sections: [@account],
-    transformers: [Hidra.Dsl.Account.Transformers.AddAccount]
+    transformers: [Hidra.Dsl.Account.Transformers.AddAccount],
+    verifiers: [Hidra.Dsl.Account.Verifiers.ActiveOnlySubject]
 end

@@ -36,8 +36,12 @@ defmodule Hidra.Fixtures.Rbac.Role do
     defaults [:read]
 
     create :create do
-      accept [:key, :name, :realm, :permissions, :built_in?]
+      accept [:key, :name, :realm, :permissions]
       validate Hidra.Account.Validations.NoEscalation
+    end
+
+    create :seed do
+      accept [:key, :name, :realm, :permissions, :built_in?]
     end
 
     update :update do
@@ -55,6 +59,7 @@ defmodule Hidra.Fixtures.Rbac.Role do
   permissions do
     realm :backoffice
     action [:read, :create, :update, :destroy], :roles_manage
+    internal [:seed]
   end
 end
 

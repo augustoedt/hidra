@@ -387,6 +387,29 @@ if Code.ensure_loaded?(Igniter) do
       |> Igniter.compose_task("ash.extend", [inspect(ctx.user), "Hidra.Dsl.Account"])
       |> add_account_block(ctx)
       |> add_signup_changes(ctx)
+      |> active_only_subject(ctx)
+    end
+
+    # Conta suspensa não vira usuário (regra `accounts/active-only-subject`): o filtro vai na
+    # action que transforma token e sessão em usuário, com ou sem o rbac.
+    defp active_only_subject(igniter, ctx) do
+      path = ProjectModule.proper_location(igniter, ctx.user)
+
+      Igniter.update_file(igniter, path, fn source ->
+        Rewrite.Source.update(source, :content, &add_active_only/1)
+      end)
+    end
+
+    defp add_active_only(content) do
+      if content =~ "Hidra.Account.Preparations.ActiveOnly",
+        do: content,
+        else:
+          Regex.replace(
+            ~r/(\n(\s*)prepare\(?\s*AshAuthentication\.Preparations\.FilterBySubject\)?\n)/,
+            content,
+            "\\1\\2prepare Hidra.Account.Preparations.ActiveOnly\n",
+            global: false
+          )
     end
 
     # Google (ADR 0017): estratégia, `UserIdentity` (vínculo por iss/sub), `register_with_google`
@@ -425,9 +448,17 @@ if Code.ensure_loaded?(Igniter) do
           user_info = Ash.Changeset.get_argument(changeset, :user_info)
           Ash.Changeset.change_attributes(changeset, Map.take(user_info, ["email"]))
         end
-      end
+      #{google_confirmed(password?)}end
       """)
     end
+
+    # Com senha vem a confirmação de email: conta nova pelo Google nasce confirmada (guia Google do
+    # AshAuthentication). Sem isso, o segundo login pelo Google cai no `prevent_hijacking` da
+    # confirmação. Conta existente ainda não confirmada continua protegida.
+    defp google_confirmed(true),
+      do: "\n  change set_attribute(:confirmed_at, &DateTime.utc_now/0)\n"
+
+    defp google_confirmed(false), do: ""
 
     defp google_secrets(igniter, ctx, secrets) do
       Enum.reduce(

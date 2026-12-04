@@ -18,8 +18,10 @@ defmodule Hidra.Dsl.AccountTest do
     %{member: member, manager: manager, client: client}
   end
 
+  # Papel do sistema (`built_in?`) só pela action `seed`, como o seed gerado.
   defp role!(attrs) do
-    Role |> Ash.Changeset.for_create(:create, attrs, actor: @system) |> Ash.create!()
+    action = if attrs[:built_in?], do: :seed, else: :create
+    Role |> Ash.Changeset.for_create(action, attrs, actor: @system) |> Ash.create!()
   end
 
   defp actor(permissions), do: %{id: Ash.UUID.generate(), role: %{permissions: permissions}}
@@ -209,6 +211,28 @@ defmodule Hidra.Dsl.AccountTest do
                |> Ash.create()
 
       assert Exception.message(error) =~ "permissão reservada não vai para papel editável"
+    end
+
+    test "gestor de papéis não cria papel do sistema: built_in? só pelo seed" do
+      assert {:error, error} =
+               Role
+               |> Ash.Changeset.for_create(
+                 :create,
+                 %{key: :fixo, realm: :backoffice, permissions: [], built_in?: true},
+                 actor: actor([:roles_manage])
+               )
+               |> Ash.create()
+
+      assert Exception.message(error) =~ "built_in?"
+
+      assert {:error, %Ash.Error.Forbidden{}} =
+               Role
+               |> Ash.Changeset.for_create(
+                 :seed,
+                 %{key: :fixo, realm: :backoffice, built_in?: true},
+                 actor: actor([:roles_manage])
+               )
+               |> Ash.create()
     end
 
     test "quem edita não concede permissão que não tem", %{member: member} do

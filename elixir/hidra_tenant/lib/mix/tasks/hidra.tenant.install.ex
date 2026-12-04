@@ -260,7 +260,19 @@ if Code.ensure_loaded?(Igniter) do
               "--yes"
             ])
       end)
+      |> unit_identity(unit)
       |> unit_on_account(unit)
+    end
+
+    # A chave composta `(unit_id, tenant_id)` dos resources com unidade precisa de um índice único
+    # em exatamente essas colunas: identity em `[:id]` num resource multitenant já inclui o tenant.
+    defp unit_identity(igniter, unit) do
+      ResourceIgniter.add_new_identity(
+        igniter,
+        unit,
+        :unique_id_in_tenant,
+        "identity :unique_id_in_tenant, [:id]"
+      )
     end
 
     # A conta pode ficar presa a uma unidade (sem unidade, alcança o tenant todo).

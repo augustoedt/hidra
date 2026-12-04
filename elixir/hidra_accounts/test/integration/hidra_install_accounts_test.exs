@@ -24,6 +24,14 @@ defmodule Hidra.Integration.HidraInstallAccountsTest do
   user = Ash.load!(user, [:profile], actor: Hidra.Actor.system())
   IO.puts("PERFIL=#{match?(%Ash.Union{type: :product}, user.profile)}")
   IO.puts("PAPEL=#{Ash.Resource.Info.relationship(User, :role) != nil}")
+
+  # Sem o rbac, a suspensão vale no caminho do token e da sessão (`get_by_subject`).
+  {:ok, signed} = AshAuthentication.Strategy.action(strategy, :sign_in, %{"email" => "ana@x.com", "password" => "senha-forte-123"})
+  {:ok, claims, _} = AshAuthentication.Jwt.verify(signed.__metadata__.token, :demo)
+  ativa = match?({:ok, _}, AshAuthentication.subject_to_user(claims["sub"], User))
+  Ash.Seed.update!(user, %{status: :suspended})
+  suspensa = match?({:ok, _}, AshAuthentication.subject_to_user(claims["sub"], User))
+  IO.puts("TOKEN_ATIVA=#{ativa} TOKEN_SUSPENSA=#{suspensa}")
   """
 
   setup_all do
@@ -95,6 +103,7 @@ defmodule Hidra.Integration.HidraInstallAccountsTest do
     assert out =~ "CADASTRO=product:active"
     assert out =~ "PERFIL=true"
     assert out =~ "PAPEL=false"
+    assert out =~ "TOKEN_ATIVA=true TOKEN_SUSPENSA=false"
   end
 
   @plan ~S"""

@@ -15,6 +15,8 @@ defmodule Hidra.Integration.HidraInstallTest do
   @moduletag timeout: 900_000
 
   @elixir Path.expand("../../..", __DIR__)
+  @ets ~w(user.ex token.ex user_identity.ex backoffice_profile.ex product_profile.ex)
+       |> Enum.map(&"lib/demo/accounts/#{&1}")
   @hidra Path.join(@elixir, "hidra")
   @root Path.expand("../../tmp/integration_install", __DIR__)
 
@@ -38,6 +40,37 @@ defmodule Hidra.Integration.HidraInstallTest do
   IO.puts("LOGIN=#{signed.id == user.id} USERS_READ=#{Hidra.Access.can?(member, :users_read)}")
   {:ok, read} = Ash.read(User, actor: member)
   IO.puts("LEITURA=#{length(read)}")
+  """
+
+  # Login pelo Google com claims simulados (sem OAuth externo): a action gerada `register_with_google`
+  # faz upsert pelo email. Conta que já existe entra ligada, com o perfil e o realm dela (ADR 0017).
+  @google ~S"""
+  alias Demo.Accounts.{BackofficeProfile, ProductProfile, User}
+  :ok = Demo.Access.Seeds.run()
+  system = Hidra.Access.system_actor()
+  google = AshAuthentication.Info.strategy!(User, :google)
+  tokens = %{"access_token" => "t", "token_type" => "Bearer", "expires_in" => 3600}
+
+  login = fn sub, email ->
+    info = %{"sub" => sub, "email" => email, "email_verified" => true}
+    AshAuthentication.Strategy.action(google, :register, %{"user_info" => info, "oauth_tokens" => tokens})
+  end
+
+  count = fn resource, email ->
+    require Ash.Query
+    resource |> Ash.Query.filter(user.email == ^email) |> Ash.count!(actor: system)
+  end
+
+  {status1, _} = login.("g-1", "bia@x.com")
+  {status2, _} = login.("g-1", "bia@x.com")
+  IO.puts("BIA=#{status1}:#{status2} PERFIS=#{count.(ProductProfile, "bia@x.com")}")
+
+  # Conta da equipe, criada por convite e já confirmada.
+  carla = Ash.Seed.seed!(User, %{email: "carla@x.com", realm: :backoffice, confirmed_at: DateTime.utc_now()})
+  Ash.Seed.seed!(BackofficeProfile, %{user_id: carla.id})
+  {status3, user} = login.("g-2", "carla@x.com")
+  realm = if status3 == :ok, do: user.realm, else: :erro
+  IO.puts("CARLA=#{status3}:#{realm} PRODUTO=#{count.(ProductProfile, "carla@x.com")} BACKOFFICE=#{count.(BackofficeProfile, "carla@x.com")}")
   """
 
   setup_all do
@@ -86,7 +119,7 @@ defmodule Hidra.Integration.HidraInstallTest do
 
     for {path, content} <- files, do: write(path, content)
     {_out, 0} = mix(["deps.get"])
-    {out, status} = mix(["hidra.install", "--yes"])
+    {out, status} = mix(["hidra.install", "--auth", "password,google", "--yes"])
     %{install_out: out, install_status: status}
   end
 
@@ -95,7 +128,7 @@ defmodule Hidra.Integration.HidraInstallTest do
     assert status == 0, out
     refute out =~ "[rbac/", out
 
-    for file <- ["lib/demo/accounts/user.ex", "lib/demo/accounts/token.ex"], do: use_ets(file)
+    for file <- @ets, do: use_ets(file)
     {out, 0} = mix(["compile"])
     refute out =~ "[rbac/", out
     refute out =~ "[api/", out
@@ -109,7 +142,7 @@ defmodule Hidra.Integration.HidraInstallTest do
   end
 
   test "os testes de acesso gerados no projeto passam" do
-    for file <- ["lib/demo/accounts/user.ex", "lib/demo/accounts/token.ex"], do: use_ets(file)
+    for file <- @ets, do: use_ets(file)
     assert File.exists?(Path.join(@root, "test/demo/access_test.exs"))
 
     {out, status} =
@@ -127,7 +160,7 @@ defmodule Hidra.Integration.HidraInstallTest do
   end
 
   test "fluxo real: seed, cadastro por senha, login e permissões" do
-    for file <- ["lib/demo/accounts/user.ex", "lib/demo/accounts/token.ex"], do: use_ets(file)
+    for file <- @ets, do: use_ets(file)
     write("flow.exs", @flow)
     {out, 0} = mix(["run", "flow.exs"])
 
@@ -136,6 +169,16 @@ defmodule Hidra.Integration.HidraInstallTest do
     assert out =~ "PAPEL=member PERFIL=true"
     assert out =~ "LOGIN=true USERS_READ=false"
     assert out =~ "LEITURA=0"
+  end
+
+  test "Google: segundo login e conta backoffice existente mantêm um perfil só, do realm da conta" do
+    for file <- @ets, do: use_ets(file)
+    write("google.exs", @google)
+    {out, status} = mix(["run", "google.exs"])
+
+    assert status == 0, out
+    assert out =~ "BIA=ok:ok PERFIS=1", out
+    assert out =~ "CARLA=ok:backoffice PRODUTO=0 BACKOFFICE=1", out
   end
 
   @plan ~S"""

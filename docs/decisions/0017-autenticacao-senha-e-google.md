@@ -33,6 +33,10 @@ Três fatos apareceram ao ler o instalador e as dependências (AshAuthentication
   - **só o realm `product` (antes `client`, [ADR 0019](0019-nomes-de-realms-e-termos-do-admin.md)) aceita auto-cadastro pelo Google**: conta nova nasce `product`, com perfil
     vazio e o papel padrão do realm. Conta interna nunca nasce pelo Google; entra com ele só se já
     existe, criada por convite;
+  - conta nova pelo Google nasce confirmada (`confirmed_at`, guia Google do AshAuthentication),
+    senão o segundo login cai no `prevent_hijacking` da confirmação; conta existente ainda não
+    confirmada continua protegida. O perfil sai do realm da conta gravada e só é criado se ela
+    não tem um (`ManageProfile`): a conta ligada mantém realm e perfil (revisão de 2026-12-04);
   - client ID, secret e redirect URI vêm do ambiente, pelo módulo `Secrets`;
   - `hashed_password` aceita nulo, para contas só com Google.
 - `--auth apple` é recusado com mensagem citando o CVE, até o AshAuthentication aceitar o

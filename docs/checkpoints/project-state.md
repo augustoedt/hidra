@@ -58,6 +58,13 @@ ponta (token → permissão) num projeto completo.
 
 ## Armadilhas conhecidas
 
+- Revisão externa de 2026-12-04 (cinco achados, todos reais e corrigidos): Google recriava o
+  perfil e falhava no segundo login; o LiveView não via a suspensão; sem o rbac a suspensão não
+  valia (agora regra `accounts/active-only-subject` no `get_by_subject`); gestor criava papel
+  `built_in?` (agora só a action `seed`); unidade de outro tenant era aceita (validação e chave
+  composta). Projetos gerados antes precisam de ajuste à mão no `Role` (action `seed`) e nos
+  resources com unidade (validação, `references`, identity no `Unit`); o do `get_by_subject` o
+  verifier aponta.
 - `adapter-bun` só faz o build com `bun --bun vite build`; o gerador troca o script `build` no `bff`.
 - daisyUI 5 liga os temas prontos, e o escuro ganha do tema do app num sistema em modo escuro: o
   `layout.css` gerado usa `themes: false`.

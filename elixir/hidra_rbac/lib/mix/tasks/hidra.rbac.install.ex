@@ -168,8 +168,13 @@ if Code.ensure_loaded?(Igniter) do
         defaults [:read]
 
         create :create do
-          accept [:key, :name, :realm, :permissions, :built_in?]
+          accept [:key, :name, :realm, :permissions]
           validate Hidra.Account.Validations.NoEscalation
+        end
+
+        # Papéis do sistema (`built_in?`): só o seed, com o ator de sistema (action `internal`).
+        create :seed do
+          accept [:key, :name, :realm, :permissions, :built_in?]
         end
 
         update :update do
@@ -189,6 +194,7 @@ if Code.ensure_loaded?(Igniter) do
         # Ver os papéis basta `users_read`: a tela de contas mostra e atribui papéis.
         action :read, :users_read
         action [:read, :create, :update, :destroy], :roles_manage
+        internal [:seed]
       end
       """
     end
@@ -232,7 +238,7 @@ if Code.ensure_loaded?(Igniter) do
 
         for attrs <- roles, attrs.realm in @realms, not exists?(attrs, tenant, actor) do
           #{role}
-          |> Ash.Changeset.for_create(:create, Map.put(attrs, :built_in?, true),
+          |> Ash.Changeset.for_create(:seed, Map.put(attrs, :built_in?, true),
             actor: actor,
             tenant: tenant
           )

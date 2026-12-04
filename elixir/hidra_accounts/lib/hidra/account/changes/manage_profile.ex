@@ -16,9 +16,15 @@ defmodule Hidra.Account.Changes.ManageProfile do
   login do AshAuthentication não chega à criação aninhada: quem se cadastra ainda não tem papel.
   Só chega aqui quem pôde criar o usuário, e o perfil aceita só os campos da action `create` dele.
   Com o módulo tenant, o perfil é criado no tenant da conta (`tenant_id`).
+
+  Login pelo Google é um `create` com upsert pelo email: quando a conta já existe, a action devolve a
+  conta gravada, com o realm dela (uma conta `backoffice` continua `backoffice`). Por isso o perfil
+  sai do realm da conta devolvida, e só é criado quando ela ainda não tem um.
   """
 
   use Ash.Resource.Change
+
+  require Ash.Query
 
   alias Ash.Changeset
   alias Hidra.Dsl.Account.Info
@@ -36,12 +42,24 @@ defmodule Hidra.Account.Changes.ManageProfile do
         Changeset.add_error(changeset, field: :realm, message: "realm sem perfil declarado")
 
       true ->
-        resource = profile_resource(changeset.resource, realm)
-
         Changeset.after_action(changeset, fn _changeset, user ->
-          create_profile(user, resource, profile)
+          ensure_profile(user, profile)
         end)
     end
+  end
+
+  defp ensure_profile(user, params) do
+    resource = profile_resource(user.__struct__, user.realm)
+
+    if profile_exists?(resource, user),
+      do: {:ok, user},
+      else: create_profile(user, resource, params)
+  end
+
+  defp profile_exists?(resource, user) do
+    resource
+    |> Ash.Query.filter(user_id == ^user.id)
+    |> Ash.exists?(actor: Hidra.Actor.system(), tenant: Map.get(user, :tenant_id))
   end
 
   defp create_profile(user, resource, params) do

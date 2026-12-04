@@ -117,7 +117,7 @@ a validação de realm e a change de papel padrão na criação. A partir dos pe
 | `MeuApp.Scope` | Struct gerado com `current_user` (papel carregado) e, com tenancy, `current_tenant`; implementa `Ash.Scope.ToOpts`. A web chama as code interfaces com `scope:` ([ADR 0014](../decisions/0014-ash-scope-no-lugar-de-helper-proprio.md)). |
 | `Hidra.Access.Plug` | Chama `load_role` em toda requisição HTTP (browser e API) e deixa o scope em `current_scope`. Conta suspensa fica sem usuário. `Hidra.Access.Plug.RequirePermission` devolve 403 com a permissão que faltou, para rotas que não passam por uma action. |
 | Ator de sistema | `Hidra.Access.system_actor/0`, com a permissão reservada `:system`. Seed, carga do papel da sessão e jobs rodam com ele, porque nada no projeto usa `authorize?: false`; o `authorize :always` em todo domain foi revisto porque o próprio Ash usa esse flag internamente ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)). |
-| `on_mount {:load_role, Scope}` | `Hidra.Access.LiveAuth`: carrega no mount e recarrega a cada `handle_event`, atualizando `current_scope`. A revogação vale no próximo evento. |
+| `on_mount {:load_role, Scope}` | `Hidra.Access.LiveAuth`: carrega no mount e relê a conta (status e papel, `Session.reload_active/1`) a cada `handle_event`, atualizando `current_scope`. A revogação e a suspensão valem no próximo evento; conta suspensa com a tela aberta interrompe a tela e vai para `/`. |
 | Bypass da permissão reservada | Primeira policy de cada resource do bloco `permissions`, gerada pelo transformer, cobrindo as permissões reservadas `internal_owner` e `system` ([ADR 0016](../decisions/0016-authorize-always-e-ator-de-sistema.md)): `bypass {Hidra.Access.Checks.Can, permission: :internal_owner}`. O super usuário é quem tem a permissão reservada, nunca quem tem um papel com certo nome. É a forma que o guia "Authorize Access to Resources" recomenda para super usuários (bypass no domain). |
 | `on_mount {:require_permission, p}` | Protege um live_session pela permissão, nunca pelo tipo de conta. |
 | `Validations.NoEscalation` | Ninguém concede, a um papel, uma permissão que não tem. Permissões reservadas não vão para papéis editáveis. |
@@ -147,7 +147,9 @@ que chama o `hidra.accounts.install` e o `hidra.rbac.install` (`--realms backoff
   e o `.credo.exs` com o plugin do Hidra;
 - domain `Access` com `Hidra.Domain`: `Permission` (com `users_read`, `users_manage`, `roles_manage`
   e as reservadas `internal_owner` e `system`), `Role` (com `NoEscalation`, `RoleNotInUse` na
-  exclusão e identity `[:key, :realm]`) e `Seeds` (idempotente: `owner` interno e `member` por realm);
+  exclusão e identity `[:key, :realm]`; `built_in?` só pela action `seed`, `internal`: o gestor de
+  papéis não cria papel do sistema) e `Seeds` (idempotente: `owner` interno e `member` por realm,
+  pela action `seed`);
 - conta de dono para desenvolvimento (com senha e realm `backoffice`): `Seeds.dev_owner/2` e um bloco
   no `priv/repo/seeds.exs`, só em dev, com `dono@exemplo.test` e uma senha aleatória deste projeto.
   O `hidra.new` e o alias `mix setup` rodam o seed (o `mix ash.setup` sozinho não roda), então dá

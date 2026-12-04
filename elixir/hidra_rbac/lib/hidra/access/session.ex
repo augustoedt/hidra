@@ -16,4 +16,19 @@ defmodule Hidra.Access.Session do
       _ -> nil
     end
   end
+
+  @doc """
+  Relê a conta gravada (status e papel numa leitura, com o ator de sistema): o usuário guardado no
+  socket do LiveView envelhece, e a suspensão precisa valer no próximo evento como a troca de papel.
+  `nil` se a conta sumiu ou está suspensa.
+  """
+  @spec reload_active(term()) :: struct() | nil
+  def reload_active(nil), do: nil
+
+  def reload_active(%resource{id: id}) do
+    case Ash.get(resource, id, load: [:role], actor: Hidra.Access.system_actor()) do
+      {:ok, user} -> if Map.get(user, :status, :active) == :active, do: user
+      _ -> nil
+    end
+  end
 end

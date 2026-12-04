@@ -61,9 +61,10 @@ entre unidades é policy, dentro do tenant.
 
 | Peça | Comportamento |
 |---|---|
-| `mix hidra.tenant.install --units` | Gera `MeuApp.Platform.Unit` (resource de tenant) e grava `config :hidra, unit_resource:` |
+| `mix hidra.tenant.install --units` | Gera `MeuApp.Platform.Unit` (resource de tenant, com `identity :unique_id_in_tenant, [:id]`, que vira o índice único `(tenant_id, id)`) e grava `config :hidra, unit_resource:` |
 | `mix hidra.gen.resource ... --tenant --unit` | `belongs_to :unit`, `unit_id` aceito no create e duas policies: na criação, `Hidra.Tenancy.Checks.ActorUnit` (o Ash não aceita filtro em create); na leitura, alteração e exclusão, `expr(is_nil(^actor(:unit_id)))` ou `expr(unit_id == ^actor(:unit_id))` |
-| Teste gerado | A conta da unidade A cria só em A e lê só A; a conta sem unidade lê as duas |
+| Unidade do mesmo tenant | `Hidra.Tenancy.Validations.UnitInTenant` recusa `unit_id` de outro tenant ("unidade não pertence a este tenant"); no Postgres, também a chave estrangeira composta (`reference :unit, match_with: [tenant_id: :tenant_id], match_type: :full`) |
+| Teste gerado | A conta da unidade A cria só em A e lê só A; a conta sem unidade lê as duas; unidade de outro tenant é recusada |
 
 O ator precisa ter `unit_id` (a conta, com o módulo accounts; [parte 2](../plans/modularizacao.md)).
 Ator sem o campo conta como "sem unidade".

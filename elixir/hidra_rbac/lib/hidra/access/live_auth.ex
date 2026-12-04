@@ -12,8 +12,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           ...
         end
 
-    `{:load_role, scope}` carrega o papel no mount e o recarrega a cada `handle_event`: a revogação
-    de uma permissão vale no próximo evento. Conta suspensa fica sem usuário.
+    `{:load_role, scope}` carrega o papel no mount e relê a conta (status e papel) a cada
+    `handle_event`: a revogação de uma permissão e a suspensão valem no próximo evento. Conta
+    suspensa no mount fica sem usuário; suspensa com a tela aberta, a tela é interrompida e vai
+    para `/`.
     `{:require_permission, p}` protege a live session pela permissão e redireciona para `/` sem ela;
     `{:require_permission, p, caminho}` redireciona para `caminho` (o admin usa uma página de "sem
     acesso", para não voltar ao login num loop).
@@ -30,7 +32,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         |> Phoenix.LiveView.attach_hook(:hidra_load_role, :handle_event, fn _event,
                                                                             _params,
                                                                             socket ->
-          {:cont, put_user(socket, scope, socket.assigns[:current_user])}
+          refresh(socket, scope)
         end)
 
       {:cont, socket}
@@ -47,9 +49,20 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end
     end
 
-    defp put_user(socket, scope, user) do
-      user = Session.active_user(user)
+    @doc """
+    O que o gancho faz a cada evento: relê a conta. Conta que tinha sessão e foi suspensa (ou
+    sumiu) interrompe a tela e vai para `/`.
+    """
+    def refresh(socket, scope) do
+      case {socket.assigns[:current_user], Session.reload_active(socket.assigns[:current_user])} do
+        {%{}, nil} -> {:halt, Phoenix.LiveView.redirect(socket, to: "/")}
+        {_before, user} -> {:cont, assign_user(socket, scope, user)}
+      end
+    end
 
+    defp put_user(socket, scope, user), do: assign_user(socket, scope, Session.active_user(user))
+
+    defp assign_user(socket, scope, user) do
       socket
       |> assign(:current_user, user)
       |> assign(

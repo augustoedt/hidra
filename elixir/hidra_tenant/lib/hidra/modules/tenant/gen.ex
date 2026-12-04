@@ -117,6 +117,7 @@ if Code.ensure_loaded?(Igniter) do
             )
             |> accept_unit(ctx)
             |> unit_policies(ctx.resource)
+            |> unit_in_tenant(ctx.resource, unit)
 
           {igniter, ctx |> tenant_ctx(tenant) |> unit_ctx(unit)}
       end
@@ -169,6 +170,33 @@ if Code.ensure_loaded?(Igniter) do
       end
     end
 
+    # A unidade precisa ser do mesmo tenant: a validação recusa com mensagem, e no Postgres a chave
+    # estrangeira composta `(unit_id, tenant_id)` recusa também fora do Ash.
+    defp unit_in_tenant(igniter, resource, unit) do
+      source = Gen.source(igniter, resource)
+
+      igniter
+      |> then(fn igniter ->
+        if source =~ "Hidra.Tenancy.Validations.UnitInTenant",
+          do: igniter,
+          else:
+            ResourceIgniter.add_block(igniter, resource, :validations, """
+            validate {Hidra.Tenancy.Validations.UnitInTenant, unit: #{inspect(unit)}},
+              where: [changing(:unit_id)]
+            """)
+      end)
+      |> then(fn igniter ->
+        if source =~ "AshPostgres.DataLayer" and not (source =~ "reference :unit"),
+          do:
+            ResourceIgniter.add_block(igniter, resource, :postgres, """
+            references do
+              reference :unit, match_with: [tenant_id: :tenant_id], match_type: :full
+            end
+            """),
+          else: igniter
+      end)
+    end
+
     defp unit_ctx(ctx, unit) do
       %{
         ctx
@@ -204,6 +232,14 @@ if Code.ensure_loaded?(Igniter) do
             in_own = Map.put(writer(), :unit_id, own)
             assert {:ok, _} = create_in(in_own, own)
             assert {:error, %Ash.Error.Forbidden{}} = create_in(in_own, other)
+          end
+
+          test "unidade de outro tenant é recusada" do
+            outro = Ash.Seed.seed!(#{inspect(ctx.test_tenant)}, %{name: "Cliente B", slug: "b-\#{System.unique_integer([:positive])}"})
+            alheia = Ash.Seed.seed!(#{inspect(unit)}, %{name: "Unidade de B", tenant_id: outro.id})
+
+            assert {:error, %Ash.Error.Invalid{} = error} = create_in(writer(), alheia.id)
+            assert Exception.message(error) =~ "unidade não pertence a este tenant"
           end
 
           test "conta com unidade lê só a própria; sem unidade, todas", %{own: own, other: other} do

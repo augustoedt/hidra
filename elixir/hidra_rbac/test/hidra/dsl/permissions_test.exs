@@ -9,7 +9,7 @@ defmodule Hidra.Dsl.PermissionsTest do
   # ETS privado por processo: cada teste semeia o papel padrão das contas.
   setup do
     Hidra.Fixtures.Rbac.Role
-    |> Ash.Changeset.for_create(:create, %{key: :member, realm: :backoffice, built_in?: true},
+    |> Ash.Changeset.for_create(:seed, %{key: :member, realm: :backoffice, built_in?: true},
       actor: Hidra.Access.system_actor()
     )
     |> Ash.create!()

@@ -19,7 +19,7 @@ defmodule Hidra.Access.PlugTest do
     role =
       Role
       |> Ash.Changeset.for_create(
-        :create,
+        :seed,
         %{key: :member, realm: :backoffice, permissions: [:users_read], built_in?: true},
         actor: @system
       )
@@ -92,6 +92,28 @@ defmodule Hidra.Access.PlugTest do
                %{},
                socket
              )
+  end
+
+  test "LiveView: suspender com a tela aberta interrompe no próximo evento", %{user: user} do
+    {:ok, user} = Hidra.Access.load_role(user)
+    socket = %Phoenix.LiveView.Socket{assigns: %{__changed__: %{}, current_user: user}}
+
+    assert {:cont, socket} = LiveAuth.refresh(socket, Scope)
+    assert socket.assigns.current_user.id == user.id
+
+    Ash.Seed.update!(user, %{status: :suspended})
+
+    assert {:halt, %{redirected: {:redirect, %{to: "/"}}}} = LiveAuth.refresh(socket, Scope)
+  end
+
+  test "LiveView: troca de papel vale no próximo evento", %{user: user} do
+    {:ok, user} = Hidra.Access.load_role(user)
+    socket = %Phoenix.LiveView.Socket{assigns: %{__changed__: %{}, current_user: user}}
+
+    Ash.Seed.update!(user.role, %{permissions: []})
+
+    assert {:cont, socket} = LiveAuth.refresh(socket, Scope)
+    refute Hidra.Access.can?(socket.assigns.current_user, :users_read)
   end
 
   test "permissão reservada vale como todas nos plugs e no on_mount" do
