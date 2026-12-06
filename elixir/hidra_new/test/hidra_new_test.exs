@@ -23,7 +23,7 @@ defmodule HidraNewTest do
       send(test, {:cmd, command, args, opts[:cd]})
 
       if hd(args) == "igniter.new" do
-        api = Path.join(opts[:cd], "api")
+        api = Path.join(opts[:cd], Enum.at(args, 1))
         File.mkdir_p!(Path.join(api, "config"))
         File.write!(Path.join(api, "mix.exs"), @mix_exs)
 
@@ -120,7 +120,7 @@ defmodule HidraNewTest do
     File.mkdir_p!(root)
     File.write!(Path.join(root, "x"), "")
 
-    assert {:error, "raiz do monorepo", message} = HidraNew.run(opts(dir), runner())
+    assert {:error, "raiz do projeto", message} = HidraNew.run(opts(dir), runner())
     assert message =~ "já existe"
   end
 
@@ -147,6 +147,17 @@ defmodule HidraNewTest do
       assert summary.front.mode == "public"
     end
 
+    test "com typescript e sem front, o cliente TypeScript nasce em priv/typescript", %{
+      tmp_dir: dir
+    } do
+      options = opts(dir, front_mode: "none", with: "accounts,api,typescript")
+      assert {:ok, summary} = HidraNew.run(options, runner())
+
+      refute_received {:cmd, "mix", ["hidra.gen.web" | _], _}
+      assert_received {:cmd, "mix", ["ash_typescript.codegen"], _}
+      assert summary.front == nil
+    end
+
     test "modo desconhecido ou front sem api param antes de criar", %{tmp_dir: dir} do
       assert {:error, "módulos", message} =
                HidraNew.run(opts(dir, front_mode: "spa"), runner())
@@ -158,6 +169,61 @@ defmodule HidraNewTest do
 
       assert message =~ "accounts e api (ou typescript)"
       refute File.exists?(Path.join(dir, "meu_app"))
+    end
+  end
+
+  describe "--layout single" do
+    test "o Phoenix na raiz, com AGENTS.md, docs/ e compose junto do mix.exs; sem front por padrão",
+         %{tmp_dir: dir} do
+      root = Path.join(dir, "meu_app")
+      assert {:ok, summary} = HidraNew.run(opts(dir, layout: "single"), runner())
+
+      assert_received {:cmd, "mix", ["igniter.new", "meu_app" | _], ^dir}
+      assert_received {:cmd, "mix", ["hidra.install" | _], ^root}
+      refute_received {:cmd, "mix", ["hidra.gen.web" | _], _}
+
+      for file <- ~w(mix.exs AGENTS.md README.md docs/README.md docker-compose.yml),
+          do: assert(File.exists?(Path.join(root, file)), file)
+
+      refute File.exists?(Path.join(root, "api"))
+      refute File.read!(Path.join(root, "AGENTS.md")) =~ "cd api"
+      assert File.read!(Path.join(root, "AGENTS.md")) =~ "deps/hidra/usage-rules/regras.md"
+      assert summary.layout == "single"
+      assert summary.front == nil
+      assert summary.next == ["cd #{root}", "mix phx.server"]
+    end
+
+    test "o README do Phoenix continua, abaixo do do Hidra", %{tmp_dir: dir} do
+      runner = runner()
+
+      phoenix_readme = fn command, args, opts ->
+        result = runner.(command, args, opts)
+
+        if hd(args) == "igniter.new",
+          do: File.write!(Path.join([opts[:cd], Enum.at(args, 1), "README.md"]), "# Phoenix\n")
+
+        result
+      end
+
+      assert {:ok, _} = HidraNew.run(opts(dir, layout: "single"), phoenix_readme)
+      readme = File.read!(Path.join(dir, "meu_app/README.md"))
+      [hidra, phoenix] = String.split(readme, "\n---\n")
+      assert hidra =~ "Phoenix, Ash e Hidra na raiz"
+      assert phoenix =~ "# Phoenix"
+    end
+
+    test "com front pedido, o web/ nasce dentro do projeto", %{tmp_dir: dir} do
+      root = Path.join(dir, "meu_app")
+      options = opts(dir, layout: "single", front_mode: "bff")
+      assert {:ok, summary} = HidraNew.run(options, runner())
+
+      assert_received {:cmd, "mix", ["hidra.gen.web", "--mode", "bff", "--yes"], ^root}
+      assert summary.front.mode == "bff"
+    end
+
+    test "layout desconhecido para antes de criar", %{tmp_dir: dir} do
+      assert {:error, "módulos", message} = HidraNew.run(opts(dir, layout: "split"), runner())
+      assert message =~ "Layouts: monorepo, single"
     end
   end
 

@@ -4,7 +4,7 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
   @moduledoc """
   Cria o front SvelteKit do monorepo (fase 5, ADR 0025), rodando dentro de `api/`:
 
-      mix hidra.gen.web                       # ../web, modo bff, base shadcn
+      mix hidra.gen.web                       # ../web (monorepo) ou web/ (single), bff, shadcn
       mix hidra.gen.web --mode public         # app estático (SPA, Capacitor), token no cliente
       mix hidra.gen.web --ui daisyui          # base: shadcn (padrão no bff), daisyui ou tailwind (padrão no public)
       mix hidra.gen.web --mode bff --ui shadcn --title "Meu App"
@@ -70,8 +70,13 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
     mode = opts[:mode] || "bff"
     ui = opts[:ui] || Map.get(@default_ui, mode, "tailwind")
     check!(mode, ui)
-    generate(Path.expand(opts[:path] || "../web"), mode, ui, opts[:title] || title())
+    generate(Path.expand(opts[:path] || default_path()), mode, ui, opts[:title] || title())
   end
+
+  # Monorepo: o Phoenix em `api/`, o front ao lado (`../web`). Single (ADR 0026): o front dentro
+  # do projeto (`web/`).
+  defp default_path,
+    do: if(Path.basename(File.cwd!()) == "api", do: "../web", else: "web")
 
   defp check!(mode, ui) do
     cond do

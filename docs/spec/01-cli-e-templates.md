@@ -50,6 +50,7 @@ responder prompts do `sv` e do Igniter.
 | `--admin` | `liveview`, `api` | `liveview` | (Fase 5) Template do admin ([08](08-admin.md)); hoje só `liveview`. |
 | `--front-mode` | `bff`, `public`, `none` | `bff` (com accounts e api/typescript) | Gera o `web/` SvelteKit ([ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md)): `bff` com o token em cookie httpOnly, `public` estático com o token no cliente. Sem accounts e api, o padrão é `none`. |
 | `--ui` | `shadcn`, `daisyui`, `tailwind` | `shadcn` no `bff`, `tailwind` no `public` | Base visual das telas geradas. |
+| `--layout` | `monorepo`, `single` | `monorepo` | `single` põe o Phoenix na raiz, com `AGENTS.md`, `docs/` e `docker-compose.yml` junto do `mix.exs`, e o front pedido em `web/` dentro dele; nele, o padrão do `--front-mode` é `none` ([ADR 0026](../decisions/0026-layout-single-alem-do-monorepo.md)). |
 
 Extensões do ecossistema que não são módulos do Hidra (AshOban, AshStateMachine, AshAi...)
 entram pelo instalador de cada uma (`mix igniter.install ash_oban`); o catálogo e o que o Hidra

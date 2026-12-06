@@ -8,7 +8,8 @@ defmodule Mix.Tasks.Hidra.New do
       mix hidra.new meu_app --realms backoffice,product --auth password,google --db-port 5433
       mix hidra.new meu_app --no-setup            # sem subir o Postgres nem rodar o check
       mix hidra.new loja    --with accounts,rbac,admin,audit
-      mix hidra.new servico --with accounts,api --front-mode none   # só API
+      mix hidra.new servico --with accounts,api --front-mode none   # só API, em api/
+      mix hidra.new servico --layout single --with accounts,api     # só API, Phoenix na raiz
       mix hidra.new app --front-mode public --ui daisyui   # front estático, token no cliente
       mix hidra.new --questions                   # o que perguntar antes, em JSON
 
@@ -38,6 +39,11 @@ defmodule Mix.Tasks.Hidra.New do
   Capacitor) ou `none`. `--ui shadcn|daisyui|tailwind` (padrão: shadcn no `bff`, tailwind no
   `public`).
 
+  `--layout monorepo|single` (ADR 0026): `monorepo` (padrão) põe o Phoenix em `api/`, ao lado do
+  `web/`; `single` põe o Phoenix na raiz do projeto, com `AGENTS.md`, `docs/` e
+  `docker-compose.yml` junto do `mix.exs` e, se pedido, o front em `web/` dentro dele. No
+  `single`, o padrão do `--front-mode` é `none`.
+
   Termina com uma linha JSON: `{"ok":true,"path":...,"steps":[...],"next":[...]}` ou, no erro,
   `{"ok":false,"step":...,"output":...}` e status 1.
   """
@@ -54,6 +60,7 @@ defmodule Mix.Tasks.Hidra.New do
     setup: :boolean,
     front_mode: :string,
     ui: :string,
+    layout: :string,
     questions: :boolean
   ]
 

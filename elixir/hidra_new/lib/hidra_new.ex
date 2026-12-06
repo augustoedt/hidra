@@ -39,7 +39,8 @@ defmodule HidraNew do
           modules: [String.t()],
           setup?: boolean(),
           front: String.t() | nil,
-          ui: String.t() | nil
+          ui: String.t() | nil,
+          layout: String.t()
         }
 
   @typedoc "Executa `cmd` com `args` em `cd`; devolve `{saída, status}`."
@@ -64,17 +65,22 @@ defmodule HidraNew do
       db_port: parsed[:db_port] || 5432,
       modules: parsed[:with] |> split_with() |> resolve(),
       setup?: Keyword.get(parsed, :setup, true),
-      ui: parsed[:ui]
+      ui: parsed[:ui],
+      layout: parsed[:layout] || "monorepo"
     }
-    |> then(&Map.put(&1, :front, front_mode(parsed[:front_mode], &1.modules)))
+    |> then(&Map.put(&1, :front, front_mode(parsed[:front_mode], &1)))
   end
+
+  @layouts ~w(monorepo single)
 
   @front_modes ~w(bff public)
 
   # O front precisa da sessão pela API (`GET /api/session`): accounts com api ou typescript.
-  defp front_mode("none", _modules), do: nil
-  defp front_mode(nil, modules), do: if(front?(modules), do: "bff")
-  defp front_mode(mode, _modules), do: mode
+  # No layout single o caso típico é a API sozinha: front só quando pedido (ADR 0026).
+  defp front_mode("none", _opts), do: nil
+  defp front_mode(nil, %{layout: "single"}), do: nil
+  defp front_mode(nil, opts), do: if(front?(opts.modules), do: "bff")
+  defp front_mode(mode, _opts), do: mode
 
   defp front?(modules),
     do: "accounts" in modules and Enum.any?(~w(api typescript), &(&1 in modules))
@@ -102,6 +108,9 @@ defmodule HidraNew do
         {:error,
          "--with não conhece #{Enum.join(unknown, ", ")}. Módulos: #{Enum.join(@order, ", ")}."}
 
+      opts.layout not in @layouts ->
+        {:error, "--layout #{opts.layout} não existe. Layouts: monorepo, single."}
+
       opts.front not in [nil | @front_modes] ->
         {:error, "--front-mode #{opts.front} não existe. Modos: bff, public, none."}
 
@@ -122,13 +131,14 @@ defmodule HidraNew do
   """
   @spec run(opts(), runner()) :: {:ok, map()} | {:error, String.t(), String.t()}
   def run(opts, runner \\ &system/3) do
-    api = Path.join(opts.path, "api")
+    api = api_dir(opts)
 
     steps =
       [
         {"módulos", fn -> validate(opts) end},
-        {"raiz do monorepo", fn -> root(opts) end},
-        {"phoenix e ash", fn -> cmd(runner, "mix", igniter_new(opts), opts.path) end},
+        {"raiz do projeto", fn -> root(opts) end},
+        {"phoenix e ash", fn -> cmd(runner, "mix", igniter_new(opts), igniter_cd(opts)) end},
+        {"arquivos da raiz", fn -> root_files(opts) end},
         {"porta do banco", fn -> db_port(api, opts.db_port) end},
         {"dependência hidra", fn -> add_hidra(api, opts.hidra, opts.modules) end},
         {"deps.get", fn -> cmd(runner, "mix", ["deps.get"], api) end},
@@ -142,9 +152,11 @@ defmodule HidraNew do
         {"format", fn -> cmd(runner, "mix", ["format"], api) end},
         {"front (hidra.gen.web)",
          fn -> if opts.front, do: cmd(runner, "mix", gen_web(opts), api), else: :ok end},
+        # Com o módulo typescript, o cliente nasce pronto: no front (o hidra.gen.web aponta a saída
+        # para ele) ou, sem front, em priv/typescript/.
         {"ash_typescript.codegen",
          fn ->
-           if opts.front && "typescript" in opts.modules,
+           if "typescript" in opts.modules,
              do: cmd(runner, "mix", ["ash_typescript.codegen"], api),
              else: :ok
          end},
@@ -183,15 +195,16 @@ defmodule HidraNew do
       steps: done,
       next:
         if opts.setup? do
-          ["cd #{opts.name}/api", "mix phx.server"]
+          ["cd #{api_rel(opts)}", "mix phx.server"]
         else
           [
             "cd #{opts.name}",
             "docker compose up -d --wait",
-            "cd api && mix ash.setup && mix run priv/repo/seeds.exs",
+            "#{HidraNew.Templates.cd(opts)}mix ash.setup && mix run priv/repo/seeds.exs",
             "mix hidra.check"
           ]
         end,
+      layout: opts.layout,
       front:
         if(opts.front,
           do: %{
@@ -202,7 +215,9 @@ defmodule HidraNew do
         ),
       dev_account:
         if("rbac" in opts.modules,
-          do: "conta de dono para desenvolvimento: email e senha em api/priv/repo/seeds.exs"
+          do:
+            "conta de dono para desenvolvimento: email e senha em " <>
+              HidraNew.Templates.at(opts, "priv/repo/seeds.exs")
         )
     }
   end
@@ -218,9 +233,23 @@ defmodule HidraNew do
     deps = @base ++ Enum.flat_map(opts.modules, &(get_in(@modules, [&1, :deps]) || []))
     auth = if "accounts" in opts.modules, do: ["--auth-strategy", "password"], else: []
 
-    ["igniter.new", "api", "--with", "phx.new", "--with-args=--app #{opts.app}"] ++
+    ["igniter.new", igniter_name(opts), "--with", "phx.new", "--with-args=--app #{opts.app}"] ++
       ["--install", Enum.join(deps, ",")] ++ auth ++ ["--no-git", "--yes"]
   end
+
+  defp api_rel(%{layout: "single"} = opts), do: opts.name
+  defp api_rel(opts), do: Path.join(opts.name, "api")
+
+  # Monorepo: o Phoenix em `<projeto>/api`. Single: o próprio `<projeto>` (ADR 0026).
+  @doc false
+  def api_dir(%{layout: "single"} = opts), do: opts.path
+  def api_dir(opts), do: Path.join(opts.path, "api")
+
+  defp igniter_name(%{layout: "single"} = opts), do: Path.basename(opts.path)
+  defp igniter_name(_opts), do: "api"
+
+  defp igniter_cd(%{layout: "single"} = opts), do: Path.dirname(opts.path)
+  defp igniter_cd(opts), do: opts.path
 
   @doc false
   def hidra_install(opts) do
@@ -262,21 +291,41 @@ defmodule HidraNew do
 
   # -- arquivos ------------------------------------------------------------------------------
 
+  # O diretório tem que estar livre. No monorepo ele nasce aqui; no single, o `igniter.new` o cria
+  # (um diretório vazio que já exista sai do caminho).
   defp root(opts) do
-    if File.exists?(opts.path) and File.ls!(opts.path) != [] do
-      {:error,
-       "#{opts.path} já existe e não está vazio. Escolha outro nome ou apague o diretório."}
-    else
-      File.mkdir_p!(opts.path)
+    cond do
+      File.exists?(opts.path) and File.ls!(opts.path) != [] ->
+        {:error,
+         "#{opts.path} já existe e não está vazio. Escolha outro nome ou apague o diretório."}
 
-      for {file, content} <- HidraNew.Templates.root(opts) do
-        full = Path.join(opts.path, file)
-        File.mkdir_p!(Path.dirname(full))
-        File.write!(full, content)
-      end
+      opts.layout == "single" ->
+        if File.dir?(opts.path), do: File.rmdir!(opts.path)
+        File.mkdir_p!(Path.dirname(opts.path))
+        :ok
 
-      :ok
+      true ->
+        File.mkdir_p!(opts.path)
+        :ok
     end
+  end
+
+  # `AGENTS.md`, `docs/`, `docker-compose.yml` e o README do Hidra. No single, o README do
+  # Phoenix continua, abaixo do nosso.
+  defp root_files(opts) do
+    for {file, content} <- HidraNew.Templates.root(opts) do
+      full = Path.join(opts.path, file)
+      File.mkdir_p!(Path.dirname(full))
+
+      content =
+        if file == "README.md" and File.exists?(full),
+          do: content <> "\n---\n\n" <> File.read!(full),
+          else: content
+
+      File.write!(full, content)
+    end
+
+    :ok
   end
 
   # O Phoenix gera o banco em localhost:5432; outra porta vai para dev e test.
