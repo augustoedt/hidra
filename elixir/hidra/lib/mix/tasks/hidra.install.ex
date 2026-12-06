@@ -39,7 +39,9 @@ if Code.ensure_loaded?(Igniter) do
       rbac: {"hidra.rbac.install", Mix.Tasks.Hidra.Rbac.Install, :hidra_rbac},
       admin: {"hidra.admin.install", Mix.Tasks.Hidra.Admin.Install, :hidra_admin},
       tenant: {"hidra.tenant.install", Mix.Tasks.Hidra.Tenant.Install, :hidra_tenant},
-      typescript: {"hidra.typescript.install", Mix.Tasks.Hidra.Typescript.Install, :hidra}
+      typescript: {"hidra.typescript.install", Mix.Tasks.Hidra.Typescript.Install, :hidra},
+      ratelimit: {"hidra.ratelimit.install", Mix.Tasks.Hidra.Ratelimit.Install, :hidra},
+      storage: {"hidra.storage.install", Mix.Tasks.Hidra.Storage.Install, :hidra}
     ]
 
     @impl Igniter.Mix.Task

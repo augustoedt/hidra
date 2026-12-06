@@ -42,9 +42,11 @@ ponta (token → permissão) num projeto completo.
 
 1. Módulos de integração (5b). Parte 1 feita (2026-12-06): `mix hidra.gen.integration` (resource só
    de generic actions, `--permission`/`--public`, `--reactor` com passo e `undo`, `define`, teste),
-   validado nos testes de integração do rbac e do accounts. Parte 2, storage: o `ash_storage` não
-   está no Hex (sem tag; o README já indica `~> 0.1.0`); a decisão entre fixar num commit do
-   GitHub e esperar a primeira versão está com o usuário. A fase 5 (front gerado, [plano](../plans/front.md),
+   validado nos testes de integração do rbac e do accounts. Parte 2 feita: módulo `ratelimit`
+   ([10](../spec/10-modulos.md#limite-de-chamadas-ash_rate_limiter)). Parte 3 feita: módulo
+   `storage` e `hidra.gen.attachment` ([10](../spec/10-modulos.md#arquivos-e-s3-ash_storage)),
+   com o `ash_storage` do GitHub fixado num commit (não está no Hex; trocar o `@ref` junto com os
+   testes quando sair a versão). Fase 5b concluída; próxima, a fase 6. A fase 5 (front gerado, [plano](../plans/front.md),
    [ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md)) foi concluída em 2026-12-06:
    sessão e CORS, `mix hidra.gen.web` nos dois modos e nas três bases, o front no `hidra.new`
    (`--front-mode`, `--ui`), testes Vitest e Playwright gerados e a prova com Docker dos dois modos
@@ -64,6 +66,15 @@ ponta (token → permissão) num projeto completo.
 
 ## Armadilhas conhecidas
 
+- O catálogo de geradores (`mix hidra.gen --list`, `hidra.plan`) filtra pelos módulos ligados no
+  projeto (`Hidra.Modules.enabled/1`); antes listava os de todos os módulos carregados (o `audit`,
+  e depois `ratelimit` e `storage`, que vivem no pacote núcleo, apareciam desligados).
+- Não editar os pacotes enquanto um cenário com Docker roda: ele compila o Hidra por path no meio
+  da execução e pega o código pela metade.
+- Regras de verifier do Hidra saem como aviso de compilação; o `hidra.check` as trata como erro
+  (`--warnings-as-errors`). O `hammer` é dependência opcional do `ash_rate_limiter`: sem declarar,
+  `use Hammer` não compila. O `Igniter.Project.Application.add_new_child` só reconhece a
+  `Application` no formato `children = [...]`.
 - O `tsconfig.json` do `sv` lista o que entra na checagem de tipos: sem `"e2e"`, o ESLint com tipos
   falha nos testes do Playwright (o gerador acrescenta). Os add-ons do `sv` criam exemplos
   (`vitest-examples/`, `page.svelte.e2e.ts`) que o gerador remove enquanto intocados.

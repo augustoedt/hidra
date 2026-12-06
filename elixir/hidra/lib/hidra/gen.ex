@@ -7,24 +7,28 @@ defmodule Hidra.Gen do
   de comando); a descrição vem do `@shortdoc`.
   """
 
-  @doc "Geradores com argumentos e flags, em mapas prontos para JSON."
-  @spec list() :: [map()]
-  def list, do: Enum.map(available(), &describe/1)
+  @doc """
+  Geradores com argumentos e flags, em mapas prontos para JSON. Com a lista de módulos ligados
+  (`Hidra.Modules.enabled/1`), só os geradores desses módulos; sem ela, os de todos os carregados.
+  """
+  @spec list([atom()] | nil) :: [map()]
+  def list(enabled \\ nil), do: Enum.map(available(enabled), &describe/1)
 
   # Geradores dos módulos carregados (`Hidra.Module.generators/0`), cujas tasks existem (os
   # geradores são tasks do Igniter, dependência opcional).
 
   # Os geradores são tasks do Igniter (dependência opcional): sem ele, a lista fica vazia.
-  defp available do
+  defp available(enabled) do
     Hidra.Modules.loaded()
+    |> Enum.filter(&(is_nil(enabled) or &1.name() in enabled))
     |> Enum.flat_map(&if(function_exported?(&1, :generators, 0), do: &1.generators(), else: []))
     |> Enum.filter(&Code.ensure_loaded?(&1.task))
   end
 
   @doc "Gerador pelo nome curto (`\"resource\"`)."
-  @spec fetch(String.t()) :: {:ok, map()} | :error
-  def fetch(name) do
-    case Enum.find(available(), &(&1.name == name)) do
+  @spec fetch(String.t(), [atom()] | nil) :: {:ok, map()} | :error
+  def fetch(name, enabled \\ nil) do
+    case Enum.find(available(enabled), &(&1.name == name)) do
       nil -> :error
       gen -> {:ok, describe(gen)}
     end
@@ -68,13 +72,16 @@ defmodule Hidra.Gen do
   def step_argv(_step),
     do: {:error, ["o passo precisa ser um objeto com \"gen\", \"args\" e \"opts\""]}
 
+  # O plano roda no projeto: só valem os geradores dos módulos ligados nele.
   defp gen(name) do
-    case fetch(to_string(name)) do
+    enabled = Hidra.Modules.enabled(File.cwd!())
+
+    case fetch(to_string(name), enabled) do
       {:ok, gen} ->
         {:ok, gen}
 
       :error ->
-        names = Enum.map_join(available(), ", ", & &1.name)
+        names = Enum.map_join(available(enabled), ", ", & &1.name)
 
         {:error,
          ["gerador #{inspect(name)} não existe. Use um de: #{names} (mix hidra.gen --list)"]}

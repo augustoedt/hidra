@@ -89,6 +89,29 @@ defmodule HidraNew.Questions do
       ]
     },
     %{
+      id: "ratelimit",
+      text: "O sistema vai ficar aberto na internet (login público, API usada por apps de fora)?",
+      why:
+        "Liga o ratelimit (ash_rate_limiter): o login, o cadastro e a troca de senha nascem com limite " <>
+          "de tentativas (contra força bruta), e os geradores aceitam --rate-limit.",
+      when: nil,
+      answers: [
+        %{value: "sim", label: "Sim", effect: %{with: ["ratelimit"]}},
+        %{value: "nao", label: "Não", effect: %{}}
+      ]
+    },
+    %{
+      id: "storage",
+      text: "O sistema vai guardar arquivos enviados (fotos, documentos, comprovantes)?",
+      why:
+        "Liga o storage (ash_storage): anexos nos resources com permissão, Disk em dev, S3 em produção.",
+      when: nil,
+      answers: [
+        %{value: "sim", label: "Sim", effect: %{with: ["storage"]}},
+        %{value: "nao", label: "Não", effect: %{}}
+      ]
+    },
+    %{
       id: "tenant",
       text:
         "Vários clientes (empresas) vão usar o mesmo sistema, cada um vendo só os próprios dados?",

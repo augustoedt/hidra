@@ -328,6 +328,57 @@ if Code.ensure_loaded?(Igniter) do
       )
     end
 
+    @doc """
+    `--rate-limit 30/min` dos geradores (módulo ratelimit): a extensão `AshRateLimiter` no resource
+    e a linha da action no bloco `rate_limit` (com o `backend <App>.Hammer` quando o bloco é novo).
+    Sem o módulo ratelimit ligado, ou com o texto inválido, devolve o erro com a correção.
+    """
+    @spec add_rate_limit(Igniter.t(), module(), atom(), String.t() | nil) ::
+            Igniter.t() | {:error, String.t()}
+    def add_rate_limit(igniter, _resource, _action, nil), do: igniter
+
+    def add_rate_limit(igniter, resource, action, text) do
+      cond do
+        :ratelimit not in enabled_modules(igniter) ->
+          {:error,
+           "--rate-limit é do módulo ratelimit, que não está ligado: rode `mix hidra.ratelimit.install --yes`."}
+
+        Hidra.RateLimit.parse(text) == :error ->
+          {:error,
+           "--rate-limit #{text} não é válido: use quantidade/período, como 30/min (s, min, h, dia)."}
+
+        true ->
+          {:ok, limit, per} = Hidra.RateLimit.parse(text)
+          rate_limit_line(igniter, resource, action, "limit: #{limit}, per: #{per}")
+      end
+    end
+
+    # O `use` do resource: `Hidra.Resource` (com o rbac) ou `Ash.Resource`.
+    defp base(source),
+      do: if(source =~ ~r/use\s+Hidra\.Resource\b/, do: Hidra.Resource, else: Ash.Resource)
+
+    defp rate_limit_line(igniter, resource, action, opts) do
+      source = source(igniter, resource)
+      line = "action #{inspect(action)}, #{opts}"
+
+      cond do
+        Regex.match?(~r/action\(?\s*#{inspect(action)},\s*limit:/, source) ->
+          igniter
+
+        Regex.match?(~r/^\s*rate_limit\s+do\b/m, source) ->
+          Ash.Resource.Igniter.add_block(igniter, resource, :rate_limit, line)
+
+        true ->
+          igniter
+          |> Spark.Igniter.add_extension(resource, base(source), :extensions, AshRateLimiter)
+          |> Ash.Resource.Igniter.add_block(
+            resource,
+            :rate_limit,
+            "backend #{inspect(Module.concat(prefix(igniter), Hammer))}\n#{line}"
+          )
+      end
+    end
+
     @doc "Nome no plural e no singular, em snake_case, a partir do último segmento do módulo."
     @spec names(module()) :: {String.t(), String.t()}
     def names(resource) do

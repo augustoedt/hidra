@@ -108,7 +108,7 @@ defmodule HidraNew.FrontIntegrationTest do
       System.cmd(
         "mix",
         ~w(hidra.new #{@root} --hidra-path #{@hidra} --db-port #{@db_port}
-           --with accounts,rbac,admin,api,typescript),
+           --with accounts,rbac,admin,api,typescript,ratelimit,storage),
         cd: Path.expand("../..", __DIR__),
         stderr_to_stdout: true
       )
@@ -143,12 +143,84 @@ defmodule HidraNew.FrontIntegrationTest do
     refute out =~ ~r/failed/, out
   end
 
+  test "ratelimit: pela API, a 11ª tentativa de login errada seguida responde 429" do
+    statuses =
+      for _ <- 1..11 do
+        {code, 0} =
+          System.cmd("curl", [
+            "-s",
+            "-o",
+            "/dev/null",
+            "-w",
+            "%{http_code}",
+            "-H",
+            "content-type: application/json",
+            "-d",
+            ~s({"user":{"email":"abuso@exemplo.test","password":"errada-123456"}}),
+            "http://localhost:#{@api_port}/api/auth/user/password/sign_in"
+          ])
+
+        code
+      end
+
+    assert Enum.take(statuses, 10) |> Enum.uniq() == ["401"], inspect(statuses)
+    assert List.last(statuses) == "429", inspect(statuses)
+  end
+
+  # Anexa como a conta de dono (Postgres, serviço Disk do dev), imprime a URL, e remove quando pedido.
+  @storage ~S"""
+  require Ash.Query
+  system = Hidra.Access.system_actor()
+  {:ok, dono} = Hidra.Access.load_role(Ash.read_one!(Ash.Query.filter(MeuApp.Accounts.User, email == "dono@exemplo.test"), actor: system))
+
+  case System.argv() do
+    ["anexar"] ->
+      post = MeuApp.Blog.Post |> Ash.Changeset.for_create(:create, %{title: "Com capa"}, actor: dono) |> Ash.create!()
+      post = post |> Ash.Changeset.for_update(:attach_capa, %{io: "conteudo da capa", filename: "capa.txt", content_type: "text/plain"}, actor: dono) |> Ash.update!()
+      IO.puts("POST=" <> post.id)
+      IO.puts("URL=" <> Ash.load!(post, :capa_url, actor: dono).capa_url)
+
+    ["remover", id] ->
+      post = Ash.get!(MeuApp.Blog.Post, id, actor: dono)
+      post |> Ash.Changeset.for_update(:purge_capa, %{}, actor: dono) |> Ash.update!()
+      IO.puts("REMOVIDO")
+  end
+  """
+
+  test "storage: anexa no Postgres com Disk, baixa pela rota /storage e remove" do
+    api = Path.join(@root, "api")
+    File.write!(Path.join(api, "storage_flow.exs"), @storage)
+
+    {out, 0} = run("mix", ["run", "storage_flow.exs", "anexar"], api)
+    [_, id] = Regex.run(~r/POST=(\S+)/, out)
+    [_, path] = Regex.run(~r/URL=(\S+)/, out)
+
+    {body, 0} = System.cmd("curl", ["-s", "http://localhost:#{@api_port}#{path}"])
+    assert body == "conteudo da capa"
+
+    {out, 0} = run("mix", ["run", "storage_flow.exs", "remover", id], api)
+    assert out =~ "REMOVIDO"
+
+    {code, 0} =
+      System.cmd("curl", [
+        "-s",
+        "-o",
+        "/dev/null",
+        "-w",
+        "%{http_code}",
+        "http://localhost:#{@api_port}#{path}"
+      ])
+
+    assert code == "404"
+  end
+
   # Resource com RPC, o segundo front (public), os servidores e o navegador do Playwright.
   defp prepare(pids) do
     api = Path.join(@root, "api")
 
     for args <- [
           ~w(hidra.gen.resource Blog.Post --attrs title:string:required --api --rpc --yes),
+          ~w(hidra.gen.attachment Blog.Post capa --yes),
           ~w(ash.codegen add_posts),
           ~w(ash.migrate),
           ~w(hidra.gen.web --path ../web-public --mode public --ui daisyui --yes),

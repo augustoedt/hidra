@@ -12,6 +12,7 @@ O Hidra verifica se o projeto Phoenix + Ash segue o padrão. As regras não são
 | Pedido genérico de uma parte nova ("crie um blog") | `mix hidra.gen --questions --format json`: pergunte ao usuário, monte o plano com as respostas |
 | Ver os geradores ligados no projeto | `mix hidra.gen --list --format json` |
 | Criar código novo (domain, resource, action, permissão, tela) | o gerador do catálogo; vários de uma vez: `mix hidra.plan apply plano.json --yes` |
+| Campo de arquivo num resource (foto, documento) | `mix hidra.gen.attachment Dominio.Recurso campo --yes` (módulo storage; `--many` para vários) |
 | Lógica que não é registro (serviço externo, cálculo, fluxo com desfazer) | `mix hidra.gen.integration Integracoes.Nome --actions a,b --permission p --yes` (`--reactor` para passos com desfazer; `--public` sem permissão) |
 | Verificar durante a tarefa | `mix hidra.check --changed --format json` |
 | Verificar antes de entregar | `mix hidra.check --format json` |

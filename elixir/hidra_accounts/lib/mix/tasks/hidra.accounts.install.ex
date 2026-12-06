@@ -109,9 +109,13 @@ if Code.ensure_loaded?(Igniter) do
         json(conn, 200, %{token: token, user: %{id: user.id, email: to_string(user.email)}})
       end
 
+      # Limite de tentativas estourado (módulo ratelimit) é 429; o resto, 401 sem dizer o motivo.
       @impl true
-      def handle_failure(conn, _activity, _reason),
-        do: json(conn, 401, %{error: "email ou senha inválidos"})
+      def handle_failure(conn, _activity, reason) do
+        if Hidra.RateLimit.limited?(reason),
+          do: json(conn, 429, %{error: "muitas tentativas; tente de novo em instantes"}),
+          else: json(conn, 401, %{error: "email ou senha inválidos"})
+      end
 
       defp json(conn, status, body) do
         conn

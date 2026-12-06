@@ -73,8 +73,8 @@ edição (`Hidra.Gen.Igniter`) localizam o domain pelo arquivo, não pela config
 | `hidra.gen.admin Accounts.User` | edição Igniter ou add-on `sv` | telas do admin ([08](08-admin.md)) |
 | `hidra.gen.page Accounts.User --pages index,show,form` | add-on `@hidra/sv` | páginas SvelteKit com `+page.server.ts`, form action validada pelo schema Zod gerado, `can()` nos botões |
 | `hidra.gen.web --mode bff\|public --ui ...` | `sv create` e os templates do Hidra | `web/` SvelteKit ([04](04-front-sveltekit.md)); o `hidra.new` já o roda |
-| `hidra.gen.integration Integracoes.Nome --actions a,b --permission p [--reactor] [--public]` | `hidra.gen.domain`, `hidra.gen.permission` | resource sem data layer com generic actions (argumento `input`, devolve o `input` até o projeto escrever o `run`), bloco `permissions` (sem rbac, policy que exige ator), Reactor com passo e `undo` por action (`--reactor`), `define` no domain e teste ([10](10-modulos.md#módulos-de-integração-formato)) |
-| `hidra.gen.<módulo>` | instalador da extensão adotada | módulo de [10](10-modulos.md) (por exemplo `hidra.gen.attachment Accounts.User avatar`) |
+| `hidra.gen.integration Integracoes.Nome --actions a,b --permission p [--reactor] [--public] [--rate-limit 30/min]` | `hidra.gen.domain`, `hidra.gen.permission` | resource sem data layer com generic actions (argumento `input`, devolve o `input` até o projeto escrever o `run`), bloco `permissions` (sem rbac, policy que exige ator), Reactor com passo e `undo` por action (`--reactor`), `define` no domain e teste ([10](10-modulos.md#módulos-de-integração-formato)) |
+| `hidra.gen.attachment Arquivos.Documento arquivo [--many] [--permission p]` | edição Igniter (módulo storage) | campo de arquivo (`ash_storage`), actions de anexo no bloco `permissions`, leitura pelo dono, serviço por ambiente e teste ([10](10-modulos.md#arquivos-e-s3-ash_storage)) |
 
 O catálogo cresce por demanda: um padrão que aparece duas vezes em projetos vira gerador.
 

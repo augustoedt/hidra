@@ -35,6 +35,8 @@ Num projeto Phoenix/Ash que já existe: `mix hidra.install --with <módulos> --y
 | `api` | JSON:API e contrato `openapi.json` | — | `elixir/hidra` |
 | `audit` | auditoria com AshPaperTrail | — | `elixir/hidra` |
 | `typescript` | cliente TypeScript pelo `ash_typescript`: funções tipadas por action, pelo HTTP com token e por Channel | — | `elixir/hidra` |
+| `storage` | arquivos anexados (`ash_storage`, do GitHub fixado num commit): `hidra.gen.attachment`, Disk em dev, Test nos testes, S3 em produção, actions de anexo no bloco `permissions` | — | `elixir/hidra` |
+| `ratelimit` | limite de chamadas por action (`ash_rate_limiter`): login, cadastro e troca de senha limitados por email e IP (regra `ratelimit/auth-limited`), `--rate-limit 30/min` nos geradores, 429 na API e aviso no front | — | `elixir/hidra` |
 
 O `mix hidra.new` está no archive [`elixir/hidra_new`](elixir/hidra_new/README.md).
 

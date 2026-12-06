@@ -1,17 +1,27 @@
-import type { Session, SessionResult } from '#lib/session.js';
+import type { Session, SessionResult, SignInResult } from '#lib/session.js';
 import { apiUrl } from './config.js';
 
-/** Login pela API do Hidra (`POST /api/auth/user/password/sign_in`): o token, ou `null`. */
-export async function signIn(email: string, password: string): Promise<string | null> {
-	const response = await fetch(`${apiUrl}/api/auth/user/password/sign_in`, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ user: { email, password } })
-	});
+/**
+ * Login pela API do Hidra (`POST /api/auth/user/password/sign_in`): o token, ou o motivo. 429 é o
+ * limite de tentativas (módulo ratelimit); rede fora ou 5xx, a API fora do ar.
+ */
+export async function signIn(email: string, password: string): Promise<SignInResult> {
+	try {
+		const response = await fetch(`${apiUrl}/api/auth/user/password/sign_in`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ user: { email, password } })
+		});
 
-	if (!response.ok) return null;
-	const body = (await response.json()) as { token?: string };
-	return body.token ?? null;
+		if (response.status === 429) return { kind: 'limited' };
+		if (response.status >= 500) return { kind: 'unavailable' };
+		if (!response.ok) return { kind: 'invalid' };
+
+		const body = (await response.json()) as { token?: string };
+		return body.token ? { kind: 'ok', token: body.token } : { kind: 'invalid' };
+	} catch {
+		return { kind: 'unavailable' };
+	}
 }
 
 /**

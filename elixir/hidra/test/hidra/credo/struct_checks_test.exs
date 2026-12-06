@@ -98,6 +98,8 @@ defmodule Hidra.Credo.StructChecksTest do
              "defmodule MeuApp.Blog.Changes.Publish do\n  use Ash.Resource.Change\nend\n"},
             {"lib/meu_app/repo.ex",
              "defmodule MeuApp.Repo do\n  use AshPostgres.Repo, otp_app: :meu_app\nend\n"},
+            {"lib/meu_app/hammer.ex",
+             "defmodule MeuApp.Hammer do\n  use Hammer, backend: :ets\nend\n"},
             {"lib/meu_app/scope.ex",
              "defmodule MeuApp.Scope do\n  defstruct [:user]\n  defimpl Ash.Scope.ToOpts do\n  end\nend\n"},
             {"lib/meu_app/blog/slug.ex",

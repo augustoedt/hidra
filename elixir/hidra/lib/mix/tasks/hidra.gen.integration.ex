@@ -20,6 +20,8 @@ if Code.ensure_loaded?(Igniter) do
         `run reactor(...)`: um passo com `undo`, para desfazer no serviço externo o que já foi feito
         quando um passo seguinte falha;
       * `define :<action>_<singular>, action: :<action>, args: [:input]` no domain;
+      * com o módulo ratelimit, `--rate-limit 30/min` limita as chamadas de cada operação (serviço
+        pago, envio em massa);
       * o teste em `test/<app>/<domain>/<singular>_test.exs`: quem pode chama e recebe o
         resultado, quem não pode é recusado (com `--public`, chama sem ator).
 
@@ -44,6 +46,7 @@ if Code.ensure_loaded?(Igniter) do
           permission: :string,
           public: :boolean,
           reactor: :boolean,
+          rate_limit: :string,
           yes: :boolean
         ],
         aliases: [y: :yes],
@@ -118,6 +121,7 @@ if Code.ensure_loaded?(Igniter) do
       |> reactors(ctx)
       |> access(ctx)
       |> defines(ctx)
+      |> rate_limits(ctx)
       |> create_test(ctx)
     end
 
@@ -226,6 +230,17 @@ if Code.ensure_loaded?(Igniter) do
 
     defp run_hook(hook, igniter, hook_ctx) do
       case hook.gen_action(igniter, hook_ctx) do
+        {:error, message} -> Igniter.add_issue(igniter, message)
+        igniter -> igniter
+      end
+    end
+
+    defp rate_limits(igniter, ctx) do
+      Enum.reduce(ctx.actions, igniter, &rate_limit(&2, ctx.resource, &1, ctx.opts[:rate_limit]))
+    end
+
+    defp rate_limit(igniter, resource, name, text) do
+      case Gen.add_rate_limit(igniter, resource, name, text) do
         {:error, message} -> Igniter.add_issue(igniter, message)
         igniter -> igniter
       end

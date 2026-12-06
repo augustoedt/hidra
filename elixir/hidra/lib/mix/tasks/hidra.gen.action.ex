@@ -9,7 +9,8 @@ if Code.ensure_loaded?(Igniter) do
         mix hidra.gen.action Accounts.Invitation accept --type update --own --yes
         mix hidra.gen.action Accounts.Invitation lookup --type read --public --yes
 
-    `--type`: `read`, `create`, `update`, `destroy` ou `action` (generic). Exige uma de
+    `--type`: `read`, `create`, `update`, `destroy` ou `action` (generic). Com o módulo ratelimit,
+    `--rate-limit 30/min` limita as chamadas da action (bloco `rate_limit`). Exige uma de
     `--permission p` (criada no catálogo se faltar), `--public` ou `--own`. Acrescenta a linha no
     bloco `permissions` e `define :<action>_<singular>` no domain. A action nasce vazia
     (`accept []`, ou `run` que devolve `:ok`): o agente escreve só o corpo. Idempotente.
@@ -32,6 +33,7 @@ if Code.ensure_loaded?(Igniter) do
           permission: :string,
           public: :boolean,
           own: :boolean,
+          rate_limit: :string,
           yes: :boolean
         ],
         aliases: [y: :yes]
@@ -59,6 +61,7 @@ if Code.ensure_loaded?(Igniter) do
           :"#{name}_#{singular}",
           "define :#{name}_#{singular}, action: #{inspect(name)}"
         )
+        |> rate_limit(resource, name, opts[:rate_limit])
       else
         {:error, message} ->
           Igniter.add_issue(igniter, message)
@@ -68,6 +71,13 @@ if Code.ensure_loaded?(Igniter) do
             igniter,
             "#{inspect(resource)} não existe. Crie com `mix hidra.gen.resource #{inspect(resource)} --yes`."
           )
+      end
+    end
+
+    defp rate_limit(igniter, resource, name, text) do
+      case Gen.add_rate_limit(igniter, resource, name, text) do
+        {:error, message} -> Igniter.add_issue(igniter, message)
+        igniter -> igniter
       end
     end
 

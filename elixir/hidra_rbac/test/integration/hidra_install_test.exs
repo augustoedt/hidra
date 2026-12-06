@@ -111,8 +111,10 @@ defmodule Hidra.Integration.HidraInstallTest do
         use Application
 
         @impl true
-        def start(_type, _args),
-          do: Supervisor.start_link([], strategy: :one_for_one, name: Demo.Supervisor)
+        def start(_type, _args) do
+          children = []
+          Supervisor.start_link(children, strategy: :one_for_one, name: Demo.Supervisor)
+        end
       end
       """
     }
@@ -225,7 +227,7 @@ defmodule Hidra.Integration.HidraInstallTest do
     catalog = out |> String.split("\n", trim: true) |> List.last() |> Jason.decode!()
 
     assert Enum.map(catalog["generators"], & &1["name"]) ==
-             ~w(domain resource action permission audit)
+             ~w(domain resource action integration permission)
 
     write("ruim.json", ~s({"steps": [{"gen": "resouce", "args": []}]}))
     {out, 1} = mix(["hidra.plan", "validate", "ruim.json"])

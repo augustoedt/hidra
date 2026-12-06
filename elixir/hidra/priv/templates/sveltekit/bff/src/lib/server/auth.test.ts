@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./config.js', () => ({ apiUrl: 'http://api.test', tokenCookie: 'hidra_token' }));
 
-const { fetchSession, signOut } = await import('./auth.js');
+const { fetchSession, signIn, signOut } = await import('./auth.js');
 
 /** `fetch` falso: devolve o status pedido, ou falha como rede fora do ar. */
 function stubFetch(status: number | 'rede') {
@@ -50,5 +50,23 @@ describe('signOut', () => {
 		expect(await signOut('t')).toBe(false);
 		stubFetch('rede');
 		expect(await signOut('t')).toBe(false);
+	});
+});
+
+describe('signIn', () => {
+	it('200 com token entra', async () => {
+		vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{"token":"t"}', { status: 200 }))));
+		expect(await signIn('a@x.com', 's')).toEqual({ kind: 'ok', token: 't' });
+	});
+
+	it('401 é senha inválida; 429 é limite de tentativas; 5xx e rede, API fora', async () => {
+		stubFetch(401);
+		expect((await signIn('a@x.com', 's')).kind).toBe('invalid');
+		stubFetch(429);
+		expect((await signIn('a@x.com', 's')).kind).toBe('limited');
+		stubFetch(503);
+		expect((await signIn('a@x.com', 's')).kind).toBe('unavailable');
+		stubFetch('rede');
+		expect((await signIn('a@x.com', 's')).kind).toBe('unavailable');
 	});
 });

@@ -18,7 +18,9 @@ defmodule Hidra.Modules do
     Hidra.Modules.Api,
     Hidra.Modules.Audit,
     Hidra.Modules.Typescript,
-    Hidra.Modules.Tenant
+    Hidra.Modules.Tenant,
+    Hidra.Modules.Ratelimit,
+    Hidra.Modules.Storage
   ]
 
   @doc "Implementações carregadas (`Hidra.Module`), na ordem de instalação."

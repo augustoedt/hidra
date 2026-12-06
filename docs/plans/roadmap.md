@@ -3,10 +3,10 @@
 ## Resumo
 
 - **Status:** fase 2 implementada em 2026-11-26.
-- **Fase atual:** 5 (front) concluída em 2026-12-06; 5b (módulos de integração) em andamento: parte 1 feita.
+- **Fase atual:** 5 (front) e 5b (módulos de integração: formato, ratelimit e storage) concluídas em 2026-12-06.
 - **Ordem de execução:** 1, 2, **3 (usuários e permissões)**, 4, **4b (modularização)**, 5, 2b, 5b, 6. Criação de
   usuários vem primeiro; tenancy e módulos de integração vêm depois.
-- **Próximo passo:** fase 5b, parte 2 (storage sobre o `ash_storage`), depois a fase 6.
+- **Próximo passo:** fase 6 (skills reduzidas chamando o `mix hidra.new`).
 - **Gate:** cada fase só começa com a anterior validada pelos testes de integração do pacote
   (projetos gerados no próprio teste).
 - **Proibido sem aprovação:** publicar pacotes.
@@ -148,9 +148,10 @@ módulos de [10](../spec/10-modulos.md) entram por demanda.
 Validação: um projeto gerado anexa, baixa e remove um arquivo com o serviço `Test`, e com `Disk` em dev.
 
 Estado (2026-12-06): parte 1 feita, o formato e o `hidra.gen.integration` (`--permission`,
-`--public`, `--reactor`). O storage espera uma decisão: o `ash_storage` não foi publicado no Hex
-(sem tag; o README já indica `~> 0.1.0`), então entra fixado num commit do GitHub ou espera a
-primeira versão.
+`--public`, `--reactor`); parte 2, o módulo `ratelimit` (`ash_rate_limiter`, login protegido,
+`--rate-limit`, 429 até o front); parte 3, o módulo `storage` (`ash_storage` do GitHub fixado num
+commit, `hidra.gen.attachment`). Validação do roadmap cumprida: anexa, baixa e remove com o
+serviço Test (integração do rbac) e com Disk no dev (cenário com Docker). Fase 5b concluída.
 
 ## Fase 6 — Skills reduzidas
 

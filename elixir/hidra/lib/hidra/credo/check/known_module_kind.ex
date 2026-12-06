@@ -2,7 +2,7 @@ defmodule Hidra.Credo.Check.KnownModuleKind do
   @moduledoc """
   Implementa a regra `struct/known-module-kind`: todo módulo de negócio do app é de um tipo que o
   Ash conhece (domain, resource, tipo, change, validation, preparation, calculation, check,
-  reactor, extensão Spark) ou infraestrutura comum (repo, `Application`, mailer, worker do Oban).
+  reactor, extensão Spark) ou infraestrutura comum (repo, `Application`, mailer, worker do Oban, contador do Hammer).
   Um módulo comum (um "service") só com ADR citado no `@moduledoc`. A raiz do app (`lib/<app>.ex`)
   fica de fora.
   """
@@ -22,7 +22,7 @@ defmodule Hidra.Credo.Check.KnownModuleKind do
   alias Credo.SourceFile
   alias Hidra.Credo.StructFile
 
-  @known ~r/^\s*(use\s+(Ash\w*|Hidra\w*|Spark|Reactor|Application|Swoosh\.Mailer|Oban\.Worker|Gettext)\b|@behaviour\s+Ash|defimpl\s+Ash)/m
+  @known ~r/^\s*(use\s+(Ash\w*|Hidra\w*|Spark|Reactor|Application|Swoosh\.Mailer|Oban\.Worker|Gettext|Hammer)\b|@behaviour\s+Ash|defimpl\s+Ash)/m
 
   @impl Credo.Check
   def run(%SourceFile{filename: filename} = source_file, params) do

@@ -18,3 +18,17 @@ export type SessionResult =
 	| { kind: 'ok'; session: Session }
 	| { kind: 'invalid' }
 	| { kind: 'unavailable' };
+
+/** O login: o token, ou por que não entrou (401, limite de tentativas, API fora do ar). */
+export type SignInResult =
+	| { kind: 'ok'; token: string }
+	| { kind: 'invalid' }
+	| { kind: 'limited' }
+	| { kind: 'unavailable' };
+
+/** A mensagem da tela de login para cada falha. */
+export const signInMessages: Record<Exclude<SignInResult['kind'], 'ok'>, string> = {
+	invalid: 'Email ou senha inválidos.',
+	limited: 'Muitas tentativas. Tente de novo em alguns minutos.',
+	unavailable: 'A API não respondeu. Tente de novo em instantes.'
+};

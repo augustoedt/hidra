@@ -41,7 +41,7 @@ Cada um tem a ajuda completa em `mix help <comando>`; todos rodam sem prompt.
 | `mix hidra.explain <regra>` ou `--list [--all]` | texto completo de uma regra |
 | `mix hidra.info [--format json] [--resource Nome]` | resources, actions e a permissão de cada uma |
 | `mix hidra.gen --list --format json` | catálogo dos geradores ligados |
-| `mix hidra.gen.domain`, `hidra.gen.resource`, `hidra.gen.action`, `hidra.gen.integration`, `hidra.gen.audit` | geradores do núcleo |
+| `mix hidra.gen.domain`, `hidra.gen.resource`, `hidra.gen.action`, `hidra.gen.integration`, `hidra.gen.attachment` (storage), `hidra.gen.audit` | geradores do núcleo |
 | `mix hidra.plan validate` ou `apply plano.json` | vários geradores de uma vez |
 | `mix hidra.openapi [--check]` | contrato `priv/openapi.json` (módulo `api`) |
 | `mix hidra.boundary.install`, `mix hidra.tidy`, `mix hidra.hook claude` | Boundary, ajuste do código de terceiros para o Credo estrito, hook do agente |

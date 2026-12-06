@@ -2,6 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { dev } from '$app/env';
 import { tokenCookie } from '#lib/server/config.js';
 import { signIn } from '#lib/server/auth.js';
+import { signInMessages } from '#lib/session.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** Campo de texto do formulário (um campo de arquivo vira texto vazio). */
@@ -19,11 +20,14 @@ export const actions = {
 		const form = await request.formData();
 		const email = text(form, 'email');
 		const password = text(form, 'password');
-		const token = await signIn(email, password);
+		const result = await signIn(email, password);
 
-		if (!token) return fail(400, { email, error: 'Email ou senha inválidos.' });
+		if (result.kind !== 'ok') {
+			const status = result.kind === 'limited' ? 429 : result.kind === 'unavailable' ? 503 : 400;
+			return fail(status, { email, error: signInMessages[result.kind] });
+		}
 
-		cookies.set(tokenCookie, token, {
+		cookies.set(tokenCookie, result.token, {
 			path: '/',
 			httpOnly: true,
 			sameSite: 'lax',

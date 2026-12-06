@@ -20,7 +20,8 @@ defmodule Mix.Tasks.Hidra.New do
   `mix hidra.check`.
 
   `--with` escolhe os módulos (ADR 0021): `accounts`, `rbac` (traz accounts), `admin` (traz
-  accounts e rbac), `api`, `audit`, `tenant`, `typescript`. Padrão: accounts, rbac, admin, api, audit. Cada
+  accounts e rbac), `api`, `audit`, `tenant`, `typescript`, `ratelimit` (limite de chamadas; com
+  accounts, o login nasce limitado), `storage` (arquivos anexados pelo ash_storage). Padrão: accounts, rbac, admin, api, audit. Cada
   módulo instala só as dependências dele.
 
   `--questions` imprime o catálogo de perguntas (`HidraNew.Questions`): com um pedido genérico,

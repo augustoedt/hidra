@@ -29,10 +29,12 @@ defmodule Mix.Tasks.Hidra.Gen do
         Mix.raise("Use `mix hidra.gen --list` (ou `--list --format json`) para ver os geradores.")
 
       opts[:format] == "json" ->
-        Mix.shell().info(Jason.encode!(%{generators: Hidra.Gen.list()}))
+        Mix.shell().info(
+          Jason.encode!(%{generators: Hidra.Gen.list(Hidra.Modules.enabled(File.cwd!()))})
+        )
 
       true ->
-        Enum.each(Hidra.Gen.list(), &Mix.shell().info(line(&1)))
+        Enum.each(Hidra.Gen.list(Hidra.Modules.enabled(File.cwd!())), &Mix.shell().info(line(&1)))
     end
   end
 

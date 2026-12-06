@@ -168,7 +168,7 @@ defmodule Mix.Tasks.Hidra.GenTest do
     test "hidra.gen lista os geradores com flags e pré-condições" do
       names = Enum.map(Hidra.Gen.list(), & &1.name)
       # O admin é do pacote hidra_admin, que este pacote não carrega.
-      assert names == ~w(domain resource action permission audit)
+      assert names == ~w(domain resource action integration permission audit attachment)
 
       {:ok, action} = Hidra.Gen.fetch("action")
       assert %{args: [%{name: :resource}, %{name: :name}]} = action

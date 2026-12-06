@@ -24,8 +24,9 @@ matriz do pacote `hidra`.
 | Multitenancy | multitenancy por atributo do próprio Ash | Módulo `tenant` | Declaração de cada resource, isolamento testado, regras `tenant/*` ([07](07-multitenancy.md)) |
 | Histórico | `ash_paper_trail` | Módulo `audit` | Aba de histórico no admin |
 | API | `ash_json_api` | Módulo `api` | Regras `api/*`, contrato `openapi.json` ([03](03-api.md)) |
-| Arquivos e S3 | `ash_storage` (ash-project, 0.1.x) | A adotar | `--with storage`, `hidra.gen.attachment`, config do serviço por ambiente, upload no admin e no front |
+| Arquivos e S3 | `ash_storage` (ash-project, do GitHub fixado num commit; ainda fora do Hex) | Módulo `storage` | `hidra.gen.attachment`, serviço por ambiente, actions de anexo no bloco `permissions` (ver abaixo); upload no admin e no front fica para depois |
 | Jobs | `ash_oban` | Por instalador próprio | Regra `tenant/oban-lists-tenants` |
+| Limite de chamadas | `ash_rate_limiter` 2.x (com `hammer` 7) | Módulo `ratelimit` | Login protegido por padrão, regra `ratelimit/auth-limited`, `--rate-limit` nos geradores (ver abaixo) |
 | Máquina de estado | `ash_state_machine` | Opcional | Gerador de transição com permissão |
 | Eventos | `ash_events` | Opcional | — |
 | Arquivamento | `ash_archival` | A avaliar | Destroy vira arquivamento nos resources marcados |
@@ -71,13 +72,52 @@ rbac). AshOban fica como orientação: a action é o que o job chama.
 Resultado da fase 3: o `Hidra.Access` manteve o avaliador próprio; o bloco `permissions` cobriu o
 caso sem o `ash_grant`. Reavaliar só se o RBAC precisar de regras por atributo do registro.
 
+## Limite de chamadas: `ash_rate_limiter`
+
+Módulo `ratelimit` (`--with ratelimit` ou `mix hidra.ratelimit.install --yes`), no pacote núcleo:
+
+- dependências `ash_rate_limiter` e `hammer` (opcional nele, então o projeto declara),
+  `<App>.Hammer` com backend ETS na árvore de supervisão e
+  `config :<app>, :ash_rate_limiter, hammer: <App>.Hammer`;
+- `Hidra.Plug.ClientIp` no endpoint, antes do router: o IP do cliente vai para o contexto do Ash
+  (as actions do AshAuthentication recebem esse contexto);
+- com o accounts, a extensão `AshRateLimiter` no `User` e o bloco `rate_limit` com as actions de
+  autenticação que existem: login por senha 10/min, cadastro 5/min, pedido de troca de senha e de
+  link mágico 3/min, com a chave `Hidra.RateLimit.auth_key/2` (resource, action, email, IP): a
+  mesma conta, do mesmo lugar, é barrada; outra conta ou outro lugar, não;
+- regra `ratelimit/auth-limited`: com o módulo ligado, action de autenticação sem limite é achado
+  do verifier (aviso de compilação, erro no `hidra.check`);
+- `--rate-limit 30/min` (também `s`, `h`, `dia`) no `hidra.gen.action` e no `hidra.gen.integration`;
+- limite estourado é `AshRateLimiter.LimitExceeded` (429 pelo `Plug.Exception`); o `ApiAuth` gerado
+  responde 429 em vez de 401, e o login do front diz "Muitas tentativas".
+
+O backend ETS conta por servidor; com várias instâncias, troque pelo backend Redis do Hammer.
+Atrás de um proxy, ponha antes do `Hidra.Plug.ClientIp` um plug que leia o `x-forwarded-for` do
+proxy confiável.
+
 ## Arquivos e S3: `ash_storage`
 
 Extensão oficial do ash-project: resources de blob e attachment, `has_one_attached` e
 `has_many_attached` no bloco `storage`, serviços `Disk`, `Test`, `S3` (via `req_s3`), `AzureBlob`
-e `Mirror`. Está em 0.1.x: entra com versão fixada e teste do Hidra cobrindo attach, download e
-purge. O módulo do Hidra configura `Disk` em dev, `Test` nos testes e `S3` em produção, lendo o
-bucket do ambiente.
+e `Mirror`. Ainda não foi publicada no Hex (sem tag): o Hidra a usa do GitHub, fixada num commit
+validado (`@ref` em `hidra.storage.install`), trocado junto com os testes.
+
+Módulo `storage` (`--with storage` ou `mix hidra.storage.install --yes`), no pacote núcleo:
+
+- o domain `<App>.Storage` com `Blob` e `Attachment` (polimórfico, `record_type`/`record_id`), só
+  com o bypass das chamadas da própria biblioteca (`AshStorage.Checks.AshStorageInteraction`): a
+  permissão é decidida na action do resource dono, como o guia de autorização do `ash_storage` pede;
+- `AshStorage.Service.Test.start()` no `test_helper.exs`; com Phoenix, `/storage` pelo
+  `AshStorage.Plug.DiskServe` (nenhum tipo renderiza no navegador) e `priv/storage` no `.gitignore`;
+- `mix hidra.gen.attachment Dominio.Recurso campo [--many] [--permission p]`: o bloco `storage` no
+  resource, as actions que a biblioteca cria (`attach_<campo>`, `detach_<campo>`, `purge_<campo>`)
+  no bloco `permissions` (padrão `<plural>_manage`), a leitura do anexo pelo dono
+  (`accessing_from`), o serviço por ambiente (`Disk` em dev, `Test` nos testes, `S3` em produção
+  com `STORAGE_BUCKET` e as credenciais AWS do ambiente) e o teste (anexa, baixa, remove; quem só
+  lê é recusado).
+
+Validado no teste de integração do rbac (ETS, serviço Test) e no cenário com Docker do front
+(Postgres, serviço Disk, download pela rota `/storage` e remoção).
 
 ## Cliente TypeScript: hey-api ou AshTypescript
 
