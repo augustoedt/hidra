@@ -19,7 +19,7 @@ Cada comando do Hidra roda sem prompt e termina com JSON; leia o JSON em vez de 
 |---|---|
 | Contrato dos comandos (entradas, saídas JSON, códigos de saída) | [references/comandos.md](references/comandos.md) |
 | Projeto novo (backend, com ou sem front) | [Fluxo principal](#fluxo-principal-projeto-novo) abaixo |
-| Só a API, Hidra num projeto existente | [references/novo-projeto.md](references/novo-projeto.md) |
+| Só a API (com ou sem monorepo), API + admin + cliente TypeScript, Hidra num projeto existente | [references/novo-projeto.md](references/novo-projeto.md) |
 | Front (modos, base visual, repositório separado, páginas) | [references/front.md](references/front.md) |
 | Admin LiveView | [references/admin.md](references/admin.md) |
 | Trabalhar dentro de um projeto (geradores, regras, check) | [references/usage-rules.md](references/usage-rules.md) e [references/usage-rules/regras.md](references/usage-rules/regras.md) |

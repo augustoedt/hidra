@@ -10,7 +10,8 @@ de todos os comandos do Hidra:
 - **Erro com a correção:** todo achado traz a regra, o motivo e como corrigir.
 - **Idempotentes:** gerador e instalador não sobrescrevem o que existe; rodar de novo é seguro.
 
-Comandos de `mix hidra.*` dentro do projeto rodam em `api/`.
+Comandos de `mix hidra.*` dentro do projeto rodam onde está o `mix.exs`: `api/` no layout
+`monorepo`, a raiz no `single`.
 
 ## Antes do projeto
 
@@ -18,7 +19,7 @@ Comandos de `mix hidra.*` dentro do projeto rodam em `api/`.
 |---|---|
 | `bash <skill>/scripts/preflight.sh [--install] [--front]` | `{"ok","missing":[str],"installed":[str],"db_port","api_port","web_port","notes":[str]}`; sai 1 com `missing` |
 | `mix hidra.new --questions` | `{"questions":[{"id","text","why","when","answers":[{"value","label","effect":{"with":[..],...}}]}]}` |
-| `mix hidra.new <nome> [flags]` | sucesso: `{"ok":true,"path","app","modules","steps":[str],"next":[str],"front":{"mode","run","e2e"}\|null,"dev_account":str\|null}`; falha (sai 1): `{"ok":false,"step":str,"output":str}` |
+| `mix hidra.new <nome> [flags]` | sucesso: `{"ok":true,"path","app","modules","layout","steps":[str],"next":[str],"front":{"mode","run","e2e"}\|null,"dev_account":str\|null}`; falha (sai 1): `{"ok":false,"step":str,"output":str}` |
 
 Flags do `hidra.new`: [novo-projeto.md](novo-projeto.md). `when` de uma pergunta é a condição
 (outra resposta) para ela valer; `effect` diz o que a resposta põe nas flags.
@@ -36,6 +37,7 @@ Flags do `hidra.new`: [novo-projeto.md](novo-projeto.md). `when` de uma pergunta
 | `mix hidra.explain <regra> --format json` | texto completo de uma regra | `{"id","module","message","why","fix","origin","bad","good",...}` |
 | `mix hidra.explain --list` | regras dos módulos ligados | lista |
 | `mix hidra.info --format json [--resource Nome]` | o que existe: resources, actions e a permissão de cada uma | JSON do manifest |
+| `mix hidra.typescript.output [pasta ou .ts]` | mostrar ou trocar o destino do cliente TypeScript | `{"ok":true,"output_file","changed"}` |
 
 `finding`: `{"rule","severity","file","line","message","why","fix","doc","detail"?}`.
 

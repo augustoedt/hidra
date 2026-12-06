@@ -67,6 +67,11 @@ ponta (token → permissão) num projeto completo.
 
 ## Armadilhas conhecidas
 
+- Layouts do `hidra.new` (ADR 0026): `monorepo` (padrão, Phoenix em `api/`) e `single` (Phoenix na
+  raiz, front em `web/` dentro dele). Os comandos e caminhos gerados vêm do layout
+  (`HidraNew.Templates.cd/1` e `at/2`); o `hidra.gen.web` escolhe `../web` só quando roda numa
+  pasta `api/`. Com o módulo typescript, o `hidra.new` roda o `ash_typescript.codegen` mesmo sem
+  front (`priv/typescript/`); `mix hidra.typescript.output` aponta o destino para outro repositório.
 - O catálogo de geradores (`mix hidra.gen --list`, `hidra.plan`) filtra pelos módulos ligados no
   projeto (`Hidra.Modules.enabled/1`); antes listava os de todos os módulos carregados (o `audit`,
   e depois `ratelimit` e `storage`, que vivem no pacote núcleo, apareciam desligados).
