@@ -52,7 +52,17 @@ tema próprio.
   no logout. Mitigações: token com validade curta, revogação no logout e armazenamento seguro.
 - O CORS do backend fica restrito às origens declaradas do app (nunca `*`).
 
+## Implementação (2026-12-06)
+
+- `mix hidra.gen.web --mode bff|public --ui shadcn|daisyui|tailwind` e, no `hidra.new`,
+  `--front-mode bff|public|none` e `--ui`. O padrão do `public`, que a decisão deixou em aberto,
+  é `tailwind`. Sem `accounts` e `api` (ou `typescript`) o `hidra.new` não gera front.
+- O front sai com testes: Vitest (no `hidra.check`) e Playwright em `e2e/` (fora do `hidra.check`,
+  que não sobe o backend).
+
 ## Como verificar
 
-- Na implementação: o cenário com Docker do `hidra.new` gera os dois modos, faz login de verdade
-  e, no `public`, abre o socket com o token e roda uma action pelo canal.
+- `mix test --include docker test/integration/hidra_new_front_integration_test.exs` (em
+  `elixir/hidra_new`): o `hidra.new` gera o `bff`, o cenário gera o `public`, os dois rodam como em
+  produção e o Playwright faz login de verdade nos dois; no `public`, abre o socket com o token e
+  roda uma action pelo canal.

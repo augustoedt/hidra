@@ -33,7 +33,9 @@ defmodule HidraNew do
           hidra: {:path, String.t()} | {:github, String.t()},
           db_port: pos_integer(),
           modules: [String.t()],
-          setup?: boolean()
+          setup?: boolean(),
+          front: String.t() | nil,
+          ui: String.t() | nil
         }
 
   @typedoc "Executa `cmd` com `args` em `cd`; devolve `{saída, status}`."
@@ -57,9 +59,21 @@ defmodule HidraNew do
         ),
       db_port: parsed[:db_port] || 5432,
       modules: parsed[:with] |> split_with() |> resolve(),
-      setup?: Keyword.get(parsed, :setup, true)
+      setup?: Keyword.get(parsed, :setup, true),
+      ui: parsed[:ui]
     }
+    |> then(&Map.put(&1, :front, front_mode(parsed[:front_mode], &1.modules)))
   end
+
+  @front_modes ~w(bff public)
+
+  # O front precisa da sessão pela API (`GET /api/session`): accounts com api ou typescript.
+  defp front_mode("none", _modules), do: nil
+  defp front_mode(nil, modules), do: if(front?(modules), do: "bff")
+  defp front_mode(mode, _modules), do: mode
+
+  defp front?(modules),
+    do: "accounts" in modules and Enum.any?(~w(api typescript), &(&1 in modules))
 
   defp split_with(nil), do: @default
   defp split_with(csv), do: csv |> String.split(",", trim: true) |> Enum.map(&String.trim/1)
@@ -77,13 +91,25 @@ defmodule HidraNew do
   @doc "Erro com a correção quando `--with` tem módulo desconhecido."
   @spec validate(opts()) :: :ok | {:error, String.t()}
   def validate(opts) do
-    case Enum.reject(opts.modules, &Map.has_key?(@modules, &1)) do
-      [] ->
-        :ok
+    unknown = Enum.reject(opts.modules, &Map.has_key?(@modules, &1))
 
-      unknown ->
+    cond do
+      unknown != [] ->
         {:error,
          "--with não conhece #{Enum.join(unknown, ", ")}. Módulos: #{Enum.join(@order, ", ")}."}
+
+      opts.front not in [nil | @front_modes] ->
+        {:error, "--front-mode #{opts.front} não existe. Modos: bff, public, none."}
+
+      opts.front && not front?(opts.modules) ->
+        {:error,
+         "o front precisa de accounts e api (ou typescript) no --with; ou use --front-mode none."}
+
+      opts.front && is_nil(System.find_executable("bun")) ->
+        {:error, "o front precisa do Bun (https://bun.sh): instale, ou use --front-mode none."}
+
+      true ->
+        :ok
     end
   end
 
@@ -110,6 +136,14 @@ defmodule HidraNew do
            if "api" in opts.modules, do: cmd(runner, "mix", ["hidra.openapi"], api), else: :ok
          end},
         {"format", fn -> cmd(runner, "mix", ["format"], api) end},
+        {"front (hidra.gen.web)",
+         fn -> if opts.front, do: cmd(runner, "mix", gen_web(opts), api), else: :ok end},
+        {"ash_typescript.codegen",
+         fn ->
+           if opts.front && "typescript" in opts.modules,
+             do: cmd(runner, "mix", ["ash_typescript.codegen"], api),
+             else: :ok
+         end},
         {"git", fn -> git(runner, opts.path) end}
       ] ++ if(opts.setup?, do: setup_steps(runner, opts, api), else: [])
 
@@ -154,11 +188,25 @@ defmodule HidraNew do
             "mix hidra.check"
           ]
         end,
+      front:
+        if(opts.front,
+          do: %{
+            mode: opts.front,
+            run: "cd #{opts.name}/web && cp .env.example .env && bun run dev",
+            e2e: "cd #{opts.name}/web && E2E_EMAIL=... E2E_PASSWORD=... bun run test:e2e"
+          }
+        ),
       dev_account:
         if("rbac" in opts.modules,
           do: "conta de dono para desenvolvimento: email e senha em api/priv/repo/seeds.exs"
         )
     }
+  end
+
+  @doc false
+  def gen_web(opts) do
+    ui = if opts.ui, do: ["--ui", opts.ui], else: []
+    ["hidra.gen.web", "--mode", opts.front] ++ ui ++ ["--yes"]
   end
 
   @doc false

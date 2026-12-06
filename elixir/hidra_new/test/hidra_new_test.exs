@@ -83,6 +83,8 @@ defmodule HidraNewTest do
     assert_received {:cmd, "mix", ["ash.codegen", "initial"], _}
     assert_received {:cmd, "mix", ["hidra.tidy"], _}
     assert_received {:cmd, "mix", ["hidra.openapi"], _}
+    assert_received {:cmd, "mix", ["hidra.gen.web", "--mode", "bff", "--yes"], _}
+    refute_received {:cmd, "mix", ["ash_typescript.codegen"], _}
     assert_received {:cmd, "git", ["init", "-q"], ^root}
     assert_received {:cmd, "docker", ["compose", "up", "-d", "--wait"], ^root}
     assert_received {:cmd, "mix", ["hidra.check"], _}
@@ -124,6 +126,39 @@ defmodule HidraNewTest do
 
   test "sem --hidra-path, o Hidra vem do GitHub" do
     assert HidraNew.options("meu_app", []).hidra == {:github, "augustoedt/hidra"}
+  end
+
+  describe "--front-mode" do
+    test "padrão bff com accounts e api; none tira o front", %{tmp_dir: dir} do
+      assert opts(dir).front == "bff"
+      assert opts(dir, front_mode: "none").front == nil
+      assert opts(dir, with: "accounts,rbac").front == nil
+      assert opts(dir, with: "accounts,typescript").front == "bff"
+    end
+
+    test "public com base escolhida, e o codegen do ash_typescript depois", %{tmp_dir: dir} do
+      options = opts(dir, front_mode: "public", ui: "daisyui", with: "accounts,typescript")
+      assert {:ok, summary} = HidraNew.run(options, runner())
+
+      assert_received {:cmd, "mix",
+                       ["hidra.gen.web", "--mode", "public", "--ui", "daisyui", "--yes"], _}
+
+      assert_received {:cmd, "mix", ["ash_typescript.codegen"], _}
+      assert summary.front.mode == "public"
+    end
+
+    test "modo desconhecido ou front sem api param antes de criar", %{tmp_dir: dir} do
+      assert {:error, "módulos", message} =
+               HidraNew.run(opts(dir, front_mode: "spa"), runner())
+
+      assert message =~ "Modos: bff, public, none"
+
+      assert {:error, "módulos", message} =
+               HidraNew.run(opts(dir, front_mode: "bff", with: "accounts,rbac"), runner())
+
+      assert message =~ "accounts e api (ou typescript)"
+      refute File.exists?(Path.join(dir, "meu_app"))
+    end
   end
 
   describe "--with" do

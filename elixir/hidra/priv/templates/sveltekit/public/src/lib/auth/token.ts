@@ -1,6 +1,7 @@
 /**
- * Onde o token do login fica no cliente (modo public). O padrão é o `localStorage`; um app
- * Capacitor troca por um armazenamento seguro chamando `useTokenStore` antes do primeiro uso:
+ * Onde o token do login fica no cliente (modo public). O padrão é o `localStorage`, com uma cópia
+ * em memória: sem `localStorage` (aba privada, bloqueio) o login vale até recarregar a página. Um
+ * app Capacitor troca por um armazenamento seguro chamando `useTokenStore` antes do primeiro uso:
  *
  *     useTokenStore({ get: ..., set: ..., clear: ... });
  */
@@ -11,6 +12,7 @@ export interface TokenStore {
 }
 
 const key = 'hidra_token';
+let memory: string | null = null;
 
 const localStore: TokenStore = {
 	get: () => Promise.resolve(read()),
@@ -19,7 +21,7 @@ const localStore: TokenStore = {
 };
 
 let store: TokenStore = localStore;
-const clearedListeners = new Set<() => void>();
+const listeners = new Set<(token: string | null) => void>();
 
 /** Troca o armazenamento do token (ponto único de troca). */
 export function useTokenStore(custom: TokenStore): void {
@@ -27,33 +29,40 @@ export function useTokenStore(custom: TokenStore): void {
 }
 
 export const getToken = (): Promise<string | null> => store.get();
-export const setToken = (token: string): Promise<void> => store.set(token);
+
+/** Guarda o token e avisa quem depende dele (o socket reconecta com o novo). */
+export async function setToken(token: string): Promise<void> {
+	await store.set(token);
+	listeners.forEach((listener) => listener(token));
+}
 
 /** Apaga o token e avisa quem depende dele (o socket se desconecta). */
 export async function clearToken(): Promise<void> {
 	await store.clear();
-	clearedListeners.forEach((listener) => listener());
+	listeners.forEach((listener) => listener(null));
 }
 
-/** Chamado quando o token é apagado (logout ou token que deixou de valer). */
-export function onTokenCleared(listener: () => void): () => void {
-	clearedListeners.add(listener);
-	return () => clearedListeners.delete(listener);
+/** Chamado a cada troca do token: o novo, ou `null` quando foi apagado (logout, token inválido). */
+export function onTokenChanged(listener: (token: string | null) => void): () => void {
+	listeners.add(listener);
+	return () => listeners.delete(listener);
 }
 
 function read(): string | null {
 	try {
-		return localStorage.getItem(key);
+		return localStorage.getItem(key) ?? memory;
 	} catch {
-		return null;
+		return memory;
 	}
 }
 
 function write(token: string | null): void {
+	memory = token;
+
 	try {
 		if (token) localStorage.setItem(key, token);
 		else localStorage.removeItem(key);
 	} catch {
-		// Sem armazenamento (aba privada, bloqueio): o login vale só até recarregar.
+		// Sem `localStorage`: o token fica só em memória, até recarregar a página.
 	}
 }

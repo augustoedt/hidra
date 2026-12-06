@@ -37,7 +37,9 @@ defmodule HidraNew.ServicoIntegrationTest do
           "--db-port",
           @port,
           "--with",
-          "accounts,api,typescript"
+          "accounts,api,typescript",
+          "--front-mode",
+          "none"
         ],
         cd: Path.expand("../..", __DIR__),
         stderr_to_stdout: true

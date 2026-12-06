@@ -1,0 +1,21 @@
+<script lang="ts">
+	import { page } from '$app/state';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+</script>
+
+<svelte:head>
+	<title>{page.status} · <%= @title %></title>
+</svelte:head>
+
+<main class="flex min-h-screen items-center justify-center bg-muted px-4">
+	<Card.Root class="w-full max-w-md text-center">
+		<Card.Header>
+			<Card.Description>Erro {page.status}</Card.Description>
+			<Card.Title>{page.error?.message ?? 'Algo deu errado.'}</Card.Title>
+		</Card.Header>
+		<Card.Footer class="justify-center">
+			<Button onclick={() => location.reload()}>Tentar de novo</Button>
+		</Card.Footer>
+	</Card.Root>
+</main>

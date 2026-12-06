@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { goto, invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { signIn } from '#lib/auth/api.js';
@@ -26,6 +27,12 @@
 
 		submitting = false;
 	}
+
+	const notice =
+		'Você saiu deste aparelho, mas o servidor não confirmou o encerramento da sessão. Num computador compartilhado, entre e saia de novo quando a conexão voltar.';
+	const incomplete = $derived(
+		page.url.searchParams.get('saida') === 'incompleta' || page.state.signOut === 'incomplete'
+	);
 </script>
 
 <svelte:head>
@@ -39,6 +46,10 @@
 		<div class="card border border-base-300 bg-base-100 shadow-sm">
 			<form onsubmit={submit} class="card-body gap-4">
 				<h1 class="card-title">Entrar</h1>
+
+				{#if incomplete}
+					<div role="status" class="alert alert-warning alert-soft">{notice}</div>
+				{/if}
 
 				{#if error}
 					<div role="alert" class="alert alert-error alert-soft">{error}</div>

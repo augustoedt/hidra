@@ -1,0 +1,244 @@
+defmodule HidraNew.FrontIntegrationTest do
+  @moduledoc """
+  Fase 5, parte 5 (ADR 0025): `mix hidra.new` com o front, os dois modos rodando como em produção
+  contra o backend de verdade, e o Playwright no navegador.
+
+    * `bff` (gerado pelo `hidra.new`, base shadcn): o servidor do adapter-bun; os testes de ponta a
+      ponta gerados (sem sessão vai ao login, senha errada, login, painel e logout).
+    * `public` (`hidra.gen.web --mode public --ui daisyui`): build estático servido à parte, a API
+      em outra origem (CORS); os mesmos testes gerados e uma página deste cenário que cria um post
+      pelo RPC HTTP e lista pelo canal do socket, com o token do login.
+
+      mix test --include docker test/integration/hidra_new_front_integration_test.exs
+
+  Precisa do Docker, do Bun e dos archives `igniter_new` e `phx_new`. Derruba os servidores, o
+  container e o volume ao terminar.
+  """
+
+  use ExUnit.Case, async: false
+
+  @moduletag :docker
+  @moduletag timeout: 3_600_000
+
+  @hidra Path.expand("../../../hidra", __DIR__)
+  @root Path.expand("../../tmp/integration_front/meu_app", __DIR__)
+  @db_port "55496"
+  @api_port "4418"
+  @bff_port "4173"
+  @public_port "4174"
+
+  # Página só deste cenário: cria pelo RPC HTTP e lista pelo canal do socket (token do login).
+  @posts_page ~S"""
+  <script lang="ts">
+  	import { onMount } from 'svelte';
+  	import { createPost, listPostsChannel } from '#lib/ash/ash_rpc.js';
+  	import { rpc } from '#lib/rpc.js';
+  	import { rpcChannel } from '#lib/socket.js';
+
+  	let posts = $state<{ id: string; title: string }[]>([]);
+  	let title = $state('');
+  	let via = $state('carregando');
+
+  	async function load() {
+  		const channel = await rpcChannel();
+  		void listPostsChannel({
+  			channel,
+  			fields: ['id', 'title'],
+  			resultHandler: (result) => {
+  				posts = result.success ? result.data : [];
+  				via = result.success ? 'canal' : 'erro no canal';
+  			}
+  		});
+  	}
+
+  	async function create(event: SubmitEvent) {
+  		event.preventDefault();
+  		await createPost({ input: { title }, fields: ['id'], ...(await rpc()) });
+  		title = '';
+  		await load();
+  	}
+
+  	onMount(load);
+  </script>
+
+  <h1>Posts</h1>
+  <p>via {via}</p>
+  <form onsubmit={create}>
+  	<input aria-label="Título" bind:value={title} required />
+  	<button type="submit">Criar</button>
+  </form>
+  <ul>
+  	{#each posts as post (post.id)}
+  		<li>{post.title}</li>
+  	{/each}
+  </ul>
+  """
+
+  @posts_e2e ~S"""
+  import { expect, test } from '@playwright/test';
+
+  test('post criado pelo RPC HTTP aparece na lista que veio pelo canal do socket', async ({ page }) => {
+  	await page.goto('/login');
+  	await page.getByLabel('Email').fill(process.env.E2E_EMAIL ?? '');
+  	await page.getByLabel('Senha').fill(process.env.E2E_PASSWORD ?? '');
+  	await page.getByRole('button', { name: 'Entrar' }).click();
+  	await expect(page.getByRole('heading', { name: 'Painel' })).toBeVisible();
+
+  	await page.goto('/posts');
+  	await expect(page.getByText('via canal')).toBeVisible();
+  	await page.getByLabel('Título').fill('Post pelo canal');
+  	await page.getByRole('button', { name: 'Criar' }).click();
+  	await expect(page.getByRole('listitem').filter({ hasText: 'Post pelo canal' })).toBeVisible();
+  });
+  """
+
+  setup_all do
+    File.rm_rf!(Path.dirname(@root))
+    File.mkdir_p!(Path.dirname(@root))
+    pids = Path.join(Path.dirname(@root), "pids")
+
+    on_exit(fn ->
+      if File.exists?(pids),
+        do: System.cmd("sh", ["-c", "kill $(cat #{pids}) 2>/dev/null; true"])
+
+      System.cmd("docker", ["compose", "down", "-v"], cd: @root, stderr_to_stdout: true)
+    end)
+
+    {out, status} =
+      System.cmd(
+        "mix",
+        ~w(hidra.new #{@root} --hidra-path #{@hidra} --db-port #{@db_port}
+           --with accounts,rbac,admin,api,typescript),
+        cd: Path.expand("../..", __DIR__),
+        stderr_to_stdout: true
+      )
+
+    if status == 0, do: prepare(pids)
+    %{out: out, status: status}
+  end
+
+  test "hidra.new gera o web/ em bff (shadcn) e termina passando no hidra.check", %{
+    out: out,
+    status: status
+  } do
+    assert status == 0, out
+    result = out |> String.split("\n", trim: true) |> List.last() |> JSON.decode!()
+
+    assert "front (hidra.gen.web)" in result["steps"]
+    assert result["front"]["mode"] == "bff"
+    assert File.exists?(Path.join(@root, "web/components.json"))
+    assert File.exists?(Path.join(@root, "web/src/lib/server/ash/ash_rpc.ts"))
+  end
+
+  test "bff: os testes de ponta a ponta gerados passam no navegador" do
+    {out, status} = e2e("web", @bff_port)
+    assert status == 0, out
+    assert out =~ ~r/3 passed/, out
+  end
+
+  test "public: os testes gerados e a action pelo canal do socket passam no navegador" do
+    {out, status} = e2e("web-public", @public_port)
+    assert status == 0, out
+    assert out =~ ~r/4 passed/, out
+    refute out =~ ~r/failed/, out
+  end
+
+  # Resource com RPC, o segundo front (public), os servidores e o navegador do Playwright.
+  defp prepare(pids) do
+    api = Path.join(@root, "api")
+
+    for args <- [
+          ~w(hidra.gen.resource Blog.Post --attrs title:string:required --api --rpc --yes),
+          ~w(ash.codegen add_posts),
+          ~w(ash.migrate),
+          ~w(hidra.gen.web --path ../web-public --mode public --ui daisyui --yes),
+          ~w(ash_typescript.codegen)
+        ],
+        do: {_, 0} = run("mix", args, api)
+
+    # O codegen escreve no front do bff; o public recebe uma cópia em src/lib/ash/.
+    File.mkdir_p!(Path.join(@root, "web-public/src/lib/ash"))
+
+    for file <- ~w(ash_rpc.ts ash_types.ts ash_zod.ts),
+        do:
+          File.cp!(
+            Path.join(@root, "web/src/lib/server/ash/#{file}"),
+            Path.join(@root, "web-public/src/lib/ash/#{file}")
+          )
+
+    File.write!(
+      Path.join(api, "config/dev.exs"),
+      File.read!(Path.join(api, "config/dev.exs")) <>
+        "\nconfig :hidra, cors_origins: [\"http://localhost:#{@public_port}\"]\n"
+    )
+
+    public = Path.join(@root, "web-public")
+    File.mkdir_p!(Path.join(public, "src/routes/(app)/posts"))
+    File.write!(Path.join(public, "src/routes/(app)/posts/+page.svelte"), @posts_page)
+    File.write!(Path.join(public, "e2e/posts.e2e.ts"), @posts_e2e)
+
+    api_url = "http://localhost:#{@api_port}"
+    {_, 0} = run("bun", ~w(run build), Path.join(@root, "web"))
+    {_, 0} = run("bun", ~w(run build), public, [{"API_URL", api_url}])
+    {_, 0} = run("bunx", ~w(playwright install chromium), public)
+
+    background(pids, "mix phx.server", api, "PORT=#{@api_port}")
+    wait("#{api_url}/api/session")
+
+    background(
+      pids,
+      "bun build/index.js",
+      Path.join(@root, "web"),
+      "PORT=#{@bff_port} ORIGIN=http://localhost:#{@bff_port} API_URL=#{api_url}"
+    )
+
+    background(pids, "bun run preview --port #{@public_port} --strictPort", public, "")
+    wait("http://localhost:#{@bff_port}/login")
+    wait("http://localhost:#{@public_port}/login")
+  end
+
+  defp e2e(dir, port) do
+    seeds = File.read!(Path.join(@root, "api/priv/repo/seeds.exs"))
+
+    [email, password] =
+      Regex.run(~r/dev_owner\("([^"]+)", "([^"]+)"\)/, seeds, capture: :all_but_first)
+
+    run("bunx", ~w(playwright test --reporter=line), Path.join(@root, dir), [
+      {"E2E_BASE_URL", "http://localhost:#{port}"},
+      {"E2E_EMAIL", email},
+      {"E2E_PASSWORD", password}
+    ])
+  end
+
+  # O grupo inteiro vai para o log e para o fundo (sem segurar a saída do `sh`, que o
+  # `System.cmd` espera fechar), e o `exec` deixa o PID guardado ser o do próprio servidor.
+  defp background(pids, command, cd, env) do
+    {pid, 0} =
+      System.cmd(
+        "sh",
+        [
+          "-c",
+          "(cd #{cd} && exec env #{env} #{command}) > #{cd}/server.log 2>&1 < /dev/null & echo $!"
+        ]
+      )
+
+    File.write!(pids, String.trim(pid) <> " ", [:append])
+  end
+
+  defp wait(url, tries \\ 90) do
+    case System.cmd("curl", ["-s", "-o", "/dev/null", "-w", "%{http_code}", url]) do
+      {code, 0} when code in ["200", "401"] ->
+        :ok
+
+      _ when tries > 0 ->
+        Process.sleep(2_000)
+        wait(url, tries - 1)
+
+      other ->
+        flunk("#{url} não respondeu: #{inspect(other)}")
+    end
+  end
+
+  defp run(command, args, cd, env \\ []),
+    do: System.cmd(command, args, cd: cd, env: env, stderr_to_stdout: true)
+end

@@ -7,6 +7,12 @@ declare global {
 			token: string | null;
 			/** Sessão relida do backend a cada requisição (`GET /api/session`). */
 			session: Session | null;
+			/** A API não respondeu: a sessão é desconhecida, e o cookie fica. */
+			unavailable: boolean;
+		}
+		interface PageState {
+			/** Logout sem a revogação confirmada pela API (o login avisa). */
+			signOut?: 'incomplete';
 		}
 	}
 }

@@ -6,10 +6,14 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = () => redirect(303, '/');
 
 export const actions = {
+	/**
+	 * Sai deste aparelho sempre (apaga o cookie). Se a API não confirmou a revogação, o login avisa:
+	 * o token pode seguir valendo até vencer.
+	 */
 	default: async ({ cookies }) => {
 		const token = cookies.get(tokenCookie);
-		if (token) await signOut(token);
+		const revoked = token ? await signOut(token) : true;
 		cookies.delete(tokenCookie, { path: '/' });
-		redirect(303, '/login');
+		redirect(303, revoked ? '/login' : '/login?saida=incompleta');
 	}
 } satisfies Actions;

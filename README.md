@@ -6,19 +6,21 @@ verifiers Spark e checagens de CI) mantém o código dentro do padrão depois da
 
 > **Status:** backend pronto, com um núcleo de lint e módulos opcionais
 > ([ADR 0021](docs/decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)). O front
-> SvelteKit é a fase 5 ([roadmap](docs/plans/roadmap.md)).
+> SvelteKit sai junto, em dois modos ([ADR 0025](docs/decisions/0025-modos-de-front-e-base-visual.md)).
 
 ## Começar um projeto
 
 ```bash
 mix archive.install git https://github.com/augustoedt/hidra.git sparse elixir/hidra_new
-mix hidra.new meu_app                                    # padrão: accounts, rbac, admin, api, audit
-mix hidra.new servico --with accounts,api                # só API e autenticação (login com token)
+mix hidra.new meu_app                                    # padrão: accounts, rbac, admin, api, audit e web/ (bff, shadcn)
+mix hidra.new app --front-mode public --ui daisyui       # front estático, token no cliente (Capacitor)
+mix hidra.new servico --with accounts,api --front-mode none   # só API e autenticação (login com token)
 mix hidra.new loja --with accounts,rbac,admin,audit      # sem API JSON
 mix hidra.new saas --with accounts,rbac,admin,tenant     # multitenant
 ```
 
-O projeto nasce como monorepo (`api/`), com Postgres pelo Docker e passando no `mix hidra.check`.
+O projeto nasce como monorepo (`api/` e, com contas e API, `web/` SvelteKit), com Postgres pelo
+Docker e passando no `mix hidra.check`. O front precisa do Bun.
 Num projeto Phoenix/Ash que já existe: `mix hidra.install --with <módulos> --yes`.
 
 ## Módulos

@@ -5,7 +5,8 @@ Decidido por [ADR 0004](../decisions/0004-front-fala-com-o-backend-so-pelo-servi
 ## Base
 
 `mix hidra.gen.web` (rodado em `api/`) cria o `web/` ao lado do `api/`
-([ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md), `--mode bff|public`, `--ui tailwind|daisyui|shadcn`):
+([ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md), `--mode bff|public`, `--ui shadcn|daisyui|tailwind`;
+padrão `shadcn` no `bff` e `tailwind` no `public`). O `hidra.new` o roda sozinho ([01](01-cli-e-templates.md)):
 
 1. `sv create` na versão fixada no gerador (`sv@1.7.1`): TypeScript, Tailwind com typography e
    forms, Prettier, ESLint e o adaptador do modo (`adapter-bun` no `bff`, `adapter-static` com
@@ -28,9 +29,9 @@ marcação. Cada base traz o próprio `src/routes/layout.css` (o do `sv create`,
 
 | Base | O que entra | Onde trocar o visual |
 |---|---|---|
-| `tailwind` (padrão) | classes do Tailwind, `@tailwindcss/forms` | nas próprias telas |
+| `tailwind` (padrão no `public`) | classes do Tailwind, `@tailwindcss/forms` | nas próprias telas |
 | `daisyui` | `daisyui@5.8.1`; temas prontos desligados (`themes: false`) | `src/routes/theme.css` (cores, raios; um segundo tema com `prefersdark` dá o modo escuro) |
-| `shadcn` | `shadcn-svelte@1.8.1` e dependências fixas; `components.json`; tema do preset padrão no `layout.css`; `alert badge button card field input label separator` pelo `shadcn-svelte add` | `shadcn-svelte init --preset <código>` ou as variáveis do `layout.css` |
+| `shadcn` (padrão no `bff`) | `shadcn-svelte@1.8.1` e dependências fixas; `components.json`; tema do preset padrão no `layout.css`; `alert badge button card field input label separator` pelo `shadcn-svelte add` | `shadcn-svelte init --preset <código>` ou as variáveis do `layout.css` |
 
 No `daisyui` e no `shadcn` o `@tailwindcss/forms` sai (reestiliza os inputs deles). Os componentes
 do shadcn ficam em `src/lib/components/ui/`, fora do ESLint (código de terceiro, atualizado por
@@ -81,9 +82,14 @@ web/
   do código não muda. O guarda no cliente só decide a navegação: quem autoriza é a API.
 - **Sessão:** lida ao abrir o app e a cada `invalidate('hidra:session')` (login e logout). Token
   que deixou de valer é apagado e a área segura volta ao login.
-- **Logout:** `DELETE /api/session` (revoga), apaga o token e o socket se desconecta
-  (`onTokenCleared`).
-- **Socket:** `/socket` com o token nos `params`; o phoenix.js reconecta com espera crescente.
+- **Logout (os dois modos):** sai deste aparelho sempre (apaga o cookie ou o token); se a API não
+  confirmou a revogação (`DELETE /api/session` sem 2xx nem 401), o login avisa que o token pode
+  seguir valendo (`?saida=incompleta` no `bff`, estado da navegação no `public`).
+- **Armazenamento:** o padrão guarda no `localStorage` e em memória; com o `localStorage`
+  bloqueado, o login vale até recarregar a página. `onTokenChanged` avisa cada troca.
+- **Socket:** `/socket` com o token atual nos `params` (relido a cada reconexão); chamadas ao
+  mesmo tempo esperam a mesma conexão; trocar o token reconecta com o novo e apagar desconecta;
+  `rpcChannel()` rejeita em recusa e em timeout. O phoenix.js reconecta com espera crescente.
   As funções `...Channel` do ash_typescript recebem `channel: await rpcChannel()`. Em produção,
   a origem do front também entra no `check_origin` do endpoint (o `/socket` não passa pelo CORS).
 - **Build:** `API_URL=https://api.exemplo.com bun run build` gera `build/` estático com a URL
@@ -94,8 +100,15 @@ web/
 - `sv create --types ts` com `strict`; todo arquivo em `src/` é `.ts` ou `.svelte` com
   `<script lang="ts">`;
 - imports internos pelo `#lib/...` do `package.json` (o padrão do SvelteKit da versão fixada);
-- `bun run check` (`svelte-check`) e `bun run lint` (Prettier e ESLint com tipos) fazem parte do
-  `hidra.check` (etapa `web`, regra `check/web`), sem erros nem avisos.
+- `bun run check` (`svelte-check`), `bun run lint` (Prettier e ESLint com tipos) e `bun run test`
+  (Vitest, projeto `server` do add-on do `sv`) fazem parte do `hidra.check` (etapa `web`, regra
+  `check/web`), sem erros nem avisos. Os testes gerados cobrem a sessão (401 × 5xx × rede), o
+  logout, o token (armazenamento bloqueado, troca) e o socket (conexão única, troca de token,
+  timeout).
+- Ponta a ponta: `e2e/session.e2e.ts` (Playwright) com o backend de pé: sem sessão vai ao login,
+  senha errada mostra o erro, login abre o painel e o logout fecha a área segura. Roda com
+  `E2E_EMAIL=... E2E_PASSWORD=... bun run test:e2e` (a conta de dev está no seed); `E2E_BASE_URL`
+  aponta um front já rodando. Fica fora do `hidra.check`, que não sobe o backend.
 
 ## Fluxo de uma requisição
 
@@ -103,7 +116,8 @@ web/
 2. Chama `GET /api/session` e guarda o token e a sessão em `locals`: conta, realm, papel,
    `permissions` efetivas, tenant e unidade. O front nunca envia o tenant: o backend o tira do
    ator. A sessão é relida a cada requisição, então uma permissão ou um token revogado vale no
-   próximo clique (o cookie inválido é apagado).
+   próximo clique. Só o 401 apaga o cookie; com a API fora do ar (rede, 5xx) o cookie fica e a
+   área segura mostra a página de erro 503 (`+error.svelte`), e a sessão volta com a API.
 3. `+layout.server.ts` do grupo `(app)` redireciona para `/login` se não houver sessão.
 4. `+page.server.ts` chama as funções do `ash_typescript` com `...rpc(locals)` e devolve só o que a
    página precisa.

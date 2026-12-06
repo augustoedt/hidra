@@ -10,7 +10,12 @@ defmodule Mix.Tasks.Hidra.Gen.WebTest do
   setup %{tmp_dir: tmp} do
     web = Path.join(tmp, "web")
     File.mkdir_p!(Path.join(web, "src/routes"))
-    File.write!(Path.join(web, "package.json"), ~s|{"scripts": {"format": "true"}}|)
+
+    File.write!(
+      Path.join(web, "package.json"),
+      ~s|{"scripts": {"format": "true"}, "devDependencies": {"vitest": "5", "@playwright/test": "1"}}|
+    )
+
     File.write!(Path.join(web, "src/app.d.ts"), "// interface Locals {}\n")
     File.write!(Path.join(web, "src/routes/layout.css"), "@import 'tailwindcss';\n")
 
@@ -23,7 +28,7 @@ defmodule Mix.Tasks.Hidra.Gen.WebTest do
   end
 
   test "escreve sessão, login, logout e área segura com o título", %{web: web} do
-    Web.run(["--path", web, "--title", "Meu Teste"])
+    Web.run(["--path", web, "--ui", "tailwind", "--title", "Meu Teste"])
 
     for file <- ~w[src/hooks.server.ts src/env.ts src/lib/server/auth.ts src/lib/server/rpc.ts
                    src/routes/login/+page.server.ts src/routes/logout/+page.server.ts
@@ -49,17 +54,17 @@ defmodule Mix.Tasks.Hidra.Gen.WebTest do
     refute File.exists?(Path.join(web, "src/hooks.server.ts"))
     refute File.exists?(Path.join(web, "src/lib/server"))
     refute File.exists?(Path.join(web, "src/routes/logout"))
-    assert File.read!(Path.join(web, "src/app.d.ts")) =~ "interface Locals {}"
+    assert File.read!(Path.join(web, "src/app.d.ts")) =~ "signOut?: 'incomplete'"
     assert File.read!(Path.join(web, "vite.config.ts")) =~ "fallback: 'index.html'"
     assert File.read!(Path.join(web, "src/routes/login/+page.svelte")) =~ "setToken(token)"
   end
 
   test "rodar de novo não sobrescreve o que o projeto mudou", %{web: web} do
-    Web.run(["--path", web])
+    Web.run(["--path", web, "--ui", "tailwind"])
     page = Path.join(web, "src/routes/(app)/+page.svelte")
     File.write!(page, "meu painel\n")
 
-    Web.run(["--path", web])
+    Web.run(["--path", web, "--ui", "tailwind"])
     assert File.read!(page) == "meu painel\n"
   end
 

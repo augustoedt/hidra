@@ -40,6 +40,12 @@ Detalhes abaixo, só para quem vai executar o plano.
    `daisyui` e do `shadcn` foram conferidas no navegador.
 5. **Prova:** cenários com Docker para `bff` e `public`, com login, sessão e, no `public`, uma
    action pelo canal.
+   Feita (2026-12-06): o `hidra.new` gera o `web/` (`--front-mode`, `--ui`) e o cenário
+   `hidra_new_front_integration_test.exs` roda os dois modos como em produção (bff no servidor do
+   adapter-bun, public como build estático em outra origem) com o Playwright: os testes de ponta a
+   ponta gerados passam nos dois e, no public, um post criado pelo HTTP aparece na lista que veio
+   pelo canal do socket. Antes disso, a revisão do front trouxe as correções de sessão, logout,
+   socket e armazenamento, com testes Vitest gerados.
 
 Depois (fora desta primeira entrega): tradução (Paraglide), o admin no modo `api`
 (`hidra.gen.admin` gerando Svelte), regras de lint do front (`front/*`) e os pacotes npm próprios,

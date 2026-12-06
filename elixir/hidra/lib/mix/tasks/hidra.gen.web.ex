@@ -4,9 +4,9 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
   @moduledoc """
   Cria o front SvelteKit do monorepo (fase 5, ADR 0025), rodando dentro de `api/`:
 
-      mix hidra.gen.web                       # ../web, modo bff, base tailwind
+      mix hidra.gen.web                       # ../web, modo bff, base shadcn
       mix hidra.gen.web --mode public         # app estático (SPA, Capacitor), token no cliente
-      mix hidra.gen.web --ui daisyui          # base visual: tailwind (padrão), daisyui ou shadcn
+      mix hidra.gen.web --ui daisyui          # base: shadcn (padrão no bff), daisyui ou tailwind (padrão no public)
       mix hidra.gen.web --mode bff --ui shadcn --title "Meu App"
 
   Modos:
@@ -20,10 +20,10 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
 
   Bases visuais (`--ui`), uma ou outra, todas sobre o Tailwind:
 
-    * `tailwind` (padrão): classes do Tailwind direto, com `@tailwindcss/forms`.
+    * `tailwind` (padrão no `public`): classes do Tailwind direto, com `@tailwindcss/forms`.
     * `daisyui`: componentes por classe (`btn`, `card`, `input`) e o tema do app em
       `src/routes/theme.css` (cores, raios), para trocar sem mexer nas telas.
-    * `shadcn`: componentes shadcn-svelte copiados para `src/lib/components/ui/` pelo
+    * `shadcn` (padrão no `bff`, ADR 0025): componentes shadcn-svelte copiados para `src/lib/components/ui/` pelo
       `shadcn-svelte add` (fora do ESLint, como código de terceiro), com o `components.json` e o
       tema do preset padrão no `layout.css`. Outro preset: `shadcn-svelte init --preset <código>`.
 
@@ -46,6 +46,8 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
   @sv "1.7.1"
   @modes ~w(bff public)
   @uis ~w(tailwind daisyui shadcn)
+  # Base padrão por modo: shadcn no bff (ADR 0025); no public, só Tailwind.
+  @default_ui %{"bff" => "shadcn", "public" => "tailwind"}
   @daisyui "daisyui@5.8.1"
   @shadcn "shadcn-svelte@1.8.1"
   @shadcn_deps ~w(shadcn-svelte@1.8.1 bits-ui@2.21.0 @internationalized/date@3.12.4
@@ -65,10 +67,13 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
         strict: [path: :string, mode: :string, ui: :string, title: :string, yes: :boolean]
       )
 
-    path = Path.expand(opts[:path] || "../web")
     mode = opts[:mode] || "bff"
-    ui = opts[:ui] || "tailwind"
+    ui = opts[:ui] || Map.get(@default_ui, mode, "tailwind")
+    check!(mode, ui)
+    generate(Path.expand(opts[:path] || "../web"), mode, ui, opts[:title] || title())
+  end
 
+  defp check!(mode, ui) do
     cond do
       mode not in @modes ->
         Mix.raise("--mode #{mode} ainda não existe. Modos: #{Enum.join(@modes, ", ")}.")
@@ -80,12 +85,15 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
         Mix.raise("O front precisa do Bun (https://bun.sh): instale e rode de novo.")
 
       true ->
-        generate(path, mode, ui, opts[:title] || title())
+        :ok
     end
   end
 
   defp generate(path, mode, ui, title) do
     unless File.dir?(path), do: create(path, mode)
+    # Os add-ons de teste entram antes: os exemplos deles também saem em `remove_defaults`.
+    vitest(path)
+    playwright(path)
     remove_defaults(path, mode)
     if mode == "bff", do: bun_build(path)
     typescript? = typescript?()
@@ -137,6 +145,8 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
         "eslint",
         "tailwindcss=plugins:typography,forms",
         "sveltekit-adapter=adapter:#{adapter}",
+        "vitest=usages:unit",
+        "playwright=demo:no",
         "--install",
         "bun"
       ],
@@ -164,10 +174,12 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
   end
 
   # Arquivos do `sv create` que o Hidra substitui, só enquanto estão intocados: a página de
-  # boas-vindas ocupa a rota "/" (a da área segura) e o `app.d.ts` vazio não tipa `locals`.
+  # boas-vindas ocupa a rota "/" (a da área segura) e o `app.d.ts` vazio não tipa `locals` nem o `PageState`.
   @defaults [
     {"src/routes/+page.svelte", {:contains, "svelte.dev/docs/kit"}},
-    {"src/app.d.ts", {:contains, "// interface Locals {}"}, ~w(bff)},
+    {"src/app.d.ts", {:contains, "// interface Locals {}"}},
+    {"playwright.config.ts", {:contains, "npm run build && npm run preview"}},
+    {"src/routes/page.svelte.e2e.ts", {:contains, "has expected h1"}},
     {"src/routes/layout.css",
      {:equals,
       "@import 'tailwindcss';\n@plugin '@tailwindcss/forms';\n@plugin '@tailwindcss/typography';"}}
@@ -180,6 +192,65 @@ defmodule Mix.Tasks.Hidra.Gen.Web do
         file = Path.join(path, file),
         File.regular?(file) and untouched?(File.read!(file), test),
         do: File.rm!(file)
+  end
+
+  # Testes unitários do front (Vitest, projeto `server` do add-on): o `test` roda uma vez, sem
+  # watch e sem passar pelo npm; o exemplo do add-on sai. Front de antes do Vitest ganha o add-on.
+  defp vitest(path) do
+    package = Path.join(path, "package.json")
+
+    unless File.read!(package) =~ ~s("vitest"),
+      do: bun!(["x", "sv@#{@sv}", "add", "vitest=usages:unit", "--install", "bun"], path)
+
+    content = File.read!(package)
+
+    if content =~ ~s("test": "npm run test:unit -- --run"),
+      do:
+        File.write!(
+          package,
+          String.replace(
+            content,
+            ~s("test": "npm run test:unit -- --run"),
+            ~s("test": "vitest --run")
+          )
+        )
+
+    example = Path.join(path, "src/lib/vitest-examples")
+
+    if File.dir?(example) and Enum.all?(File.ls!(example), &(&1 =~ ~r/^greet/)),
+      do: File.rm_rf!(example)
+  end
+
+  # Testes de ponta a ponta (Playwright): `test:e2e`, rodado com o backend de pé; o `test` fica só
+  # com o Vitest (o que o `hidra.check` roda). Front de antes do Playwright ganha o add-on.
+  defp playwright(path) do
+    package = Path.join(path, "package.json")
+
+    unless File.read!(package) =~ ~s("@playwright/test"),
+      do: bun!(["x", "sv@#{@sv}", "add", "playwright=demo:no", "--install", "bun"], path)
+
+    scripts =
+      package
+      |> File.read!()
+      |> String.replace(~r/"test": "[^"]*"/, ~s("test": "vitest --run"), global: false)
+      |> String.replace(~r/"test:e2e": "[^"]*"/, ~s("test:e2e": "playwright test"), global: false)
+
+    File.write!(package, scripts)
+    e2e_in_tsconfig(path)
+  end
+
+  # O `tsconfig.json` do `sv` lista o que entra na checagem de tipos (e no ESLint com tipos): sem
+  # `e2e`, o lint falha nos testes de ponta a ponta.
+  defp e2e_in_tsconfig(path) do
+    tsconfig = Path.join(path, "tsconfig.json")
+    content = if File.regular?(tsconfig), do: File.read!(tsconfig), else: ""
+
+    if content =~ ~s("src",) and not (content =~ ~s("e2e")),
+      do:
+        File.write!(
+          tsconfig,
+          String.replace(content, ~s("src",), ~s("src",\n\t\t"e2e",), global: false)
+        )
   end
 
   defp with_modes({file, test}), do: {file, test, @modes}

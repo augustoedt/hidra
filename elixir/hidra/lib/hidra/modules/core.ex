@@ -389,13 +389,13 @@ defmodule Hidra.Modules.Core do
     },
     %Rule{
       id: "check/web",
-      mechanism: "hidra.check: bun run check e bun run lint no web/",
+      mechanism: "hidra.check: bun run check, bun run lint e bun run test no web/",
       origin: "padrão do framework",
       message: "O front não passou nas verificações.",
       why:
         "Erro de tipo ou de lint no front quebra o build ou esconde um bug que o backend não vê.",
       fix:
-        "Rode `bun run check` e `bun run lint` dentro de `web/` e corrija o que aparecer em `detail` (`bun run format` resolve a formatação)."
+        "Rode `bun run check`, `bun run lint` e `bun run test` dentro de `web/` e corrija o que aparecer em `detail` (`bun run format` resolve a formatação)."
     },
     %Rule{
       id: "check/test",

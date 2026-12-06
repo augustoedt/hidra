@@ -8,7 +8,8 @@ defmodule Mix.Tasks.Hidra.New do
       mix hidra.new meu_app --realms backoffice,product --auth password,google --db-port 5433
       mix hidra.new meu_app --no-setup            # sem subir o Postgres nem rodar o check
       mix hidra.new loja    --with accounts,rbac,admin,audit
-      mix hidra.new servico --with accounts,api   # só API, autenticação e regra de negócio
+      mix hidra.new servico --with accounts,api --front-mode none   # só API
+      mix hidra.new app --front-mode public --ui daisyui   # front estático, token no cliente
       mix hidra.new --questions                   # o que perguntar antes, em JSON
 
   Faz, sem perguntas: a raiz (`AGENTS.md`, `README.md`, `docs/`, `docker-compose.yml`); o
@@ -30,6 +31,12 @@ defmodule Mix.Tasks.Hidra.New do
   `backoffice,product`), `--auth` (padrão `password`), `--db-port` (padrão 5432), `--hidra-path`
   (usa um checkout local do Hidra em vez do GitHub), `--no-setup`.
 
+  Front (ADR 0025): com `accounts` e `api` (ou `typescript`), gera o `web/` SvelteKit pelo
+  `mix hidra.gen.web` (precisa do Bun). `--front-mode bff` (padrão: o servidor do SvelteKit fala com
+  a API, token em cookie httpOnly), `public` (app estático, token no cliente, pronto para o
+  Capacitor) ou `none`. `--ui shadcn|daisyui|tailwind` (padrão: shadcn no `bff`, tailwind no
+  `public`).
+
   Termina com uma linha JSON: `{"ok":true,"path":...,"steps":[...],"next":[...]}` ou, no erro,
   `{"ok":false,"step":...,"output":...}` e status 1.
   """
@@ -44,6 +51,8 @@ defmodule Mix.Tasks.Hidra.New do
     hidra_path: :string,
     with: :string,
     setup: :boolean,
+    front_mode: :string,
+    ui: :string,
     questions: :boolean
   ]
 

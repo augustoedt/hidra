@@ -40,12 +40,14 @@ ponta (token → permissão) num projeto completo.
 
 ## Próximo passo
 
-1. Fase 5: front gerado ([plano](../plans/front.md), [ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md)):
-   modos `bff` e `public` e base visual `--ui`. Feitas: parte 1 (`GET /api/session` e CORS), 2
-   (`mix hidra.gen.web`, modo `bff`), 3 (`--mode public`) e 4 (`--ui tailwind|daisyui|shadcn`),
-   mais a conta de dono de dev no seed ([02](../spec/02-rbac.md)). Próxima, a parte 5 (prova com
-   Docker dos dois modos).
-2. Módulos de integração (5b) depois da fase 5.
+1. Módulos de integração (5b). A fase 5 (front gerado, [plano](../plans/front.md),
+   [ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md)) foi concluída em 2026-12-06:
+   sessão e CORS, `mix hidra.gen.web` nos dois modos e nas três bases, o front no `hidra.new`
+   (`--front-mode`, `--ui`), testes Vitest e Playwright gerados e a prova com Docker dos dois modos
+   no navegador. Fica para depois do 5b: tradução (Paraglide), o admin em Svelte e pacotes npm
+   próprios.
+2. Pendência pequena: a conta com unidade (`belongs_to :unit` no `User`) não confere se a unidade
+   é do tenant da conta (mesma validação dos resources com unidade).
 
 ## Questões em aberto
 
@@ -58,6 +60,18 @@ ponta (token → permissão) num projeto completo.
 
 ## Armadilhas conhecidas
 
+- O `tsconfig.json` do `sv` lista o que entra na checagem de tipos: sem `"e2e"`, o ESLint com tipos
+  falha nos testes do Playwright (o gerador acrescenta). Os add-ons do `sv` criam exemplos
+  (`vitest-examples/`, `page.svelte.e2e.ts`) que o gerador remove enquanto intocados.
+- Servidor em segundo plano num teste Elixir: `System.cmd("sh", ["-c", "cmd > log &"])` trava se
+  o subshell segurar a saída; use `(cd X && exec env ... cmd) > log 2>&1 < /dev/null &`.
+- Revisão do front de 2026-12-04 (quatro achados, reais e corrigidos): logout ignorava a falha da
+  revogação; API fora do ar apagava a sessão; socket com token velho, conexão duplicada e timeout
+  sem resposta; `localStorage` bloqueado sem o fallback em memória. Cobertos por testes Vitest
+  gerados no front.
+- `Response` com status 204 não aceita corpo (nem string vazia): o `fetch` falso dos testes usa
+  `null`. A regra `svelte/no-navigation-without-resolve` não aceita `goto` com query colada no
+  `resolve()`: o aviso de logout no `public` vai pelo estado da navegação.
 - Revisão externa de 2026-12-04 (cinco achados, todos reais e corrigidos): Google recriava o
   perfil e falhava no segundo login; o LiveView não via a suspensão; sem o rbac a suspensão não
   valia (agora regra `accounts/active-only-subject` no `get_by_subject`); gestor criava papel

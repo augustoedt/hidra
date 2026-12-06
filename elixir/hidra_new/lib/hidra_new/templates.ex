@@ -44,7 +44,7 @@ defmodule HidraNew.Templates do
     """
     # #{opts.name}
 
-    Monorepo: `api/` (Phoenix, Ash e Hidra).
+    Monorepo: `api/` (Phoenix, Ash e Hidra)#{if opts[:front], do: " e `web/` (SvelteKit, modo `#{opts.front}`)", else: ""}.
 
     ## Rodar
 
@@ -55,14 +55,32 @@ defmodule HidraNew.Templates do
     mix run priv/repo/seeds.exs      # papéis do sistema e, com rbac, a conta de dono de dev
     mix phx.server                   # http://localhost:4000#{if "admin" in opts.modules, do: ", admin em /admin", else: ""}
     ```
-    #{owner(opts)}
+    #{owner(opts)}#{front(opts)}
     ## Verificar
 
     ```bash
-    cd api && mix hidra.check
+    cd api && mix hidra.check        # também o check, o lint e os testes do web/
     ```
     """
   end
+
+  defp front(%{front: mode}) when is_binary(mode) do
+    """
+
+    ## Front (`web/`, modo `#{mode}`)
+
+    ```bash
+    cd web
+    cp .env.example .env             # API_URL do backend
+    bun run dev                      # http://localhost:5173
+    bun run test                     # testes unitários (Vitest)
+    bunx playwright install chromium # uma vez
+    E2E_EMAIL=... E2E_PASSWORD=... bun run test:e2e   # ponta a ponta, com o backend de pé
+    ```
+    """
+  end
+
+  defp front(_opts), do: ""
 
   defp owner(opts) do
     if "rbac" in opts.modules do

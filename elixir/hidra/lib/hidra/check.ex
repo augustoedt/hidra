@@ -10,7 +10,8 @@ defmodule Hidra.Check do
   4. `codegen`: `mix ash.codegen --check`, quando o projeto usa Ash
   5. `openapi`: `mix hidra.openapi --check`, quando o projeto tem router do AshJsonApi
   6. `test`: `mix test` (`mix test --stale` com `changed: true`)
-  7. `web`: `bun run check` (svelte-check) e `bun run lint` (Prettier e ESLint) no `web/` do monorepo
+  7. `web`: `bun run check` (svelte-check), `bun run lint` (Prettier e ESLint) e, quando existe,
+     `bun run test` (Vitest) no `web/` do monorepo
 
   O resultado tem `status` (`"passed"` ou `"failed"`), a lista de `steps` e a lista de
   `findings` (`Hidra.Finding`).
@@ -181,8 +182,10 @@ defmodule Hidra.Check do
   defp web_app?(dir), do: File.regular?(Path.join(dir, "package.json"))
 
   defp web_check(ctx, web) do
+    scripts = if web_script?(web, "test"), do: ["check", "lint", "test"], else: ["check", "lint"]
+
     findings =
-      for script <- ["check", "lint"],
+      for script <- scripts,
           {out, status} = ctx.web_runner.(["run", script], web),
           status != 0 do
         Finding.from_rule("check/web",
@@ -193,6 +196,13 @@ defmodule Hidra.Check do
       end
 
     if findings == [], do: :ok, else: {:error, findings}
+  end
+
+  defp web_script?(web, script) do
+    case File.read(Path.join(web, "package.json")) do
+      {:ok, content} -> content =~ ~s("#{script}":)
+      _ -> false
+    end
   end
 
   defp bun(args, cd) do

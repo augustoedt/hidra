@@ -7,15 +7,19 @@ export const ssr = false;
 export const prerender = false;
 
 /**
- * Lê a sessão do token ao abrir o app e a cada `invalidate('hidra:session')` (login, logout).
- * Token que deixou de valer (revogado, vencido) é apagado e a área segura volta ao login.
+ * Lê a sessão do token ao abrir o app e a cada `invalidate('hidra:session')` (login, logout). Só
+ * o 401 apaga o token; com a API fora do ar o token fica, e a área segura mostra a página de erro.
  */
 export const load: LayoutLoad = async ({ depends }) => {
 	depends('hidra:session');
 
 	const token = await getToken();
-	const session = token ? await fetchSession(token) : null;
+	const result = token ? await fetchSession(token) : null;
 
-	if (token && !session) await clearToken();
-	return { session };
+	if (result?.kind === 'invalid') await clearToken();
+
+	return {
+		session: result?.kind === 'ok' ? result.session : null,
+		unavailable: result?.kind === 'unavailable'
+	};
 };

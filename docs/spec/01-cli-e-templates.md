@@ -25,10 +25,12 @@ repositórios separados.
    Phoenix e só as dependências dos módulos escolhidos.
 3. Acrescenta os pacotes do Hidra: `hidra` e um por módulo escolhido (`hidra_accounts`...).
 4. Roda `mix hidra.install --with <módulos>`.
-5. (Fase 5) Se `--front svelte`, roda `sv create web` com a versão fixada e aplica o template do
-   front pelos add-ons do `@hidra/sv` ([04](04-front-sveltekit.md), [09](09-geradores.md#add-ons-do-sv)).
-6. Sobe o Postgres pelo `docker-compose.yml` gerado, roda `mix ash.setup`, o `hidra.tidy` e o
-   `mix hidra.check`. O projeto nasce passando em todas as regras.
+5. Com `accounts` e `api` (ou `typescript`), gera o `web/` pelo `mix hidra.gen.web` no modo e na
+   base pedidos ([04](04-front-sveltekit.md)) e, com `typescript`, roda o `ash_typescript.codegen`
+   para dentro dele. Precisa do Bun; `--front-mode none` pula.
+6. Sobe o Postgres pelo `docker-compose.yml` gerado, roda `mix ash.setup`, o seed, o `hidra.tidy`
+   e o `mix hidra.check` (com o `web/`: check, lint e testes do front). O projeto nasce passando em
+   todas as regras.
 
 O comando não faz perguntas. Tudo é flag com valor padrão, e por isso pode rodar sem terminal
 interativo (agente, CI). Essa é a diferença em relação às skills atuais, que dependem de
@@ -46,7 +48,8 @@ responder prompts do `sv` e do Igniter.
 | `--app` | atom | derivado do nome | Nome do app OTP. |
 | `--no-setup` | — | com setup | Pula o Docker, o `ash.setup` e o `hidra.check` do fim (projeto criado sem banco). |
 | `--admin` | `liveview`, `api` | `liveview` | (Fase 5) Template do admin ([08](08-admin.md)); hoje só `liveview`. |
-| `--front` | `svelte`, `none` | `svelte` | (Fase 5) `svelte` gera `web/`; hoje o projeto sai só com `api/`. |
+| `--front-mode` | `bff`, `public`, `none` | `bff` (com accounts e api/typescript) | Gera o `web/` SvelteKit ([ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md)): `bff` com o token em cookie httpOnly, `public` estático com o token no cliente. Sem accounts e api, o padrão é `none`. |
+| `--ui` | `shadcn`, `daisyui`, `tailwind` | `shadcn` no `bff`, `tailwind` no `public` | Base visual das telas geradas. |
 
 Extensões do ecossistema que não são módulos do Hidra (AshOban, AshStateMachine, AshAi...)
 entram pelo instalador de cada uma (`mix igniter.install ash_oban`); o catálogo e o que o Hidra
@@ -55,7 +58,7 @@ acrescenta a elas estão em [10](10-modulos.md).
 As versões ficam fixadas no pacote `hidra` (uma matriz por versão do framework) e são
 atualizadas por release, nunca resolvidas na hora da geração.
 
-## Árvore gerada (`--admin liveview --realms backoffice,product --front svelte`)
+## Árvore gerada (`--realms backoffice,product --front-mode bff`)
 
 ```
 meu_app/                           raiz do monorepo, um repositório git
@@ -66,7 +69,8 @@ meu_app/                           raiz do monorepo, um repositório git
 ├── .claude/settings.json          hook do agente (lint do arquivo editado)
 ├── api/                           Phoenix/Ash
 │   └── (árvore abaixo)
-└── web/                           SvelteKit (ver 04-front-sveltekit.md)
+└── web/                           SvelteKit (ver 04-front-sveltekit.md): login, sessão, área segura,
+                                   testes Vitest e e2e/ (Playwright)
 ```
 
 Dentro de `api/`:
@@ -84,7 +88,7 @@ api/
 │   └── accounts/product_profile.ex
 ├── lib/meu_app_web/
 │   ├── live/admin/                shell, dashboard vazio, papéis e contas (template de 08-admin.md)
-│   ├── controllers/session_controller.ex   GET/POST/DELETE /api/session para o BFF
+│   ├── controllers/session_controller.ex   GET e DELETE /api/session (sessão e logout)
 │   └── router.ex                  pipelines com Hidra.Access.Plug e on_mount
 ├── test/meu_app/access/           cobertura do catálogo, escalada, revogação
 └── .credo.exs                     com os checks do hidra ligados

@@ -8,13 +8,16 @@
 
 	let { data, children }: LayoutProps = $props();
 
-	/** Logout: revoga o token no backend e apaga no cliente (o socket se desconecta). */
+	/**
+	 * Logout: sai deste aparelho sempre (apaga o token; o socket se desconecta). Se a API não
+	 * confirmou a revogação, o login avisa: o token pode seguir valendo até vencer.
+	 */
 	async function logout() {
 		const token = await getToken();
-		if (token) await signOut(token).catch(() => undefined);
+		const revoked = token ? await signOut(token) : true;
 		await clearToken();
 		await invalidate('hidra:session');
-		await goto(resolve('/login'));
+		await goto(resolve('/login'), { state: revoked ? {} : { signOut: 'incomplete' } });
 	}
 </script>
 
