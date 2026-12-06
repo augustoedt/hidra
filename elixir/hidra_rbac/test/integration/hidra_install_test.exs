@@ -181,6 +181,36 @@ defmodule Hidra.Integration.HidraInstallTest do
     assert out =~ "CARLA=ok:backoffice PRODUTO=0 BACKOFFICE=1", out
   end
 
+  test "módulo de integração: permissão, Reactor e público; compila e os testes gerados passam" do
+    for args <- [
+          ~w(hidra.gen.integration Integracoes.Correio --actions enviar,consultar --permission correio_usar --yes),
+          ~w(hidra.gen.integration Integracoes.Pagamento --actions cobrar --permission pagamentos_cobrar --reactor --yes),
+          ~w(hidra.gen.integration Integracoes.Cep --actions buscar --public --yes)
+        ] do
+      {out, status} = mix(args)
+      assert status == 0, out
+    end
+
+    correio = File.read!(Path.join(@root, "lib/demo/integracoes/correio.ex"))
+    assert correio =~ "use Hidra.Resource"
+    assert correio =~ ~r/action\(?\s*:enviar, :correio_usar/
+
+    assert File.read!(Path.join(@root, "lib/demo/integracoes/pagamento.ex")) =~
+             "run(reactor(Demo.Integracoes.Pagamento.CobrarReactor))"
+
+    for file <- @ets, do: use_ets(file)
+
+    {out, status} =
+      System.cmd("mix", ["test", "test/demo/integracoes"],
+        cd: @root,
+        stderr_to_stdout: true,
+        env: [{"MIX_ENV", "test"}]
+      )
+
+    assert status == 0, out
+    assert out =~ "5 tests, 0 failures"
+  end
+
   @plan ~S"""
   {"steps": [
     {"gen": "resource", "args": ["Invitations.Invitation"], "opts": {"attrs": "email:string:required,note:string"}},

@@ -106,6 +106,27 @@ defmodule Hidra.Integration.HidraInstallAccountsTest do
     assert out =~ "TOKEN_ATIVA=true TOKEN_SUSPENSA=false"
   end
 
+  test "módulo de integração sem o rbac: policy que exige ator; os testes gerados passam" do
+    {out, status} = mix(~w(hidra.gen.integration Integracoes.Cep --actions buscar --yes))
+    assert status == 0, out
+
+    cep = File.read!(Path.join(@root, "lib/demo/integracoes/cep.ex"))
+    assert cep =~ "authorize_if(actor_present())" or cep =~ "authorize_if actor_present()"
+    refute cep =~ "permissions do"
+
+    for file <- ["lib/demo/accounts/user.ex", "lib/demo/accounts/token.ex"], do: use_ets(file)
+
+    {out, status} =
+      System.cmd("mix", ["test", "test/demo/integracoes"],
+        cd: @root,
+        stderr_to_stdout: true,
+        env: [{"MIX_ENV", "test"}]
+      )
+
+    assert status == 0, out
+    assert out =~ "2 tests, 0 failures"
+  end
+
   @plan ~S"""
   {"steps": [
     {"gen": "resource", "args": ["Invitations.Invitation"], "opts": {"attrs": "email:string:required,note:string"}},

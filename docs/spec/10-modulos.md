@@ -52,9 +52,14 @@ Reactor):
 - Erro do serviço externo vira erro de validação legível (`api/provider-errors-as-validation`,
   [03](03-api.md)).
 
-O gerador `hidra.gen.integration Integracoes.Nome --actions a,b` cria o resource, as generic
-actions vazias, o bloco `permissions`, o `define` no domain e o teste. O projeto escreve só o
-corpo de cada `run`.
+O gerador `hidra.gen.integration Integracoes.Nome --actions a,b --permission p` cria o resource,
+as generic actions (`action :a, :map` com o argumento `input`, devolvendo o próprio `input`), o
+bloco `permissions` (ou `--public`; sem o rbac, policy que exige ator), o `define :a_<singular>` no
+domain e o teste (quem pode chama, quem não pode é recusado). Com `--reactor`, cada action roda
+`run reactor(<Resource>.<Action>Reactor)`, um Reactor com um passo e o `undo` dele. O projeto
+escreve só o corpo de cada `run` (ou os passos do Reactor). Implementado na fase 5b, parte 1
+(2026-12-06), validado nos testes de integração do rbac (as três variantes) e do accounts (sem
+rbac). AshOban fica como orientação: a action é o que o job chama.
 
 ## Permissões: por que uma extensão própria
 

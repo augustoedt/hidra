@@ -12,6 +12,7 @@ O Hidra verifica se o projeto Phoenix + Ash segue o padrão. As regras não são
 | Pedido genérico de uma parte nova ("crie um blog") | `mix hidra.gen --questions --format json`: pergunte ao usuário, monte o plano com as respostas |
 | Ver os geradores ligados no projeto | `mix hidra.gen --list --format json` |
 | Criar código novo (domain, resource, action, permissão, tela) | o gerador do catálogo; vários de uma vez: `mix hidra.plan apply plano.json --yes` |
+| Lógica que não é registro (serviço externo, cálculo, fluxo com desfazer) | `mix hidra.gen.integration Integracoes.Nome --actions a,b --permission p --yes` (`--reactor` para passos com desfazer; `--public` sem permissão) |
 | Verificar durante a tarefa | `mix hidra.check --changed --format json` |
 | Verificar antes de entregar | `mix hidra.check --format json` |
 | Entender um achado | `mix hidra.explain <regra>` (ex.: `mix hidra.explain struct/known-module-kind`) |
@@ -59,8 +60,8 @@ Resumo da tabela "Choosing the Right Tool" do guia Multi-Step Actions do Ash
 | Criar ou alterar registros relacionados que vêm na entrada | `manage_relationship` |
 | Efeito colateral antes ou depois da action | hook (`before_action`, `after_action`, `after_transaction`) |
 | Outros resources reagirem sem a action saber deles | signals |
-| Vários passos dependentes ou serviços externos com desfazer | Reactor numa generic action |
-| Operação que não é create/read/update/destroy | generic action (`action :nome, :tipo`) |
+| Vários passos dependentes ou serviços externos com desfazer | Reactor numa generic action (`mix hidra.gen.integration ... --reactor`) |
+| Operação que não é create/read/update/destroy | generic action (`action :nome, :tipo`; num resource só de operações, `mix hidra.gen.integration`) |
 | Trabalho durável (fila, agendamento) | AshOban |
 
 Nunca uma transação montada à mão (`Ash.transaction`), nem lógica de negócio na web.

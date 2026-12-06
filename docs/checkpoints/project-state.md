@@ -40,7 +40,11 @@ ponta (token → permissão) num projeto completo.
 
 ## Próximo passo
 
-1. Módulos de integração (5b). A fase 5 (front gerado, [plano](../plans/front.md),
+1. Módulos de integração (5b). Parte 1 feita (2026-12-06): `mix hidra.gen.integration` (resource só
+   de generic actions, `--permission`/`--public`, `--reactor` com passo e `undo`, `define`, teste),
+   validado nos testes de integração do rbac e do accounts. Parte 2, storage: o `ash_storage` não
+   está no Hex (sem tag; o README já indica `~> 0.1.0`); a decisão entre fixar num commit do
+   GitHub e esperar a primeira versão está com o usuário. A fase 5 (front gerado, [plano](../plans/front.md),
    [ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md)) foi concluída em 2026-12-06:
    sessão e CORS, `mix hidra.gen.web` nos dois modos e nas três bases, o front no `hidra.new`
    (`--front-mode`, `--ui`), testes Vitest e Playwright gerados e a prova com Docker dos dois modos

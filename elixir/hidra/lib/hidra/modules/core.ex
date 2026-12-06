@@ -264,8 +264,9 @@ defmodule Hidra.Modules.Core do
           "calculation ou reactor. Um módulo comum com regra de negócio escapa das policies, do " <>
           "manifest e dos geradores.",
       fix:
-        "Use o tipo certo: `mix hidra.gen.resource`, `mix hidra.gen.action` ou um change/validation " <>
-          "(`mix ash.gen.change`, `mix ash.gen.validation`). Se o módulo precisa mesmo ser comum, " <>
+        "Use o tipo certo: `mix hidra.gen.resource`, `mix hidra.gen.action`, um change/validation " <>
+          "(`mix ash.gen.change`, `mix ash.gen.validation`) ou, para lógica que não é registro (serviço " <>
+          "externo, cálculo, fluxo com desfazer), `mix hidra.gen.integration`. Se o módulo precisa mesmo ser comum, " <>
           "registre o motivo num ADR e cite no `@moduledoc` (\"ADR-0004: ...\").",
       bad: """
       defmodule MeuApp.Blog.PostService do
@@ -439,6 +440,17 @@ defmodule Hidra.Modules.Core do
           "action vazia (o agente escreve o corpo)",
           "define :<action>_<singular> no domain",
           "com o módulo rbac: linha no bloco permissions"
+        ]
+      },
+      %{
+        name: "integration",
+        task: Mix.Tasks.Hidra.Gen.Integration,
+        requires: ["--actions a,b", "com rbac: --permission ou --public"],
+        generates: [
+          "resource sem data layer, só generic actions (o agente escreve o corpo do run)",
+          "com --reactor: um Reactor por action, com passo e undo",
+          "define :<action>_<singular> no domain e o teste (autorizado e recusado)",
+          "com o módulo rbac: Hidra.Resource e bloco permissions"
         ]
       }
     ]

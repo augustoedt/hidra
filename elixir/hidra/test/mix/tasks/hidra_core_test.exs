@@ -137,8 +137,8 @@ defmodule Mix.Tasks.Hidra.CoreTest do
     assert issue =~ "mix igniter.install ash_json_api"
   end
 
-  test "catálogo sem os pacotes de módulos: domain, resource, action e audit" do
-    assert Enum.map(Hidra.Gen.list(), & &1.name) == ~w(domain resource action audit)
+  test "catálogo sem os pacotes de módulos: domain, resource, action, integration e audit" do
+    assert Enum.map(Hidra.Gen.list(), & &1.name) == ~w(domain resource action integration audit)
   end
 
   test "plano: gerador desconhecido é recusado com a lista dos que existem" do

@@ -37,10 +37,10 @@ action a um resource existente sem duplicar nem quebrar o arquivo.
 8. **Template substituível.** Como no admin ([08](08-admin.md#personalizar-o-template)), o projeto
    pode copiar o template para `api/priv/hidra/templates/` com `hidra.gen.eject`.
 
-## Estado (2026-12-01)
+## Estado (2026-12-06)
 
-Implementados: `hidra.gen.domain`, `hidra.gen.resource`, `hidra.gen.action` e `hidra.gen.audit`
-(núcleo), `hidra.gen.permission` (rbac), `hidra.gen.admin` (admin), `hidra.gen --list` e
+Implementados: `hidra.gen.domain`, `hidra.gen.resource`, `hidra.gen.action`,
+`hidra.gen.integration`, `hidra.gen.web` e `hidra.gen.audit` (núcleo), `hidra.gen.permission` (rbac), `hidra.gen.admin` (admin), `hidra.gen --list` e
 `hidra.plan`. Cada módulo declara os próprios geradores (`Hidra.Module.generators/0`), e o
 catálogo mostra só os dos módulos ligados. O `hidra.gen.resource` muda conforme os módulos: o
 rbac acrescenta `Hidra.Resource`, o bloco `permissions` e o teste por permissão (sem ele, policy
@@ -72,8 +72,8 @@ edição (`Hidra.Gen.Igniter`) localizam o domain pelo arquivo, não pela config
 | `hidra.gen.change`, `hidra.gen.validation`, `hidra.gen.preparation` | `ash.gen.change`, `ash.gen.validation`, `ash.gen.preparation` | módulo no lugar padrão, ligado na action, teste |
 | `hidra.gen.admin Accounts.User` | edição Igniter ou add-on `sv` | telas do admin ([08](08-admin.md)) |
 | `hidra.gen.page Accounts.User --pages index,show,form` | add-on `@hidra/sv` | páginas SvelteKit com `+page.server.ts`, form action validada pelo schema Zod gerado, `can()` nos botões |
-| `hidra.gen.web` | `sv create` + add-on `@hidra/sv` | `web/` num projeto criado com `--front none` |
-| `hidra.gen.integration Integracoes.Nome --actions a,b` | `ash.gen.resource` | resource sem data layer com generic actions, bloco `permissions`, `define` no domain e teste ([10](10-modulos.md#módulos-de-integração-formato)) |
+| `hidra.gen.web --mode bff\|public --ui ...` | `sv create` e os templates do Hidra | `web/` SvelteKit ([04](04-front-sveltekit.md)); o `hidra.new` já o roda |
+| `hidra.gen.integration Integracoes.Nome --actions a,b --permission p [--reactor] [--public]` | `hidra.gen.domain`, `hidra.gen.permission` | resource sem data layer com generic actions (argumento `input`, devolve o `input` até o projeto escrever o `run`), bloco `permissions` (sem rbac, policy que exige ator), Reactor com passo e `undo` por action (`--reactor`), `define` no domain e teste ([10](10-modulos.md#módulos-de-integração-formato)) |
 | `hidra.gen.<módulo>` | instalador da extensão adotada | módulo de [10](10-modulos.md) (por exemplo `hidra.gen.attachment Accounts.User avatar`) |
 
 O catálogo cresce por demanda: um padrão que aparece duas vezes em projetos vira gerador.

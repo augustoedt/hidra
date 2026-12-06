@@ -3,11 +3,10 @@
 ## Resumo
 
 - **Status:** fase 2 implementada em 2026-11-26.
-- **Fase atual:** 4 concluída em 2026-11-28; modularização (4b) concluída em 2026-12-01 (etapas 1 a 8); próxima, a fase 5.
+- **Fase atual:** 5 (front) concluída em 2026-12-06; 5b (módulos de integração) em andamento: parte 1 feita.
 - **Ordem de execução:** 1, 2, **3 (usuários e permissões)**, 4, **4b (modularização)**, 5, 2b, 5b, 6. Criação de
   usuários vem primeiro; tenancy e módulos de integração vêm depois.
-- **Próximo passo:** fase 4b, [plano de modularização](modularizacao.md): núcleo de lint e módulos
-  opcionais escolhidos no `hidra.new` ([ADR 0021](../decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md)).
+- **Próximo passo:** fase 5b, parte 2 (storage sobre o `ash_storage`), depois a fase 6.
 - **Gate:** cada fase só começa com a anterior validada pelos testes de integração do pacote
   (projetos gerados no próprio teste).
 - **Proibido sem aprovação:** publicar pacotes.
@@ -147,6 +146,11 @@ primeiro exemplo é `--with storage` e `hidra.gen.attachment` sobre o `ash_stora
 módulos de [10](../spec/10-modulos.md) entram por demanda.
 
 Validação: um projeto gerado anexa, baixa e remove um arquivo com o serviço `Test`, e com `Disk` em dev.
+
+Estado (2026-12-06): parte 1 feita, o formato e o `hidra.gen.integration` (`--permission`,
+`--public`, `--reactor`). O storage espera uma decisão: o `ash_storage` não foi publicado no Hex
+(sem tag; o README já indica `~> 0.1.0`), então entra fixado num commit do GitHub ou espera a
+primeira versão.
 
 ## Fase 6 — Skills reduzidas
 
