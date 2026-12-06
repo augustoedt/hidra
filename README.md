@@ -23,6 +23,28 @@ O projeto nasce como monorepo (`api/` e, com contas e API, `web/` SvelteKit), co
 Docker e passando no `mix hidra.check`. O front precisa do Bun.
 Num projeto Phoenix/Ash que já existe: `mix hidra.install --with <módulos> --yes`.
 
+## Skill para agentes
+
+[`skills/hidra`](skills/hidra/SKILL.md) ensina um agente a usar o Hidra, de dois jeitos:
+
+- **Executar:** do zero até o sistema rodando. Confere e instala o que falta
+  (`scripts/preflight.sh`), pergunta ao usuário pelo catálogo do Hidra, roda o `mix hidra.new`,
+  sobe a API e o front e entrega as URLs.
+- **Consultar:** um orquestrador lê só o contrato dos comandos
+  ([`references/comandos.md`](skills/hidra/references/comandos.md): entradas, saída JSON,
+  códigos de saída) e monta o próprio plano.
+
+Instalação: aponte a pasta de skills do seu agente para `skills/hidra` deste repositório (um
+`git pull` atualiza a skill). No Claude Code:
+
+```bash
+git clone https://github.com/augustoedt/hidra.git ~/hidra
+ln -s ~/hidra/skills/hidra ~/.claude/skills/hidra
+```
+
+As regras de uso dentro da skill são cópias das do pacote `hidra`; um teste do pacote falha se
+elas se separarem.
+
 ## Módulos
 
 | Módulo (`--with`) | O que traz | Exige | Pacote |

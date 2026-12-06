@@ -46,7 +46,8 @@ ponta (token → permissão) num projeto completo.
    ([10](../spec/10-modulos.md#limite-de-chamadas-ash_rate_limiter)). Parte 3 feita: módulo
    `storage` e `hidra.gen.attachment` ([10](../spec/10-modulos.md#arquivos-e-s3-ash_storage)),
    com o `ash_storage` do GitHub fixado num commit (não está no Hex; trocar o `@ref` junto com os
-   testes quando sair a versão). Fase 5b concluída; próxima, a fase 6. A fase 5 (front gerado, [plano](../plans/front.md),
+   testes quando sair a versão). Fase 5b concluída. Fase 6: a skill `hidra` no repositório
+   (`skills/hidra`), não nas skills pessoais do usuário, que não têm relação com o Hidra. A fase 5 (front gerado, [plano](../plans/front.md),
    [ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md)) foi concluída em 2026-12-06:
    sessão e CORS, `mix hidra.gen.web` nos dois modos e nas três bases, o front no `hidra.new`
    (`--front-mode`, `--ui`), testes Vitest e Playwright gerados e a prova com Docker dos dois modos

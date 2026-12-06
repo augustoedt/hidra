@@ -6,7 +6,8 @@
 - **Fase atual:** 5 (front) e 5b (módulos de integração: formato, ratelimit e storage) concluídas em 2026-12-06.
 - **Ordem de execução:** 1, 2, **3 (usuários e permissões)**, 4, **4b (modularização)**, 5, 2b, 5b, 6. Criação de
   usuários vem primeiro; tenancy e módulos de integração vêm depois.
-- **Próximo passo:** fase 6 (skills reduzidas chamando o `mix hidra.new`).
+- **Próximo passo:** validar a skill `hidra` num projeto novo de ponta a ponta; pendência da
+  conta com unidade no checkpoint.
 - **Gate:** cada fase só começa com a anterior validada pelos testes de integração do pacote
   (projetos gerados no próprio teste).
 - **Proibido sem aprovação:** publicar pacotes.
@@ -153,8 +154,11 @@ Estado (2026-12-06): parte 1 feita, o formato e o `hidra.gen.integration` (`--pe
 commit, `hidra.gen.attachment`). Validação do roadmap cumprida: anexa, baixa e remove com o
 serviço Test (integração do rbac) e com Disk no dev (cenário com Docker). Fase 5b concluída.
 
-## Fase 6 — Skills reduzidas
+## Fase 6 — Skill do Hidra
 
-Entrega: `scaffold-phoenix-ash` e `scaffold-sveltekit` reescritas para chamar `mix hidra.new`,
-com as correções conhecidas (caminho de skills errado no script do compose; nomes
-de arquivo do hey-api desatualizados). A `phoenix-ash-admin-ui` passa a chamar `hidra.gen.admin`.
+Mudou (2026-12-06): as skills de scaffold do usuário não têm relação com o Hidra e não mudam. O
+Hidra tem a própria skill, no próprio repositório, [`skills/hidra`](../../skills/hidra/SKILL.md),
+com dois usos: executar (do zero até o sistema rodando, com `scripts/preflight.sh` para os
+requisitos e as portas livres) e consultar (o contrato dos comandos para um orquestrador, em
+`references/comandos.md`). Leva cópias das regras de uso do pacote; o
+`test/hidra/skill_test.exs` falha quando elas se separam ou quando um link da skill quebra.

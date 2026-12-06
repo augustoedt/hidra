@@ -103,4 +103,4 @@ Com o módulo `tenant`:
 - `tenant/*`: todo resource é de tenant (`--tenant`) ou global com ADR (`--global "ADR-..."`); o
   tenant da web vem só do `scope:`; resource de tenant tem o teste de isolamento; consulta sem
   tenant (`global? true`), identity entre tenants, action que ignora o tenant e generic action
-  pedem policy ou ADR ([spec 07](../../docs/spec/07-multitenancy.md)).
+  pedem policy ou ADR ([spec 07](https://github.com/augustoedt/hidra/blob/main/docs/spec/07-multitenancy.md)).
