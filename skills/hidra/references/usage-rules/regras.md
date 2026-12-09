@@ -23,6 +23,29 @@ A web não passa `authorize?: false`, nem em keyword list nem com `Keyword.put`.
 - Operação de sistema de verdade (ex.: recarregar o usuário da sessão): crie uma action no
   domain com policy própria e chame a code interface dela.
 
+## `ash/no-system-actor-in-web`
+
+A web não chama `Hidra.Access.system_actor/0` nem `Hidra.Actor.system/0` (nem por alias): o ator de
+sistema passa por todas as policies, como `authorize?: false`. Ele é para seed, jobs e a carga da
+sessão (ADR 0016).
+
+- Certo: ler com o ator da requisição e deixar a policy decidir o que cada um vê.
+- Push de Channel (snapshot): leia com o ator de quem recebe, nunca com o de sistema.
+
+## `ash/actor-from-session`
+
+Na web, `actor:` não é um mapa ou struct escrito na hora nem vem de `params`/`payload`: o cliente
+escolheria quem ele é.
+
+```elixir
+# errado
+MeuApp.Pedidos.criar_pedido(params, actor: %{id: params["user_id"]})
+# certo
+MeuApp.Pedidos.criar_pedido(params, actor: socket.assigns.current_user)
+```
+
+É uma heurística: um ator montado antes numa variável de outro nome não é visto.
+
 ## `docs/no-silent-disable`
 
 Todo `# credo:disable-*` cita um ADR na mesma linha:

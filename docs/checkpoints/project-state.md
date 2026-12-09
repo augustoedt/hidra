@@ -67,6 +67,11 @@ ponta (token → permissão) num projeto completo.
 
 ## Armadilhas conhecidas
 
+- Channels são código da web: as regras da web valem para eles. Uma análise (2026-12-09) mostrou
+  que `Repo`, `Ash.*` e `authorize?: false` num `handle_in` já eram acusados, e que eventos
+  próprios corretos passam; faltavam o ator de sistema na web e o ator montado do payload, agora
+  `ash/no-system-actor-in-web` e `ash/actor-from-session`. Lógica de negócio dentro do `handle_in`
+  continua sem checagem automática (só a regra de uso).
 - Layouts do `hidra.new` (ADR 0026): `monorepo` (padrão, Phoenix em `api/`) e `single` (Phoenix na
   raiz, front em `web/` dentro dele). Os comandos e caminhos gerados vêm do layout
   (`HidraNew.Templates.cd/1` e `at/2`); o `hidra.gen.web` escolhe `../web` só quando roda numa

@@ -15,6 +15,8 @@ defmodule Hidra.Credo do
   @checks [
     Hidra.Credo.Check.NoAshInWeb,
     Hidra.Credo.Check.NoAuthorizeFalseInWeb,
+    Hidra.Credo.Check.NoSystemActorInWeb,
+    Hidra.Credo.Check.ActorFromSession,
     Hidra.Credo.Check.NoSilentDisable,
     Hidra.Credo.Check.NoEctoSchema,
     Hidra.Credo.Check.NoRepoOutsideAsh,

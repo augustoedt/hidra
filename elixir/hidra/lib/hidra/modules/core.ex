@@ -84,6 +84,56 @@ defmodule Hidra.Modules.Core do
       """
     },
     %Rule{
+      id: "ash/no-system-actor-in-web",
+      refs: [
+        "ash/documentation/topics/security/actors-and-authorization.md",
+        "ash/documentation/topics/security/policies.md"
+      ],
+      mechanism: "Credo (Hidra.Credo.Check.NoSystemActorInWeb)",
+      origin:
+        "Snapshot de Channel lido com o ator de sistema mandava a quem pediu o que ele não podia ver",
+      message: "A web não usa o ator de sistema.",
+      why:
+        "O ator de sistema passa por todas as policies: na web ele vale o mesmo que " <>
+          "`authorize?: false`, e a tela (ou o push de um Channel) recebe o que o usuário não pode " <>
+          "ver. Ele existe para seed, jobs e a carga da sessão (ADR 0016), fora de uma requisição.",
+      fix:
+        "Leia com o ator da requisição (`actor: socket.assigns.current_user`, ou `scope:`) e deixe a " <>
+          "policy decidir o que cada um vê. Se a operação é de sistema de verdade, crie uma action no " <>
+          "domain com policy própria e chame a code interface dela com o ator da requisição.",
+      bad: """
+      posts = MeuApp.Blog.list_posts!(actor: Hidra.Access.system_actor())
+      push(socket, "snapshot", %{posts: posts})
+      """,
+      good: """
+      posts = MeuApp.Blog.list_posts!(actor: socket.assigns.current_user)
+      push(socket, "snapshot", %{posts: posts})
+      """
+    },
+    %Rule{
+      id: "ash/actor-from-session",
+      refs: [
+        "ash/documentation/topics/security/actors-and-authorization.md"
+      ],
+      mechanism: "Credo (Hidra.Credo.Check.ActorFromSession)",
+      origin: "Comando de Channel com o ator montado do payload agia como outra conta",
+      message: "O ator vem da sessão, nunca do que o cliente manda.",
+      why:
+        "Com `actor:` montado de params ou de um mapa escrito na hora, o cliente escolhe quem ele é: " <>
+          "a action certa roda como outra conta, e a policy aprova. O ator é o da sessão autenticada " <>
+          "(o token do socket, a conta do `current_scope`).",
+      fix:
+        "Use o ator das assigns (`actor: socket.assigns.current_user`, `conn.assigns.current_user`) " <>
+          "ou `scope: socket.assigns.current_scope`. Um id vindo do cliente é argumento da action, " <>
+          "validado pela policy, nunca o ator.",
+      bad: """
+      MeuApp.Pedidos.criar_pedido(params, actor: %{id: params["user_id"]})
+      """,
+      good: """
+      MeuApp.Pedidos.criar_pedido(params, actor: socket.assigns.current_user)
+      """
+    },
+    %Rule{
       id: "docs/no-silent-disable",
       mechanism: "Credo (Hidra.Credo.Check.NoSilentDisable)",
       origin: "ADR 0002 do Hidra: desativar regra exige decisão registrada",

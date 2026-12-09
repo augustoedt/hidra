@@ -67,6 +67,20 @@ Resumo da tabela "Choosing the Right Tool" do guia Multi-Step Actions do Ash
 
 Nunca uma transação montada à mão (`Ash.transaction`), nem lógica de negócio na web.
 
+## Phoenix Channels
+
+Um Channel é código da web: valem as mesmas regras de controller e LiveView.
+
+- **Comando** (`handle_in/3`): chame a code interface do domain com o ator do socket
+  (`actor: socket.assigns.current_user`, ou `scope:`). A regra do comando (turno, validação,
+  estado) mora na action, não no `handle_in`.
+- **Eventos próprios** são permitidos: o canal de RPC do `ash_typescript` não é obrigatório.
+  Escolher entre ele e eventos próprios é decisão de transporte; registre num ADR do projeto.
+- **Push iniciado pelo servidor** (notificação, snapshot): leia com o ator de quem vai receber, e a
+  policy decide o que ele pode ver. Snapshot privado (o que só um usuário pode ver) nunca sai de
+  uma leitura com o ator de sistema.
+- Um id que o cliente manda é argumento da action, validado pela policy; nunca o ator.
+
 ## Regras atuais
 
 Detalhes, exemplos e o caso certo de cada regra em [usage-rules/regras.md](usage-rules/regras.md)
@@ -80,6 +94,10 @@ Núcleo (sempre):
   está no `:ash_domains` e nas exports do Boundary.
 - `ash/no-ash-in-web`: a web chama a code interface do domain, não `Ash.*`.
 - `ash/no-authorize-false-in-web`: a web passa o actor; nunca `authorize?: false`.
+- `ash/no-system-actor-in-web`: a web nunca usa o ator de sistema (vale o mesmo que
+  `authorize?: false`; ele é para seed, jobs e a carga da sessão).
+- `ash/actor-from-session`: o `actor:` vem da sessão (assigns ou `scope:`), nunca de params,
+  payload ou de um mapa escrito na hora.
 - `ash/resource-authorized`: todo resource usa `Ash.Policy.Authorizer` (com rbac, `use Hidra.Resource`).
 - `docs/no-silent-disable`: regra desativada só com ADR na mesma linha.
 - `api/*` (verifiers de `Hidra.Domain`, falham na compilação; módulo `api` para o contrato): rotas
