@@ -56,7 +56,7 @@ defmodule Mix.Tasks.Hidra.Gen.WebTest do
     refute File.exists?(Path.join(web, "src/routes/logout"))
     assert File.read!(Path.join(web, "src/app.d.ts")) =~ "signOut?: 'incomplete'"
     assert File.read!(Path.join(web, "vite.config.ts")) =~ "fallback: 'index.html'"
-    assert File.read!(Path.join(web, "src/routes/login/+page.svelte")) =~ "setToken(token)"
+    assert File.read!(Path.join(web, "src/routes/login/+page.svelte")) =~ "setToken(result.token)"
   end
 
   test "rodar de novo não sobrescreve o que o projeto mudou", %{web: web} do
