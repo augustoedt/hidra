@@ -175,6 +175,47 @@ defmodule Hidra.Fixtures.Rbac.User do
   end
 end
 
+defmodule Hidra.Fixtures.Rbac.Trusted do
+  @moduledoc false
+  # Bypass escrito no resource (como o do AshAuthentication no `User`) e uma policy depois dele:
+  # as policies geradas pelo `permissions` entram depois do bypass e antes da policy.
+  use Ash.Resource,
+    domain: Hidra.Fixtures.Rbac,
+    data_layer: Ash.DataLayer.Ets,
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [Hidra.Dsl.Permissions]
+
+  ets do
+    private? true
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :name, :string, public?: true
+  end
+
+  actions do
+    defaults [:read, create: [:name]]
+  end
+
+  permissions do
+    realm :backoffice
+    action :read, :users_read
+    action :create, :users_manage
+  end
+
+  policies do
+    bypass context_equals(:trusted?, true) do
+      authorize_if always()
+    end
+
+    policy action_type(:read) do
+      description "escrita: depois das geradas"
+      authorize_if always()
+    end
+  end
+end
+
 defmodule Hidra.Fixtures.Rbac do
   @moduledoc false
   use Ash.Domain, validate_config_inclusion?: false
@@ -184,6 +225,7 @@ defmodule Hidra.Fixtures.Rbac do
     resource Hidra.Fixtures.Rbac.BackofficeProfile
     resource Hidra.Fixtures.Rbac.ProductProfile
     resource Hidra.Fixtures.Rbac.User
+    resource Hidra.Fixtures.Rbac.Trusted
   end
 end
 

@@ -29,13 +29,43 @@ defmodule Hidra.Dsl.Permissions.Transformers.AddPolicies do
   def transform(dsl_state) do
     groups = dsl_state |> Info.permissions() |> group()
 
-    # `add_entity` insere no começo da lista. O bypass entra por último para ficar em primeiro:
-    # um bypass só dispensa as policies que vêm depois dele.
-    Enum.reduce_while(groups ++ [:reserved_bypass], {:ok, dsl_state}, fn group, {:ok, dsl} ->
+    with {:ok, bypass} <- policy(:reserved_bypass),
+         {:ok, generated} <- build_all(groups) do
+      {:ok, put_policies(dsl_state, order(bypass, generated, policies(dsl_state)))}
+    end
+  end
+
+  # Um bypass só dispensa as policies que vêm depois dele. Ordem: o bypass das permissões
+  # reservadas; as policies escritas no resource até o último bypass delas (o do
+  # AshAuthentication no `User`, que lê o usuário sem ator no login); as geradas; o resto das
+  # escritas, na ordem original. Com as geradas antes, a leitura do login era negada.
+  defp order(bypass, generated, written) do
+    {head, tail} =
+      case written |> Enum.with_index() |> Enum.filter(&bypass?(elem(&1, 0))) |> List.last() do
+        nil -> {[], written}
+        {_last, index} -> Enum.split(written, index + 1)
+      end
+
+    [bypass] ++ head ++ generated ++ tail
+  end
+
+  defp bypass?(%{bypass?: true}), do: true
+  defp bypass?(_policy), do: false
+
+  defp build_all(groups) do
+    Enum.reduce_while(groups, {:ok, []}, fn group, {:ok, acc} ->
       case policy(group) do
-        {:ok, policy} -> {:cont, {:ok, Transformer.add_entity(dsl, [:policies], policy)}}
+        {:ok, built} -> {:cont, {:ok, acc ++ [built]}}
         {:error, error} -> {:halt, {:error, error}}
       end
+    end)
+  end
+
+  defp policies(dsl_state), do: Transformer.get_entities(dsl_state, [:policies])
+
+  defp put_policies(dsl_state, policies) do
+    Map.update(dsl_state, [:policies], %{entities: policies, opts: []}, fn section ->
+      Map.put(section, :entities, policies)
     end)
   end
 

@@ -25,6 +25,9 @@ Três fatos apareceram ao ler o instalador e as dependências (AshAuthentication
 - O bloco `permissions` ganha a categoria `internal [...]`: a action fica declarada, mas o
   transformer não gera policy para ela. Só passa por bypass: o do AshAuthentication (fluxo de
   login) ou o das permissões reservadas (ator de sistema). Qualquer outra chamada é negada.
+  As policies geradas entram depois do último bypass escrito no resource (revisão de
+  2026-12-09): o AshAuthentication 4.15.3 lê o usuário pelo `read` primário, sem ator, no login
+  OAuth2, e a policy gerada do `read` vinda antes do bypass negava o segundo login com Google.
 - O `hidra.install` aceita `--auth password,google` (padrão `password`). As actions de login das
   duas estratégias entram como `internal`.
 - Google:

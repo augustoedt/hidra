@@ -40,6 +40,17 @@ defmodule Hidra.Dsl.PermissionsTest do
       assert first.description == "hidra: permissões reservadas"
     end
 
+    test "as geradas entram depois do último bypass escrito no resource e antes das outras escritas" do
+      descriptions =
+        Hidra.Fixtures.Rbac.Trusted
+        |> Ash.Policy.Info.policies()
+        |> Enum.map(&{&1.bypass?, &1.description})
+
+      assert [{true, "hidra: permissões reservadas"}, {true, _written} | rest] = descriptions
+      assert List.last(rest) == {nil, "escrita: depois das geradas"}
+      assert {nil, "hidra: permissão users_read"} in rest
+    end
+
     test "Info diz a permissão de cada action" do
       assert Info.permission_for(User, :read) == :users_read
       assert Info.permission_for(User, :update) == :users_manage
@@ -49,6 +60,18 @@ defmodule Hidra.Dsl.PermissionsTest do
   end
 
   describe "em execução" do
+    test "o bypass escrito no resource vale antes das geradas (leitura sem ator do login)" do
+      alias Hidra.Fixtures.Rbac.Trusted
+
+      Trusted
+      |> Ash.Changeset.for_create(:create, %{name: "a"}, actor: actor([:users_manage]))
+      |> Ash.create!()
+
+      trusted = Trusted |> Ash.Query.set_context(%{trusted?: true}) |> Ash.read!(actor: nil)
+      assert [%{name: "a"}] = trusted
+      assert {:ok, []} = Ash.read(Trusted, actor: nil)
+    end
+
     test "escrita sem a permissão é negada; com ela, passa" do
       assert {:error, %Ash.Error.Forbidden{}} = create(actor([:users_read]), "a@x.com")
       assert {:ok, _user} = create(actor([:users_manage]), "b@x.com")

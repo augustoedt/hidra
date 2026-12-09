@@ -67,6 +67,10 @@ ponta (token → permissão) num projeto completo.
 
 ## Armadilhas conhecidas
 
+- Ordem das policies do `permissions` (rbac): o bypass das permissões reservadas primeiro, depois
+  as policies escritas no resource até o último bypass delas, depois as geradas. Um bypass só
+  dispensa o que vem depois: com as geradas antes, o AshAuthentication 4.15.3 (que lê o usuário
+  sem ator no login OAuth2) recusava o segundo login com Google.
 - Channels são código da web: as regras da web valem para eles. Uma análise (2026-12-09) mostrou
   que `Repo`, `Ash.*` e `authorize?: false` num `handle_in` já eram acusados, e que eventos
   próprios corretos passam; faltavam o ator de sistema na web e o ator montado do payload, agora
