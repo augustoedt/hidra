@@ -14,6 +14,10 @@ if Code.ensure_loaded?(Plug.Conn) and Code.ensure_loaded?(AshAuthentication.Plug
         `get_by_subject`, como o HTTP faz a cada requisição. Devolve o socket com `ash_actor` e
         `ash_tenant` atuais, ou `:error`: o Channel encerra e o cliente refaz o login.
 
+    Logout: `sign_out/2` revoga os tokens do `Authorization: Bearer` e derruba na hora os sockets
+    abertos com eles. O `id/1` do socket é `"socket_session:<jti>"`, e o endpoint fecha toda
+    conexão com esse id ao receber `"disconnect"` (`Phoenix.Socket`, "Disconnecting").
+
     Opções de `connect/4`:
 
       * `:load` - função que recebe a conta lida e devolve a conta a usar ou `nil` (com o rbac,
@@ -24,6 +28,7 @@ if Code.ensure_loaded?(Plug.Conn) and Code.ensure_loaded?(AshAuthentication.Plug
     """
 
     alias AshAuthentication.{Info, Jwt}
+    alias AshAuthentication.Plug.Helpers
     alias AshAuthentication.TokenResource.Actions
     alias Hidra.Account.Token
 
@@ -93,6 +98,57 @@ if Code.ensure_loaded?(Plug.Conn) and Code.ensure_loaded?(AshAuthentication.Plug
             _ -> :error
           end
       end
+    end
+
+    @doc """
+    Id do socket para o `id/1` do `Phoenix.Socket`: `"socket_session:<jti>"` com sessão, `nil` sem
+    (socket sem login não pode ser derrubado por sessão).
+    """
+    @spec id(%{assigns: map()}) :: String.t() | nil
+    def id(socket) do
+      case session(socket) do
+        %{jti: jti} -> topic(jti)
+        nil -> nil
+      end
+    end
+
+    @doc "Tópico (e id de socket) da sessão de um `jti`."
+    @spec topic(String.t()) :: String.t()
+    def topic(jti) when is_binary(jti), do: "socket_session:" <> jti
+
+    @doc """
+    Logout do `DELETE /api/session`: revoga os tokens do `Authorization: Bearer` (como
+    `AshAuthentication.Plug.Helpers.revoke_bearer_tokens/2`) e derruba os sockets abertos com eles.
+
+    Só derruba a sessão de um token com assinatura válida e ainda não revogado, conferido antes de
+    revogar: um token forjado com o `jti` de outra pessoa não fecha o socket dela.
+    """
+    @spec sign_out(Plug.Conn.t(), atom()) :: Plug.Conn.t()
+    def sign_out(conn, otp_app) do
+      jtis = verified_jtis(conn, otp_app)
+      conn = Helpers.revoke_bearer_tokens(conn, otp_app)
+
+      case conn.private[:phoenix_endpoint] do
+        nil -> :ok
+        endpoint -> Enum.each(jtis, &endpoint.broadcast(topic(&1), "disconnect", %{}))
+      end
+
+      conn
+    end
+
+    defp verified_jtis(conn, otp_app) do
+      conn
+      |> Plug.Conn.get_req_header("authorization")
+      |> Enum.flat_map(fn
+        "Bearer " <> token ->
+          case Jwt.verify(token, otp_app) do
+            {:ok, %{"jti" => jti}, _resource} -> [jti]
+            _ -> []
+          end
+
+        _other ->
+          []
+      end)
     end
 
     @doc "A sessão guardada no socket (sem o token), ou `nil`."

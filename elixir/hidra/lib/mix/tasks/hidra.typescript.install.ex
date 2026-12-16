@@ -158,6 +158,12 @@ if Code.ensure_loaded?(Igniter) do
       accounts? = accounts?(igniter, prefix)
       rbac? = Gen.source(igniter, Module.concat([prefix, Access, Role])) != ""
 
+      # Com o accounts, o id é a sessão (`"socket_session:<jti>"`): o logout fecha o socket na hora.
+      id =
+        if accounts?,
+          do: "@impl true\ndef id(socket), do: SocketSession.id(socket)\n",
+          else: "@impl true\ndef id(_socket), do: nil\n"
+
       connect =
         cond do
           accounts? and rbac? ->
@@ -208,8 +214,7 @@ if Code.ensure_loaded?(Igniter) do
       channel "rpc:*", #{inspect(Module.concat(web, RpcChannel))}
 
       #{connect}
-      @impl true
-      def id(_socket), do: nil
+      #{id}
       """
     end
 
@@ -326,7 +331,8 @@ if Code.ensure_loaded?(Igniter) do
               {:ok, socket} = socket_for(%{"token" => token})
 
               refute inspect(socket.assigns, limit: :infinity, printable_limit: :infinity) =~ token
-              assert %{jti: _jti, exp: _exp} = SocketSession.session(socket)
+              assert %{jti: jti, exp: _exp} = SocketSession.session(socket)
+              assert UserSocket.id(socket) == SocketSession.topic(jti)
             end
 
             test "logout com o canal aberto: o comando seguinte é recusado e o canal fecha" do

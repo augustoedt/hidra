@@ -135,12 +135,12 @@ if Code.ensure_loaded?(Igniter) do
       @moduledoc \"\"\"
       `GET /api/session`: a conta logada pelo token (ADR 0025), com papel, permissões efetivas e
       tenant, para o front decidir o que mostrar. Sem conta, 401. `DELETE /api/session`: logout,
-      revoga o token (ele deixa de valer no HTTP e no socket).
+      revoga o token (ele deixa de valer no HTTP e no socket) e fecha na hora os sockets abertos
+      com ele.
       \"\"\"
       use #{inspect(web)}, :controller
 
-      alias AshAuthentication.Plug.Helpers
-      alias Hidra.Account.Session
+      alias Hidra.Account.{Session, SocketSession}
 
       def show(conn, _params) do
         case conn.assigns[:current_user] do
@@ -151,7 +151,7 @@ if Code.ensure_loaded?(Igniter) do
 
       def delete(conn, _params) do
         conn
-        |> Helpers.revoke_bearer_tokens(#{inspect(app)})
+        |> SocketSession.sign_out(#{inspect(app)})
         |> send_resp(204, "")
       end
       """
@@ -197,7 +197,8 @@ if Code.ensure_loaded?(Igniter) do
             @moduledoc false
             use #{inspect(conn_case)}, async: true
 
-            alias AshAuthentication.BcryptProvider
+            alias AshAuthentication.{BcryptProvider, Jwt}
+            alias Hidra.Account.SocketSession
             alias #{inspect(ctx.user)}
 
             @password "senha-de-teste-123"
@@ -235,6 +236,37 @@ if Code.ensure_loaded?(Igniter) do
 
               assert authed.() |> delete("/api/session") |> response(204)
               assert %{"error" => _} = authed.() |> get("/api/session") |> json_response(401)
+            end
+
+            test "logout fecha na hora os sockets abertos com o token" do
+              {_email, token} = token()
+              {:ok, %{"jti" => jti}} = Jwt.peek(token)
+              topic = SocketSession.topic(jti)
+              @endpoint.subscribe(topic)
+
+              build_conn()
+              |> put_req_header("authorization", "Bearer " <> token)
+              |> delete("/api/session")
+              |> response(204)
+
+              assert_receive %Phoenix.Socket.Broadcast{topic: ^topic, event: "disconnect"}
+            end
+
+            test "token forjado com o jti de outra sessão não fecha o socket dela" do
+              {_email, token} = token()
+              {:ok, %{"jti" => jti} = claims} = Jwt.peek(token)
+              topic = SocketSession.topic(jti)
+              @endpoint.subscribe(topic)
+
+              [header, _payload, _signature] = String.split(token, ".")
+              payload = claims |> JSON.encode!() |> Base.url_encode64(padding: false)
+              forged = Enum.join([header, payload, "assinatura-falsa"], ".")
+
+              build_conn()
+              |> put_req_header("authorization", "Bearer " <> forged)
+              |> delete("/api/session")
+
+              refute_receive %Phoenix.Socket.Broadcast{topic: ^topic}
             end
 
             test "sem token, 401", %{conn: conn} do
