@@ -68,7 +68,7 @@ if Code.ensure_loaded?(Igniter) do
       use AshTypescript.Manifest, otp_app: #{inspect(app)}
       """)
       |> create_new(Module.concat(web, RpcController), controller(web, app))
-      |> create_new(Module.concat(web, RpcChannel), channel(app))
+      |> create_new(Module.concat(web, RpcChannel), channel(igniter, app, prefix))
       |> create_new(Module.concat(web, UserSocket), socket(igniter, web, app, prefix))
       |> wire_router(web)
       |> wire_endpoint(web)
@@ -94,28 +94,68 @@ if Code.ensure_loaded?(Igniter) do
       """
     end
 
-    defp channel(app) do
-      """
-      @moduledoc "RPC do ash_typescript pelo Channel (as funções `...Channel` geradas), com o ator do socket."
-      use Phoenix.Channel
+    # Com o accounts, o Channel confere a sessão no `join` e a cada comando
+    # (`Hidra.Account.SocketSession.revalidate/1`): logout, token vencido, conta suspensa ou papel
+    # trocado valem já no comando seguinte, e sessão inválida encerra o canal.
+    defp channel(igniter, app, prefix) do
+      if accounts?(igniter, prefix) do
+        """
+        @moduledoc \"\"\"
+        RPC do ash_typescript pelo Channel (as funções `...Channel` geradas), com o ator do socket.
+        A sessão é conferida no `join` e a cada comando: token vencido ou revogado, ou conta
+        suspensa, encerra o canal com `session_expired`, e o cliente refaz o login.
+        \"\"\"
+        use Phoenix.Channel
 
-      @impl true
-      def join("rpc:" <> _topic, _payload, socket), do: {:ok, socket}
+        alias Hidra.Account.SocketSession
 
-      @impl true
-      def handle_in("run", params, socket),
-        do: {:reply, {:ok, Hidra.Rpc.run(#{inspect(app)}, socket, params)}, socket}
+        @impl true
+        def join("rpc:" <> _topic, _payload, socket) do
+          case SocketSession.revalidate(socket) do
+            {:ok, socket} -> {:ok, socket}
+            :error -> {:error, %{reason: "session_expired"}}
+          end
+        end
 
-      def handle_in("validate", params, socket),
-        do: {:reply, {:ok, Hidra.Rpc.validate(#{inspect(app)}, socket, params)}, socket}
-      """
+        @impl true
+        def handle_in(event, params, socket) when event in ["run", "validate"] do
+          case SocketSession.revalidate(socket) do
+            {:ok, socket} ->
+              {:reply, {:ok, rpc(event, params, socket)}, socket}
+
+            :error ->
+              {:stop, {:shutdown, :session_expired}, {:error, %{reason: "session_expired"}}, socket}
+          end
+        end
+
+        defp rpc("run", params, socket), do: Hidra.Rpc.run(#{inspect(app)}, socket, params)
+        defp rpc("validate", params, socket), do: Hidra.Rpc.validate(#{inspect(app)}, socket, params)
+        """
+      else
+        """
+        @moduledoc "RPC do ash_typescript pelo Channel (as funções `...Channel` geradas), sem login."
+        use Phoenix.Channel
+
+        @impl true
+        def join("rpc:" <> _topic, _payload, socket), do: {:ok, socket}
+
+        @impl true
+        def handle_in("run", params, socket),
+          do: {:reply, {:ok, Hidra.Rpc.run(#{inspect(app)}, socket, params)}, socket}
+
+        def handle_in("validate", params, socket),
+          do: {:reply, {:ok, Hidra.Rpc.validate(#{inspect(app)}, socket, params)}, socket}
+        """
+      end
     end
+
+    defp accounts?(igniter, prefix),
+      do: Gen.source(igniter, Module.concat([prefix, Accounts, User])) =~ "Hidra.Dsl.Account"
 
     # Com o accounts, o socket só abre com um token válido do login (o mesmo do Bearer); com o rbac,
     # a conta vem com o papel e suspensa não entra. Sem o accounts, o socket não tem ator.
     defp socket(igniter, web, app, prefix) do
-      user = Module.concat([prefix, Accounts, User])
-      accounts? = Gen.source(igniter, user) =~ "Hidra.Dsl.Account"
+      accounts? = accounts?(igniter, prefix)
       rbac? = Gen.source(igniter, Module.concat([prefix, Access, Role])) != ""
 
       connect =
@@ -123,16 +163,16 @@ if Code.ensure_loaded?(Igniter) do
           accounts? and rbac? ->
             """
             alias Hidra.Access.{Session, Tenant}
-            alias Hidra.Account.Token
+            alias Hidra.Account.SocketSession
 
+            # Valida o token como o HTTP e guarda só a identificação da sessão (nunca o token); o
+            # RpcChannel a confere a cada comando (SocketSession.revalidate/1).
             @impl true
             def connect(%{"token" => token}, socket, _connect_info) do
-              with {:ok, user} <- Token.user(#{inspect(app)}, token),
-                   %{} = user <- Session.active_user(user) do
-                {:ok, socket |> assign(:ash_actor, user) |> assign(:ash_tenant, Tenant.of(user))}
-              else
-                _ -> :error
-              end
+              SocketSession.connect(socket, #{inspect(app)}, token,
+                load: &Session.active_user/1,
+                tenant: &Tenant.of/1
+              )
             end
 
             def connect(_params, _socket, _connect_info), do: :error
@@ -140,15 +180,13 @@ if Code.ensure_loaded?(Igniter) do
 
           accounts? ->
             """
-            alias Hidra.Account.Token
+            alias Hidra.Account.SocketSession
 
+            # Valida o token como o HTTP e guarda só a identificação da sessão (nunca o token); o
+            # RpcChannel a confere a cada comando (SocketSession.revalidate/1).
             @impl true
-            def connect(%{"token" => token}, socket, _connect_info) do
-              case Token.user(#{inspect(app)}, token) do
-                {:ok, user} -> {:ok, socket |> assign(:ash_actor, user) |> assign(:ash_tenant, Map.get(user, :tenant_id))}
-                :error -> :error
-              end
-            end
+            def connect(%{"token" => token}, socket, _connect_info),
+              do: SocketSession.connect(socket, #{inspect(app)}, token)
 
             def connect(_params, _socket, _connect_info), do: :error
             """
@@ -176,8 +214,9 @@ if Code.ensure_loaded?(Igniter) do
     end
 
     # Teste do socket gerado (ADR 0024, "Como verificar"): token válido conecta com a conta; token
-    # inválido, ausente ou revogado no logout é recusado. Só com login por senha (o teste entra pela
-    # estratégia de senha para obter um token de verdade).
+    # inválido, ausente ou revogado no logout é recusado; com o canal aberto, logout, vencimento e
+    # suspensão valem no comando seguinte, e o socket não guarda o token. Só com login por senha (o
+    # teste entra pela estratégia de senha para obter um token de verdade).
     defp socket_test(igniter, web, app, prefix) do
       user = Module.concat([prefix, Accounts, User])
 
@@ -192,12 +231,17 @@ if Code.ensure_loaded?(Igniter) do
             @moduledoc false
             #{use_case}
 
+            import Phoenix.ChannelTest
+
             alias AshAuthentication.{BcryptProvider, Info, Strategy}
             alias AshAuthentication.TokenResource.Actions
+            alias Hidra.Account.SocketSession
             alias #{inspect(Module.concat([prefix, Accounts, Token]))}
             alias #{inspect(user)}
+            alias #{inspect(Module.concat(web, RpcChannel))}
             alias #{inspect(Module.concat(web, UserSocket))}
 
+            @endpoint #{inspect(Module.concat(web, Endpoint))}
             @password "senha-de-teste-123"
 
             # Conta da equipe criada direto e o token de um login de verdade (estratégia de senha).
@@ -214,23 +258,83 @@ if Code.ensure_loaded?(Igniter) do
               {user, user.__metadata__.token}
             end
 
-            defp connect(params), do: UserSocket.connect(params, %Phoenix.Socket{}, %{})
+            defp socket_for(params), do: UserSocket.connect(params, %Phoenix.Socket{}, %{})
+
+            # Canal do RPC aberto com a sessão do login.
+            defp joined(token) do
+              {:ok, socket} = connect(UserSocket, %{"token" => token})
+              {:ok, _reply, socket} = subscribe_and_join(socket, RpcChannel, "rpc:teste")
+              socket
+            end
 
             test "token válido conecta com a conta" do
               {user, token} = signed_in()
-              assert {:ok, socket} = connect(%{"token" => token})
+              assert {:ok, socket} = socket_for(%{"token" => token})
               assert socket.assigns.ash_actor.id == user.id
             end
 
             test "token inválido ou ausente é recusado" do
-              assert :error = connect(%{"token" => "token-invalido"})
-              assert :error = connect(%{})
+              assert :error = socket_for(%{"token" => "token-invalido"})
+              assert :error = socket_for(%{})
             end
 
             test "token revogado (logout) é recusado" do
               {_user, token} = signed_in()
               assert :ok = Actions.revoke(Token, token)
-              assert :error = connect(%{"token" => token})
+              assert :error = socket_for(%{"token" => token})
+            end
+
+            test "o socket guarda a sessão, nunca o token" do
+              {_user, token} = signed_in()
+              {:ok, socket} = socket_for(%{"token" => token})
+
+              refute inspect(socket.assigns, limit: :infinity, printable_limit: :infinity) =~ token
+              assert %{jti: _jti, exp: _exp} = SocketSession.session(socket)
+            end
+
+            test "logout com o canal aberto: o comando seguinte é recusado e o canal fecha" do
+              Process.flag(:trap_exit, true)
+              {_user, token} = signed_in()
+              socket = joined(token)
+
+              ref = push(socket, "validate", %{})
+              assert_reply ref, :ok
+
+              assert :ok = Actions.revoke(Token, token)
+              ref = push(socket, "run", %{})
+              assert_reply ref, :error, %{reason: "session_expired"}
+              assert_receive {:EXIT, _pid, {:shutdown, :session_expired}}
+            end
+
+            test "token vencido depois de conectar é recusado" do
+              {_user, token} = signed_in()
+              {:ok, socket} = socket_for(%{"token" => token})
+              session = SocketSession.session(socket)
+              past = %{session | exp: System.system_time(:second) - 1}
+
+              assert :error =
+                       SocketSession.revalidate(%{
+                         socket
+                         | assigns: Map.put(socket.assigns, :hidra_session, past)
+                       })
+            end
+
+            test "conta suspensa depois de conectar é recusada" do
+              {user, token} = signed_in()
+              {:ok, socket} = socket_for(%{"token" => token})
+
+              Ash.Seed.update!(user, %{status: :suspended})
+              assert :error = SocketSession.revalidate(socket)
+            end
+
+            test "a conta é relida a cada comando" do
+              {user, token} = signed_in()
+              {:ok, socket} = socket_for(%{"token" => token})
+              novo = "relida\#{System.unique_integer([:positive])}@x.com"
+
+              Ash.Seed.update!(user, %{email: novo})
+              assert {:ok, socket} = SocketSession.revalidate(socket)
+              assert to_string(socket.assigns.ash_actor.email) == novo
             end
           end
           """,
