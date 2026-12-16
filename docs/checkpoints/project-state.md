@@ -53,7 +53,9 @@ ponta (token → permissão) num projeto completo.
    (`--front-mode`, `--ui`), testes Vitest e Playwright gerados e a prova com Docker dos dois modos
    no navegador. Fica para depois do 5b: tradução (Paraglide), o admin em Svelte e pacotes npm
    próprios.
-2. Pendência pequena: a conta com unidade (`belongs_to :unit` no `User`) não confere se a unidade
+2. Pendente, não iniciado: saída do Hidra (`mix hidra.eject`), para o projeto deixar de depender
+   dos pacotes ([plano](../plans/eject.md)).
+3. Pendência pequena: a conta com unidade (`belongs_to :unit` no `User`) não confere se a unidade
    é do tenant da conta (mesma validação dos resources com unidade).
 
 ## Questões em aberto

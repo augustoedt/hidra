@@ -80,6 +80,7 @@ Mapas de documentação externa: onde consultar e quais páginas cada área do H
 - [Roadmap](plans/roadmap.md): fases de construção, cada uma entregando valor sozinha.
 - [Modularização](plans/modularizacao.md): núcleo de lint e módulos opcionais (fase 4b, concluída).
 - [Front gerado](plans/front.md): fase 5, modos `bff` e `public` e base visual `--ui`.
+- [Saída do Hidra](plans/eject.md): `mix hidra.eject` para o projeto deixar de depender do Hidra (pendente).
 
 ## `checkpoints/`
 
