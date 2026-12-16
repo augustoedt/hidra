@@ -104,8 +104,12 @@ defmodule HidraNew.ServicoIntegrationTest do
     assert ts =~ "export async function createPost"
     assert ts =~ "export async function listPostsChannel"
 
+    # Socket com sessão revalidada a cada comando (o token só no connect, nunca nas assigns).
     assert File.read!(Path.join(api, "lib/servico_web/user_socket.ex")) =~
-             "Token.user(:servico, token)"
+             "SocketSession.connect(socket, :servico, token)"
+
+    assert File.read!(Path.join(api, "lib/servico_web/rpc_channel.ex")) =~
+             "SocketSession.revalidate(socket)"
 
     assert File.exists?(Path.join(api, "test/servico_web/user_socket_test.exs"))
     type_check(Path.join(api, "priv/typescript"))

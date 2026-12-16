@@ -217,11 +217,48 @@ if Code.ensure_loaded?(Igniter) do
     # inválido, ausente ou revogado no logout é recusado; com o canal aberto, logout, vencimento e
     # suspensão valem no comando seguinte, e o socket não guarda o token. Só com login por senha (o
     # teste entra pela estratégia de senha para obter um token de verdade).
+    # Com o rbac: o papel trocado com o canal aberto vale no comando seguinte (as permissões do
+    # ator vêm do papel relido, não do guardado na conexão).
+    defp role_test(igniter, prefix) do
+      role = Module.concat([prefix, Access, Role])
+
+      if Gen.source(igniter, role) == "" do
+        ""
+      else
+        permission = Module.concat([prefix, Access, Permission])
+
+        """
+        test "papel trocado com o canal aberto vale no comando seguinte" do
+            alias Hidra.Access
+            alias #{inspect(permission)}
+            alias #{inspect(role)}
+
+            {user, token} = signed_in()
+            [permission | _] = Permission.values()
+            n = System.unique_integer([:positive])
+
+            sem = Ash.Seed.seed!(Role, %{key: "socket_sem_\#{n}", realm: :backoffice, permissions: []})
+            com = Ash.Seed.seed!(Role, %{key: "socket_com_\#{n}", realm: :backoffice, permissions: [permission]})
+
+            Ash.Seed.update!(user, %{role_id: sem.id})
+            {:ok, socket} = socket_for(%{"token" => token})
+            refute Access.can?(socket.assigns.ash_actor, permission)
+
+            Ash.Seed.update!(user, %{role_id: com.id})
+            assert {:ok, socket} = SocketSession.revalidate(socket)
+            assert socket.assigns.ash_actor.role.id == com.id
+            assert Access.can?(socket.assigns.ash_actor, permission)
+          end
+        """
+      end
+    end
+
     defp socket_test(igniter, web, app, prefix) do
       user = Module.concat([prefix, Accounts, User])
 
       if Gen.source(igniter, user) =~ "hashed_password" do
         {use_case, igniter} = Gen.use_case(igniter)
+        role_test = role_test(igniter, prefix)
 
         Igniter.create_new_file(
           igniter,
@@ -306,6 +343,16 @@ if Code.ensure_loaded?(Igniter) do
               assert_receive {:EXIT, _pid, {:shutdown, :session_expired}}
             end
 
+            test "depois do logout, entrar de novo no canal é recusado" do
+              {_user, token} = signed_in()
+              {:ok, socket} = connect(UserSocket, %{"token" => token})
+
+              assert :ok = Actions.revoke(Token, token)
+
+              assert {:error, %{reason: "session_expired"}} =
+                       subscribe_and_join(socket, RpcChannel, "rpc:teste")
+            end
+
             test "token vencido depois de conectar é recusado" do
               {_user, token} = signed_in()
               {:ok, socket} = socket_for(%{"token" => token})
@@ -336,6 +383,7 @@ if Code.ensure_loaded?(Igniter) do
               assert {:ok, socket} = SocketSession.revalidate(socket)
               assert to_string(socket.assigns.ash_actor.email) == novo
             end
+            #{role_test}
           end
           """,
           on_exists: :skip

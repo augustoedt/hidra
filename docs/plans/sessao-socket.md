@@ -34,6 +34,9 @@ Detalhes abaixo só para quem vai executar.
    revalidar (heurística; pode ficar para depois).
 4. **Ponta a ponta.** Cenário com Docker e front: socket aberto, sessão revogada, comando
    recusado e o front tratando a sessão encerrada (volta ao login).
+   Da revisão da etapa 1: distinguir sessão comprovadamente inválida (`session_expired`) de não
+   ter conseguido verificar (banco fora, `session_unavailable`), para o front não apagar a sessão
+   numa falha de infraestrutura.
 5. **Documentação e versão.** Spec 03, ADR 0024 e checkpoint dizem o comportamento real;
    changelog com o trecho exato para projetos já gerados (o gerador não sobrescreve
    `UserSocket`/`RpcChannel` existentes); versão `v0.1.1`.
