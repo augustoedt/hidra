@@ -144,23 +144,38 @@ if Code.ensure_loaded?(Plug.Conn) and Code.ensure_loaded?(AshAuthentication.Plug
 
     @doc """
     Fecha os sockets abertos com a sessão do `jti` (broadcast de `"disconnect"` no tópico da
-    sessão). Falha do PubSub vira log de aviso, sem o token: a revogação continua valendo, e o
-    próximo comando do socket é recusado por `revalidate/1`.
+    sessão). Sempre devolve `:ok`: falha do PubSub (`{:error, _}`, exceção ou saída do processo)
+    vira um aviso fixo no log, sem o motivo (que pode trazer o tópico, com o `jti`). A revogação
+    já feita continua valendo, e o próximo comando do socket é recusado por `revalidate/1`.
     """
     @spec disconnect(module(), String.t()) :: :ok
     def disconnect(endpoint, jti) do
-      case endpoint.broadcast(topic(jti), "disconnect", %{}) do
+      result =
+        try do
+          endpoint.broadcast(topic(jti), "disconnect", %{})
+        rescue
+          _exception -> {:error, :exception}
+        catch
+          :exit, _reason -> {:error, :exit}
+        end
+
+      case result do
         :ok ->
           :ok
 
-        {:error, reason} ->
+        {:error, category} ->
           Logger.warning(
-            "Hidra: a sessão foi revogada, mas o socket não foi fechado na hora: #{inspect(reason)}"
+            "Hidra: a sessão foi revogada, mas o socket não foi fechado na hora " <>
+              "(falha do PubSub: #{category(category)})."
           )
 
           :ok
       end
     end
+
+    defp category(:exception), do: "exceção"
+    defp category(:exit), do: "processo indisponível"
+    defp category(_reason), do: "erro"
 
     defp verified_jtis(conn, otp_app) do
       conn
