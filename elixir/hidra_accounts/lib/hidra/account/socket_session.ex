@@ -27,6 +27,8 @@ if Code.ensure_loaded?(Plug.Conn) and Code.ensure_loaded?(AshAuthentication.Plug
         `&Hidra.Access.Tenant.of/1`). Padrão: `tenant_id` da conta, se houver.
     """
 
+    require Logger
+
     alias AshAuthentication.{Info, Jwt}
     alias AshAuthentication.Plug.Helpers
     alias AshAuthentication.TokenResource.Actions
@@ -126,14 +128,38 @@ if Code.ensure_loaded?(Plug.Conn) and Code.ensure_loaded?(AshAuthentication.Plug
     @spec sign_out(Plug.Conn.t(), atom()) :: Plug.Conn.t()
     def sign_out(conn, otp_app) do
       jtis = verified_jtis(conn, otp_app)
-      conn = Helpers.revoke_bearer_tokens(conn, otp_app)
+
+      # `tenant: nil` de propósito: o token do login é global (o login não sabe o tenant, ADR 0022),
+      # mas o `Hidra.Access.Plug` põe o tenant da conta no conn, e o helper usaria esse tenant para
+      # verificar o token, que seria recusado sem revogar. O tenant do conn não muda.
+      conn = Helpers.revoke_bearer_tokens(conn, otp_app, tenant: nil)
 
       case conn.private[:phoenix_endpoint] do
         nil -> :ok
-        endpoint -> Enum.each(jtis, &endpoint.broadcast(topic(&1), "disconnect", %{}))
+        endpoint -> Enum.each(jtis, &disconnect(endpoint, &1))
       end
 
       conn
+    end
+
+    @doc """
+    Fecha os sockets abertos com a sessão do `jti` (broadcast de `"disconnect"` no tópico da
+    sessão). Falha do PubSub vira log de aviso, sem o token: a revogação continua valendo, e o
+    próximo comando do socket é recusado por `revalidate/1`.
+    """
+    @spec disconnect(module(), String.t()) :: :ok
+    def disconnect(endpoint, jti) do
+      case endpoint.broadcast(topic(jti), "disconnect", %{}) do
+        :ok ->
+          :ok
+
+        {:error, reason} ->
+          Logger.warning(
+            "Hidra: a sessão foi revogada, mas o socket não foi fechado na hora: #{inspect(reason)}"
+          )
+
+          :ok
+      end
     end
 
     defp verified_jtis(conn, otp_app) do

@@ -12,7 +12,9 @@
   revogado antes de conectar.
 - **Princípio:** o Hidra dá o mecanismo de sessão (validade, revogação, conta e papel atuais,
   derrubar a conexão); o produto decide o que fazer quando a sessão cai.
-- **Fora desta etapa:** contratos de RPC mais rígidos e cobertura do OpenAPI para rotas próprias.
+- **Fora desta etapa:** contratos de RPC mais rígidos, cobertura do OpenAPI para rotas próprias e
+  derrubar na hora todas as sessões de uma conta (suspensão, troca de papel; hoje valem no comando
+  seguinte), que pede plano próprio.
 
 Detalhes abaixo só para quem vai executar.
 

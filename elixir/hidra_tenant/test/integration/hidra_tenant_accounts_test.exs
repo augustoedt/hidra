@@ -57,6 +57,29 @@ defmodule Hidra.Integration.HidraTenantAccountsTest do
   login = AshAuthentication.Strategy.action(strategy, :sign_in, %{"email" => "bia@x.com", "password" => "senha-forte-123"})
   IO.puts("LOGIN_SEM_TENANT=#{match?({:ok, %{id: id}} when id == bia.id, login)}")
   IO.puts("SCOPE=#{Hidra.Access.Tenant.of(bia) == b.id}")
+
+  # Logout de conta com tenant: o token é global (login sem tenant), mas o Hidra.Access.Plug põe o
+  # tenant da conta no conn. O logout revoga mesmo assim e a sessão do socket deixa de valer.
+  {:ok, signed} = login
+  token = signed.__metadata__.token
+  alias Hidra.Account.SocketSession
+
+  {:ok, socket} =
+    SocketSession.connect(%{assigns: %{}}, :demo, token,
+      load: &Hidra.Access.Session.active_user/1,
+      tenant: &Hidra.Access.Tenant.of/1
+    )
+
+  conn =
+    %Plug.Conn{req_headers: [{"authorization", "Bearer " <> token}]}
+    |> Plug.Conn.assign(:current_user, signed)
+    |> Hidra.Access.Plug.call(Demo.Scope)
+
+  IO.puts("CONN_COM_TENANT=#{Ash.PlugHelpers.get_tenant(conn) == b.id}")
+  conn = SocketSession.sign_out(conn, :demo)
+  IO.puts("LOGOUT_REVOGA=#{Hidra.Account.Token.user(:demo, token) == :error}")
+  IO.puts("LOGOUT_FECHA_SESSAO=#{SocketSession.revalidate(socket) == :error}")
+  IO.puts("TENANT_PRESERVADO=#{Ash.PlugHelpers.get_tenant(conn) == b.id}")
   """
 
   setup_all do
@@ -131,7 +154,8 @@ defmodule Hidra.Integration.HidraTenantAccountsTest do
     assert status == 0, out
 
     for line <- ~w(TENANT_DA_CONTA PAPEL_DO_TENANT PERFIL_DO_TENANT SEM_TENANT LEITURA_DO_TENANT
-                   PAPEL_DE_OUTRO_TENANT LOGIN_SEM_TENANT SCOPE) do
+                   PAPEL_DE_OUTRO_TENANT LOGIN_SEM_TENANT SCOPE CONN_COM_TENANT LOGOUT_REVOGA
+                   LOGOUT_FECHA_SESSAO TENANT_PRESERVADO) do
       assert out =~ "#{line}=true", "#{line} falhou:\n#{out}"
     end
   end
