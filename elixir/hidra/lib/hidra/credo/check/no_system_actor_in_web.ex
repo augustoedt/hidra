@@ -19,7 +19,7 @@ defmodule Hidra.Credo.Check.NoSystemActorInWeb do
 
   alias Credo.Code
   alias Credo.IssueMeta
-  alias Hidra.Credo.WebFile
+  alias Hidra.Credo.{Aliases, WebFile}
 
   @impl Credo.Check
   def run(%Credo.SourceFile{filename: filename} = source_file, params) do
@@ -37,12 +37,12 @@ defmodule Hidra.Credo.Check.NoSystemActorInWeb do
   end
 
   defp lines(ast) do
-    aliases = aliases(ast)
+    aliases = Aliases.collect(ast)
 
     {_ast, found} =
       Macro.prewalk(ast, [], fn
         {{:., _, [{:__aliases__, _, parts}, fun]}, meta, _args} = node, acc ->
-          if system_actor?(expand(parts, aliases), fun) and meta[:line],
+          if system_actor?(Aliases.expand(parts, aliases), fun) and meta[:line],
             do: {node, [meta[:line] | acc]},
             else: {node, acc}
 
@@ -51,37 +51,6 @@ defmodule Hidra.Credo.Check.NoSystemActorInWeb do
       end)
 
     found |> Enum.reverse() |> Enum.uniq()
-  end
-
-  # `alias A.B`, `alias A.B, as: C` e `alias A.{B, C}` do arquivo: nome curto => módulo completo.
-  defp aliases(ast) do
-    {_ast, found} =
-      Macro.prewalk(ast, %{}, fn
-        {:alias, _, [{:__aliases__, _, parts}]} = node, acc ->
-          {node, Map.put(acc, List.last(parts), parts)}
-
-        {:alias, _, [{:__aliases__, _, parts}, [as: {:__aliases__, _, [short]}]]} = node, acc ->
-          {node, Map.put(acc, short, parts)}
-
-        {:alias, _, [{{:., _, [{:__aliases__, _, base}, :{}]}, _, children}]} = node, acc ->
-          {node,
-           Enum.reduce(children, acc, fn
-             {:__aliases__, _, parts}, acc -> Map.put(acc, List.last(parts), base ++ parts)
-             _other, acc -> acc
-           end)}
-
-        node, acc ->
-          {node, acc}
-      end)
-
-    found
-  end
-
-  defp expand([head | rest] = parts, aliases) do
-    case Map.fetch(aliases, head) do
-      {:ok, full} -> full ++ rest
-      :error -> parts
-    end
   end
 
   defp system_actor?([:Hidra, :Access], :system_actor), do: true

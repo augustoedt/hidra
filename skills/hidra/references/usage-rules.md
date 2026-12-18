@@ -71,15 +71,36 @@ Nunca uma transação montada à mão (`Ash.transaction`), nem lógica de negóc
 
 Um Channel é código da web: valem as mesmas regras de controller e LiveView.
 
+- **Sessão** (módulo `accounts`): o socket autentica no `connect` com
+  `Hidra.Account.SocketSession.connect/4`, que guarda só a identificação da sessão (nunca o token),
+  e `def id(socket), do: SocketSession.id(socket)` (o logout fecha o socket na hora). Todo
+  `handle_in/3` começa com `SocketSession.revalidate(socket)`: o ator guardado na conexão envelhece
+  (logout, token vencido, conta suspensa, papel trocado). Com `:error`, encerre o canal:
+
+  ```elixir
+  def handle_in("criar", params, socket) do
+    case SocketSession.revalidate(socket) do
+      {:ok, socket} ->
+        {:reply, MeuApp.Pedidos.criar_pedido(params, actor: socket.assigns.ash_actor), socket}
+
+      :error ->
+        {:stop, {:shutdown, :session_expired}, {:error, %{reason: "session_expired"}}, socket}
+    end
+  end
+  ```
+
 - **Comando** (`handle_in/3`): chame a code interface do domain com o ator do socket
-  (`actor: socket.assigns.current_user`, ou `scope:`). A regra do comando (turno, validação,
+  (`actor: socket.assigns.ash_actor`, ou `scope:`). A regra do comando (turno, validação,
   estado) mora na action, não no `handle_in`.
 - **Eventos próprios** são permitidos: o canal de RPC do `ash_typescript` não é obrigatório.
   Escolher entre ele e eventos próprios é decisão de transporte; registre num ADR do projeto.
 - **Push iniciado pelo servidor** (notificação, snapshot): leia com o ator de quem vai receber, e a
   policy decide o que ele pode ver. Snapshot privado (o que só um usuário pode ver) nunca sai de
-  uma leitura com o ator de sistema.
+  uma leitura com o ator de sistema. No `handle_info/2` que lê com o ator do socket, revalide antes
+  e, com `:error`, encerre com `{:stop, {:shutdown, :session_expired}, socket}`.
 - Um id que o cliente manda é argumento da action, validado pela policy; nunca o ator.
+- O que fazer quando a sessão cai (cancelar o que estava pendente, liberar um recurso) é decisão do produto, no
+  `terminate/2` do Channel ou numa action; o Hidra só garante que a sessão caída não age mais.
 
 ## Regras atuais
 
@@ -108,6 +129,13 @@ Núcleo (sempre):
   Formulário: `MeuApp.Accounts.form_to_<action>(...)`.
 - `check/*`: achados das etapas do `hidra.check` (format, compile, credo, codegen, test), incluindo
   `check/boundary-config` quando o projeto Ash não tem o compilador `:boundary`.
+
+Com o módulo `accounts`:
+
+- `accounts/active-only-subject`: o `get_by_subject` do User filtra conta ativa (token, sessão,
+  LiveView e socket passam por ele).
+- `accounts/channel-revalidates`: todo `handle_in/3` de um Channel da web confere a sessão com
+  `SocketSession.revalidate/1` (direto ou por função do próprio módulo).
 
 Com o módulo `rbac`:
 

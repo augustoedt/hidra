@@ -98,7 +98,8 @@ defmodule Hidra.Modules.Core do
           "`authorize?: false`, e a tela (ou o push de um Channel) recebe o que o usuário não pode " <>
           "ver. Ele existe para seed, jobs e a carga da sessão (ADR 0016), fora de uma requisição.",
       fix:
-        "Leia com o ator da requisição (`actor: socket.assigns.current_user`, ou `scope:`) e deixe a " <>
+        "Leia com o ator da requisição (`actor: socket.assigns.ash_actor` no Channel, `scope:` no " <>
+          "LiveView) e deixe a " <>
           "policy decidir o que cada um vê. Se a operação é de sistema de verdade, crie uma action no " <>
           "domain com policy própria e chame a code interface dela com o ator da requisição.",
       bad: """
@@ -106,7 +107,7 @@ defmodule Hidra.Modules.Core do
       push(socket, "snapshot", %{posts: posts})
       """,
       good: """
-      posts = MeuApp.Blog.list_posts!(actor: socket.assigns.current_user)
+      posts = MeuApp.Blog.list_posts!(actor: socket.assigns.ash_actor)
       push(socket, "snapshot", %{posts: posts})
       """
     },
@@ -123,14 +124,15 @@ defmodule Hidra.Modules.Core do
           "a action certa roda como outra conta, e a policy aprova. O ator é o da sessão autenticada " <>
           "(o token do socket, a conta do `current_scope`).",
       fix:
-        "Use o ator das assigns (`actor: socket.assigns.current_user`, `conn.assigns.current_user`) " <>
+        "Use o ator das assigns (`socket.assigns.ash_actor` no Channel, `current_user` no LiveView e " <>
+          "no controller) " <>
           "ou `scope: socket.assigns.current_scope`. Um id vindo do cliente é argumento da action, " <>
           "validado pela policy, nunca o ator.",
       bad: """
       MeuApp.Pedidos.criar_pedido(params, actor: %{id: params["user_id"]})
       """,
       good: """
-      MeuApp.Pedidos.criar_pedido(params, actor: socket.assigns.current_user)
+      MeuApp.Pedidos.criar_pedido(params, actor: socket.assigns.ash_actor)
       """
     },
     %Rule{

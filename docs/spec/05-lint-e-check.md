@@ -62,6 +62,7 @@ ao núcleo, incluindo `ash/resource-authorized` (resource sem authorizer; antes
 | `ash/no-authorize-false-in-web` | `authorize?: false` proibido em `*_web/` | Credo | Padrão |
 | `ash/no-system-actor-in-web` | `Hidra.Access.system_actor/0` e `Hidra.Actor.system/0` proibidos em `*_web/` (valem o mesmo que `authorize?: false`) | Credo | Snapshot de Channel lido com o ator de sistema |
 | `ash/actor-from-session` | Em `*_web/`, `actor:` não é mapa ou struct literal nem vem de `params`/`payload` (heurística) | Credo | Comando de Channel com o ator montado do payload |
+| `accounts/channel-revalidates` | Com o módulo `accounts`, todo `handle_in/3` de Channel em `*_web/` chama `SocketSession.revalidate/1` (direto ou por função do módulo; heurística) | Credo | Socket autenticado só no connect agia depois do logout |
 | `ash/no-role-check-in-policy` | Policy não compara papel | Verifier (`NoRoleCheck`) | Comparar papel (`^actor(:role) == :admin`) ignora o catálogo de permissões |
 | `ash/no-transaction-in-product` | `Ash.transaction` proibido fora de `lib/*/changes/`; o erro sugere uma action com `after_action` | Credo | Transação montada na mão deixa dados pela metade quando um passo falha |
 | `api/*` | Regras da API | Verifier (`Hidra.Domain`) | Ver [03](03-api.md#regras) |

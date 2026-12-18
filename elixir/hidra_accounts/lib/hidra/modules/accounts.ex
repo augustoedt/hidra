@@ -15,8 +15,44 @@ defmodule Hidra.Modules.Accounts do
   def description, do: "autenticação, User, realms e perfis"
 
   @impl true
+  def credo_checks, do: [Hidra.Credo.Check.ChannelRevalidates]
+
+  @impl true
   def rules do
     [
+      %Hidra.Rule{
+        id: "accounts/channel-revalidates",
+        mechanism: "Credo (Hidra.Credo.Check.ChannelRevalidates)",
+        origin:
+          "Channel autenticado só no connect seguia executando comandos depois do logout, do " <>
+            "vencimento do token, da suspensão da conta e da troca de papel",
+        refs: ["ash_authentication/documentation/topics/tokens.md"],
+        message: "Comando de Channel sem conferir a sessão do socket.",
+        why:
+          "O `connect` do socket roda uma vez, e o Channel vive por horas: o ator guardado na " <>
+            "conexão envelhece. Sem conferir a sessão a cada comando, o socket continua agindo " <>
+            "depois do logout, do token vencido, da conta suspensa ou do papel trocado.",
+        fix:
+          "Comece o `handle_in/3` com `Hidra.Account.SocketSession.revalidate(socket)`: com " <>
+            "`{:ok, socket}`, siga com o ator relido; com `:error`, encerre o canal com " <>
+            "`{:stop, {:shutdown, :session_expired}, {:error, %{reason: \"session_expired\"}}, socket}`.",
+        bad: """
+        def handle_in("criar", params, socket) do
+          {:reply, MeuApp.Pedidos.criar_pedido(params, actor: socket.assigns.ash_actor), socket}
+        end
+        """,
+        good: """
+        def handle_in("criar", params, socket) do
+          case SocketSession.revalidate(socket) do
+            {:ok, socket} ->
+              {:reply, MeuApp.Pedidos.criar_pedido(params, actor: socket.assigns.ash_actor), socket}
+
+            :error ->
+              {:stop, {:shutdown, :session_expired}, {:error, %{reason: "session_expired"}}, socket}
+          end
+        end
+        """
+      },
       %Hidra.Rule{
         id: "accounts/active-only-subject",
         mechanism: "Verifier (Hidra.Dsl.Account.Verifiers.ActiveOnlySubject)",

@@ -41,10 +41,26 @@ escolheria quem ele é.
 # errado
 MeuApp.Pedidos.criar_pedido(params, actor: %{id: params["user_id"]})
 # certo
-MeuApp.Pedidos.criar_pedido(params, actor: socket.assigns.current_user)
+MeuApp.Pedidos.criar_pedido(params, actor: socket.assigns.ash_actor)
 ```
 
 É uma heurística: um ator montado antes numa variável de outro nome não é visto.
+
+## `accounts/channel-revalidates`
+
+Com o módulo `accounts`, todo `handle_in/3` de um Channel da web (`use Phoenix.Channel` ou
+`use MeuAppWeb, :channel`) chama `Hidra.Account.SocketSession.revalidate/1`, direto ou por uma
+função do próprio módulo que a chame. O `connect` roda uma vez; sem conferir a sessão, o comando
+roda com o ator da conexão depois de logout, token vencido, conta suspensa ou papel trocado.
+
+- Certo: `case SocketSession.revalidate(socket)`, seguir com o socket devolvido (ator relido) e,
+  com `:error`, `{:stop, {:shutdown, :session_expired}, {:error, %{reason: "session_expired"}}, socket}`.
+- Cada módulo do arquivo é analisado sozinho; funções contam por nome e aridade, e uma função só
+  conta como "revalida" se todas as cláusulas revalidam. Pipes e `rescue`/`catch`/`after` da
+  definição entram na análise; aliases valem no escopo (módulo e função).
+- É uma heurística: confere que a chamada existe, não que vem antes da operação, que o retorno é
+  respeitado nem que todos os caminhos passam por ela, e não segue funções de outros módulos. A
+  garantia é do código do Channel.
 
 ## `docs/no-silent-disable`
 

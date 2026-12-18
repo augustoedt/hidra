@@ -80,6 +80,10 @@ ponta (token → permissão) num projeto completo.
   próprios corretos passam; faltavam o ator de sistema na web e o ator montado do payload, agora
   `ash/no-system-actor-in-web` e `ash/actor-from-session`. Lógica de negócio dentro do `handle_in`
   continua sem checagem automática (só a regra de uso).
+- Sessão do socket (branch `fix/sessao-socket`): `Hidra.Account.SocketSession` revalida a cada
+  comando e o logout fecha o socket; a regra `accounts/channel-revalidates` (Credo, só com o
+  `accounts` ligado) cobra a revalidação em todo `handle_in/3` de Channel. É heurística: confere
+  que a chamada existe (no `handle_in` ou numa função do módulo), não a ordem nem o uso do retorno.
 - Layouts do `hidra.new` (ADR 0026): `monorepo` (padrão, Phoenix em `api/`) e `single` (Phoenix na
   raiz, front em `web/` dentro dele). Os comandos e caminhos gerados vêm do layout
   (`HidraNew.Templates.cd/1` e `at/2`); o `hidra.gen.web` escolhe `../web` só quando roda numa
