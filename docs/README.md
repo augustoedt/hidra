@@ -9,6 +9,7 @@
 
 | Antes de… | Leia |
 |---|---|
+| Atualizar o Hidra num projeto já gerado (versão nova) | [Changelog](CHANGELOG.md), seção "Projetos já gerados" da versão |
 | Começar a implementar qualquer parte | [Roadmap](plans/roadmap.md), [checkpoint](checkpoints/project-state.md) e as páginas do Ash da área no [mapa](referencias/ash.md) |
 | Criar ou mudar um gerador | [Geradores](spec/09-geradores.md), [ADR 0010](decisions/0010-geradores-primeiro.md) |
 | Criar ou mudar um módulo do Hidra (`--with`) | [ADR 0021](decisions/0021-hidra-modular-nucleo-de-lint-e-modulos-opcionais.md), [plano de modularização](plans/modularizacao.md), contrato `Hidra.Module` (`elixir/hidra/lib/hidra/module.ex`) |
@@ -86,3 +87,7 @@ Mapas de documentação externa: onde consultar e quais páginas cada área do H
 ## `checkpoints/`
 
 - [project-state.md](checkpoints/project-state.md): estado atual, próximo passo e questões em aberto.
+
+## `CHANGELOG.md`
+
+- [Changelog](CHANGELOG.md): mudanças por versão (tag `vX.Y.Z`) e o que trocar em projetos já gerados.

@@ -74,3 +74,4 @@ violado. Toda correção que um humano faz num agente vira uma regra nova.
 1. [Índice da documentação](docs/README.md)
 2. [Visão geral da especificação](docs/spec/00-visao-geral.md)
 3. [Estado atual e próximo passo](docs/checkpoints/project-state.md)
+4. [Changelog](docs/CHANGELOG.md): versões e o que mudar em projetos já gerados

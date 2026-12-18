@@ -53,8 +53,9 @@ ponta (token → permissão) num projeto completo.
    (`--front-mode`, `--ui`), testes Vitest e Playwright gerados e a prova com Docker dos dois modos
    no navegador. Fica para depois do 5b: tradução (Paraglide), o admin em Svelte e pacotes npm
    próprios.
-2. Em andamento (branch `fix/sessao-socket`): sessão nos Channels autenticados, revalidada a cada
-   mensagem e derrubada no logout ([plano](../plans/sessao-socket.md)).
+2. Sessão nos sockets: etapas 1, 2, 3 e 5 na v0.1.1 ([changelog](../CHANGELOG.md)); **pendente a
+   etapa 4** (front voltando ao login com `session_expired`, `session_unavailable` e o ponta a
+   ponta com o front; [plano](../plans/sessao-socket.md)).
 3. Pendente, não iniciado: saída do Hidra (`mix hidra.eject`), para o projeto deixar de depender
    dos pacotes ([plano](../plans/eject.md)).
 4. Pendência pequena: a conta com unidade (`belongs_to :unit` no `User`) não confere se a unidade
@@ -80,7 +81,7 @@ ponta (token → permissão) num projeto completo.
   próprios corretos passam; faltavam o ator de sistema na web e o ator montado do payload, agora
   `ash/no-system-actor-in-web` e `ash/actor-from-session`. Lógica de negócio dentro do `handle_in`
   continua sem checagem automática (só a regra de uso).
-- Sessão do socket (branch `fix/sessao-socket`): `Hidra.Account.SocketSession` revalida a cada
+- Sessão do socket (v0.1.1): `Hidra.Account.SocketSession` revalida a cada
   comando e o logout fecha o socket; a regra `accounts/channel-revalidates` (Credo, só com o
   `accounts` ligado) cobra a revalidação em todo `handle_in/3` de Channel. É heurística: confere
   que a chamada existe (no `handle_in` ou numa função do módulo), não a ordem nem o uso do retorno.

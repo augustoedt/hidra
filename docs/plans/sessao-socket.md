@@ -1,9 +1,11 @@
-# Sessão nos sockets (Channels autenticados) — em andamento
+# Sessão nos sockets (Channels autenticados) — etapas 1, 2, 3 e 5 na v0.1.1; etapa 4 pendente
 
 ## Resumo
 
-- **Status:** em andamento na branch `fix/sessao-socket`, aberta em 2026-12-16. Fluxo: cada
-  etapa termina num commit, passa por revisão, e correções da revisão viram commits novos.
+- **Status:** etapas 1, 2, 3 e 5 concluídas e revisadas na branch `fix/sessao-socket` (v0.1.1,
+  [changelog](../CHANGELOG.md)). **Etapa 4 pendente** para a próxima versão: o front gerado
+  voltar ao login com `session_expired`, distinguir `session_unavailable` e o ponta a ponta com o
+  front. Fluxo usado: cada etapa num commit, revisão, correções em commits novos.
 - **Problema:** o `UserSocket` gerado (`hidra.typescript.install`) valida o token só no `connect`.
   O `RpcChannel` executa com o `ash_actor` guardado na conexão: depois de logout, vencimento do
   token, suspensão ou troca de papel, um socket já aberto continua agindo com o ator antigo. O

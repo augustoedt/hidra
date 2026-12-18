@@ -51,6 +51,12 @@ Achados que o Hidra precisa tratar:
   aparelho) entra por ADR próprio na fase 5.
 - Regras novas a escrever com o módulo: toda `rpc_action` exposta tem permissão; o controller do RPC
   não passa `tenant` do cliente.
+- **Revisão (2026-12-18, v0.1.1):** o socket validava o token só no `connect`, e um socket aberto
+  seguia agindo depois de logout, token vencido, suspensão ou troca de papel. Com o `accounts`, o
+  `UserSocket` usa `Hidra.Account.SocketSession` (guarda só a identificação da sessão, nunca o
+  token; `id/1` por sessão), o `RpcChannel` confere a sessão no `join` e em cada comando e fecha
+  com `session_expired`, e o logout fecha os sockets da sessão na hora
+  ([plano](../plans/sessao-socket.md)).
 
 ## Como verificar
 
@@ -60,7 +66,9 @@ Achados que o Hidra precisa tratar:
     testes gerados: o RPC cria e lista com o ator e recusa sem ator, pelo HTTP e pelo caminho do
     canal (com `--tenant`, o tenant do cliente é ignorado);
   - o teste do socket gerado: token válido conecta com a conta; inválido, ausente e revogado no
-    logout são recusados;
+    logout são recusados; com o canal aberto, logout, token vencido, conta suspensa e papel trocado
+    valem no comando seguinte, novo `join` depois do logout é recusado e o socket não guarda o
+    token; o teste de sessão confere que o logout fecha o socket e que token forjado não fecha;
   - `tsc --strict` no TypeScript gerado com `typescript`, `zod`, `phoenix` e `@types/phoenix` em
     versões fixas (precisa do Bun; sem ele, o cenário avisa que pulou).
 - O módulo foi validado de ponta a ponta em 2026-12-02 com o mesmo cliente do spike contra o que o

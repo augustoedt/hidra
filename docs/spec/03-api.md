@@ -51,7 +51,9 @@ Fase 5, parte 1 ([ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md)),
   (`Hidra.Access.permissions/1`: quem tem uma reservada tem todas do catálogo; conta suspensa,
   nenhuma), o tenant e a unidade (`Hidra.Account.Session.payload/1`). Sem token, 401. O front usa
   isso para decidir o que mostrar; quem autoriza é o backend.
-- `DELETE /api/session`: logout; revoga o token (deixa de valer no HTTP e no socket) e responde 204.
+- `DELETE /api/session`: logout; revoga o token e responde 204. No HTTP, o token deixa de valer
+  na requisição seguinte; os sockets abertos com ele fecham na hora (`SocketSession.sign_out/2`), e
+  um socket que escape do fechamento é recusado no comando seguinte (`SocketSession.revalidate/1`).
 - CORS: `Hidra.Plug.Cors` no endpoint, antes do router, com `config :hidra, cors_origins: [...]`
   (vazio por padrão: nenhuma origem de fora liberada). Origem declarada recebe ela mesma em
   `access-control-allow-origin`, nunca `*`, e o preflight termina com 204. É o que o modo `public`
