@@ -80,6 +80,18 @@ defmodule Hidra.Integration.HidraTenantAccountsTest do
   IO.puts("LOGOUT_REVOGA=#{Hidra.Account.Token.user(:demo, token) == :error}")
   IO.puts("LOGOUT_FECHA_SESSAO=#{SocketSession.revalidate(socket) == {:error, :session_expired}}")
   IO.puts("TENANT_PRESERVADO=#{Ash.PlugHelpers.get_tenant(conn) == b.id}")
+
+  # Diagnóstico do GET /api/session (Hidra.Account.Credential.unavailable?/2), que só roda depois de
+  # o AshAuthentication recusar o token. Com um token válido, é o caso de uma falha passageira de
+  # leitura que passou antes do diagnóstico: 503 (true). Revogado, forjado ou sem formato: 401.
+  alias Hidra.Account.Credential
+  {:ok, again} = AshAuthentication.Strategy.action(strategy, :sign_in, %{"email" => "bia@x.com", "password" => "senha-forte-123"})
+  fresh = again.__metadata__.token
+  [header, payload, _signature] = String.split(fresh, ".")
+  IO.puts("CRED_FALHA_PASSAGEIRA=#{Credential.unavailable?(:demo, fresh)}")
+  IO.puts("CRED_REVOGADO=#{not Credential.unavailable?(:demo, token)}")
+  IO.puts("CRED_FORJADO=#{not Credential.unavailable?(:demo, Enum.join([header, payload, "assinatura"], "."))}")
+  IO.puts("CRED_SEM_FORMATO=#{not Credential.unavailable?(:demo, "nao-e-token")}")
   """
 
   setup_all do
@@ -155,7 +167,8 @@ defmodule Hidra.Integration.HidraTenantAccountsTest do
 
     for line <- ~w(TENANT_DA_CONTA PAPEL_DO_TENANT PERFIL_DO_TENANT SEM_TENANT LEITURA_DO_TENANT
                    PAPEL_DE_OUTRO_TENANT LOGIN_SEM_TENANT SCOPE CONN_COM_TENANT LOGOUT_REVOGA
-                   LOGOUT_FECHA_SESSAO TENANT_PRESERVADO) do
+                   LOGOUT_FECHA_SESSAO TENANT_PRESERVADO CRED_FALHA_PASSAGEIRA CRED_REVOGADO
+                   CRED_FORJADO CRED_SEM_FORMATO) do
       assert out =~ "#{line}=true", "#{line} falhou:\n#{out}"
     end
   end

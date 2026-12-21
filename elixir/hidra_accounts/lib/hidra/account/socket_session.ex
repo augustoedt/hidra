@@ -39,6 +39,12 @@ if Code.ensure_loaded?(Plug.Conn) and Code.ensure_loaded?(AshAuthentication.Plug
 
     @assign :hidra_session
 
+    @typedoc """
+    O que a função `:load` devolve: a conta (`conta` ou `{:ok, conta}`), a recusa (`nil` ou
+    `{:error, motivo}`) ou `{:error, :unavailable}` quando não conseguiu ler.
+    """
+    @type load_result :: struct() | nil | {:ok, struct()} | {:error, term()}
+
     @typedoc "O que fica no socket: identifica a sessão sem guardar o token."
     @type t :: %{
             otp_app: atom(),
@@ -46,7 +52,7 @@ if Code.ensure_loaded?(Plug.Conn) and Code.ensure_loaded?(AshAuthentication.Plug
             subject: String.t(),
             jti: String.t(),
             exp: integer() | nil,
-            load: (struct() -> struct() | nil),
+            load: (struct() -> load_result()),
             tenant: (struct() -> term())
           }
 

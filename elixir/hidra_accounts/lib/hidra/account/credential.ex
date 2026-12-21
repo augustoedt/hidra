@@ -6,14 +6,17 @@ if Code.ensure_loaded?(Plug.Conn) and Code.ensure_loaded?(AshAuthentication.Plug
     (`Hidra.Account.SocketSession`) e pelo `GET /api/session` gerado (`bearer_unavailable?/2`).
 
     `unavailable?/2` classifica um token que o AshAuthentication recusou: lê o `jti` e o `sub` sem
-    verificar a assinatura e consulta o token e a conta só para saber se as consultas falham. Nunca
-    concede acesso: no pior caso, um token forjado vira "indisponível" em vez de "inválido", e só
-    enquanto o banco estiver fora. O AshAuthentication trata erro na consulta de revogação como
-    token revogado, e por isso a classificação precisa refazer as consultas.
+    verificar a assinatura e consulta o token e a conta só para saber se as consultas falham; se
+    respondem, repete a autenticação completa, e um token aceito agora quer dizer que a recusa foi
+    uma falha passageira. Nunca concede acesso: no pior caso, um token forjado vira "indisponível"
+    em vez de "inválido", e só enquanto o banco estiver falhando. O AshAuthentication trata erro na
+    consulta de revogação como token revogado, e por isso a classificação precisa refazer as
+    consultas.
     """
 
     alias AshAuthentication.{Info, Jwt}
     alias AshAuthentication.TokenResource.Actions
+    alias Hidra.Account.Token
 
     @type reason :: :session_expired | :session_unavailable
 
@@ -48,10 +51,13 @@ if Code.ensure_loaded?(Plug.Conn) and Code.ensure_loaded?(AshAuthentication.Plug
     @spec unavailable?(atom(), String.t()) :: boolean()
     def unavailable?(otp_app, token) do
       with {:ok, %{"jti" => jti, "sub" => subject}} <- Jwt.peek(token),
-           {:ok, resource} <- resource(otp_app, subject),
+           {:ok, resource} <- Jwt.token_to_resource(token, otp_app),
            :ok <- token(resource, jti),
            {:ok, _user} <- account(subject, resource) do
-        false
+        # As consultas responderam. Se a autenticação completa aceita o token agora, a recusa de
+        # antes foi uma falha passageira de leitura: 503, para o cliente não apagar a credencial.
+        # Se recusa de novo com o banco respondendo, o token não vale: 401.
+        match?({:ok, _user}, Token.user(otp_app, token))
       else
         {:error, :session_unavailable} -> true
         _ -> false
@@ -75,18 +81,6 @@ if Code.ensure_loaded?(Plug.Conn) and Code.ensure_loaded?(AshAuthentication.Plug
         "Bearer " <> token -> unavailable?(otp_app, token)
         _other -> false
       end)
-    end
-
-    defp resource(otp_app, subject) do
-      name = URI.parse(subject).path
-
-      otp_app
-      |> AshAuthentication.authenticated_resources()
-      |> Enum.find(&(to_string(Info.authentication_subject_name!(&1)) == name))
-      |> case do
-        nil -> :error
-        resource -> {:ok, resource}
-      end
     end
 
     defp stored({:ok, [_token]}), do: :ok
