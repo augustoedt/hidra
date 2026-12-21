@@ -12,7 +12,7 @@ O gerador não sobrescreve arquivos que já existem no projeto (`UserSocket`, `R
 `SessionController`...): quando uma correção muda código gerado, a seção "Projetos já gerados"
 da versão diz o que trocar à mão.
 
-## v0.1.1 — 2026-12-18
+## v0.1.1 — 2026-12-21
 
 ### Segurança
 
