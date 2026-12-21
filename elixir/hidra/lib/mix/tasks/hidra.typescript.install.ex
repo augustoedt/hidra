@@ -103,7 +103,8 @@ if Code.ensure_loaded?(Igniter) do
         @moduledoc \"\"\"
         RPC do ash_typescript pelo Channel (as funções `...Channel` geradas), com o ator do socket.
         A sessão é conferida no `join` e a cada comando: token vencido ou revogado, ou conta
-        suspensa, encerra o canal com `session_expired`, e o cliente refaz o login.
+        suspensa, encerra o canal com `session_expired`, e o cliente refaz o login. Sem conseguir
+        conferir (banco fora), o comando é recusado com `session_unavailable` e o canal fica aberto.
         \"\"\"
         use Phoenix.Channel
 
@@ -113,7 +114,7 @@ if Code.ensure_loaded?(Igniter) do
         def join("rpc:" <> _topic, _payload, socket) do
           case SocketSession.revalidate(socket) do
             {:ok, socket} -> {:ok, socket}
-            :error -> {:error, %{reason: "session_expired"}}
+            {:error, reason} -> {:error, %{reason: Atom.to_string(reason)}}
           end
         end
 
@@ -123,7 +124,10 @@ if Code.ensure_loaded?(Igniter) do
             {:ok, socket} ->
               {:reply, {:ok, rpc(event, params, socket)}, socket}
 
-            :error ->
+            {:error, :session_unavailable} ->
+              {:reply, {:error, %{reason: "session_unavailable"}}, socket}
+
+            {:error, :session_expired} ->
               {:stop, {:shutdown, :session_expired}, {:error, %{reason: "session_expired"}}, socket}
           end
         end
@@ -359,13 +363,34 @@ if Code.ensure_loaded?(Igniter) do
                        subscribe_and_join(socket, RpcChannel, "rpc:teste")
             end
 
+            test "sem conseguir conferir a sessão: session_unavailable, e o canal fica aberto" do
+              {_user, token} = signed_in()
+              {:ok, socket} = connect(UserSocket, %{"token" => token})
+              session = SocketSession.session(socket)
+
+              # A primeira conferência (o join) passa; as seguintes falham como um banco fora.
+              calls = :counters.new(1, [])
+
+              flaky = fn user ->
+                :counters.add(calls, 1, 1)
+                if :counters.get(calls, 1) > 1, do: raise("banco fora"), else: session.load.(user)
+              end
+
+              socket = %{socket | assigns: Map.put(socket.assigns, :hidra_session, %{session | load: flaky})}
+              {:ok, _reply, socket} = subscribe_and_join(socket, RpcChannel, "rpc:teste")
+
+              ref = push(socket, "run", %{})
+              assert_reply ref, :error, %{reason: "session_unavailable"}
+              assert Process.alive?(socket.channel_pid)
+            end
+
             test "token vencido depois de conectar é recusado" do
               {_user, token} = signed_in()
               {:ok, socket} = socket_for(%{"token" => token})
               session = SocketSession.session(socket)
               past = %{session | exp: System.system_time(:second) - 1}
 
-              assert :error =
+              assert {:error, :session_expired} =
                        SocketSession.revalidate(%{
                          socket
                          | assigns: Map.put(socket.assigns, :hidra_session, past)
@@ -377,7 +402,7 @@ if Code.ensure_loaded?(Igniter) do
               {:ok, socket} = socket_for(%{"token" => token})
 
               Ash.Seed.update!(user, %{status: :suspended})
-              assert :error = SocketSession.revalidate(socket)
+              assert {:error, :session_expired} = SocketSession.revalidate(socket)
             end
 
             test "a conta é relida a cada comando" do

@@ -34,8 +34,10 @@ defmodule Hidra.Modules.Accounts do
             "depois do logout, do token vencido, da conta suspensa ou do papel trocado.",
         fix:
           "Comece o `handle_in/3` com `Hidra.Account.SocketSession.revalidate(socket)`: com " <>
-            "`{:ok, socket}`, siga com o ator relido; com `:error`, encerre o canal com " <>
-            "`{:stop, {:shutdown, :session_expired}, {:error, %{reason: \"session_expired\"}}, socket}`.",
+            "`{:ok, socket}`, siga com o ator relido; com `{:error, :session_expired}`, encerre o " <>
+            "canal com `{:stop, {:shutdown, :session_expired}, {:error, %{reason: " <>
+            "\"session_expired\"}}, socket}`; com `{:error, :session_unavailable}`, recuse o " <>
+            "comando e mantenha o canal.",
         bad: """
         def handle_in("criar", params, socket) do
           {:reply, MeuApp.Pedidos.criar_pedido(params, actor: socket.assigns.ash_actor), socket}
@@ -47,7 +49,10 @@ defmodule Hidra.Modules.Accounts do
             {:ok, socket} ->
               {:reply, MeuApp.Pedidos.criar_pedido(params, actor: socket.assigns.ash_actor), socket}
 
-            :error ->
+            {:error, :session_unavailable} ->
+              {:reply, {:error, %{reason: "session_unavailable"}}, socket}
+
+            {:error, :session_expired} ->
               {:stop, {:shutdown, :session_expired}, {:error, %{reason: "session_expired"}}, socket}
           end
         end

@@ -53,9 +53,9 @@ ponta (token → permissão) num projeto completo.
    (`--front-mode`, `--ui`), testes Vitest e Playwright gerados e a prova com Docker dos dois modos
    no navegador. Fica para depois do 5b: tradução (Paraglide), o admin em Svelte e pacotes npm
    próprios.
-2. Sessão nos sockets: etapas 1, 2, 3 e 5 na v0.1.1 ([changelog](../CHANGELOG.md)); **pendente a
-   etapa 4** (front voltando ao login com `session_expired`, `session_unavailable` e o ponta a
-   ponta com o front; [plano](../plans/sessao-socket.md)).
+2. Sessão nos sockets: concluída na v0.1.1 ([changelog](../CHANGELOG.md),
+   [plano](../plans/sessao-socket.md)); falta publicar (merge da `fix/sessao-socket`, tag
+   `v0.1.1`).
 3. Pendente, não iniciado: saída do Hidra (`mix hidra.eject`), para o projeto deixar de depender
    dos pacotes ([plano](../plans/eject.md)).
 4. Pendência pequena: a conta com unidade (`belongs_to :unit` no `User`) não confere se a unidade

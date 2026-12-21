@@ -90,6 +90,31 @@ defmodule HidraNew.FrontIntegrationTest do
   	await page.getByRole('button', { name: 'Criar' }).click();
   	await expect(page.getByRole('listitem').filter({ hasText: 'Post pelo canal' })).toBeVisible();
   });
+
+  test('logout feito fora deste app fecha o canal e o app volta sozinho ao login', async ({ page }) => {
+  	await page.goto('/login');
+  	await page.getByLabel('Email').fill(process.env.E2E_EMAIL ?? '');
+  	await page.getByLabel('Senha').fill(process.env.E2E_PASSWORD ?? '');
+  	await page.getByRole('button', { name: 'Entrar' }).click();
+  	await expect(page.getByRole('heading', { name: 'Painel' })).toBeVisible();
+  	await page.goto('/posts');
+  	await expect(page.getByText('via canal')).toBeVisible();
+
+  	// Como um logout em outra aba: revoga o token direto na API, sem passar pelo app.
+  	const status = await page.evaluate(async (api) => {
+  		const token = localStorage.getItem('hidra_token') ?? '';
+  		const response = await fetch(`${api}/api/session`, {
+  			method: 'DELETE',
+  			headers: { authorization: `Bearer ${token}` }
+  		});
+  		return response.status;
+  	}, process.env.E2E_API_URL ?? '');
+  	expect(status).toBe(204);
+
+  	// O servidor fecha o socket; a API recusa o token; o app apaga o token e volta ao login.
+  	await expect(page).toHaveURL(/\/login$/, { timeout: 15_000 });
+  	expect(await page.evaluate(() => localStorage.getItem('hidra_token'))).toBeNull();
+  });
   """
 
   setup_all do
@@ -139,7 +164,7 @@ defmodule HidraNew.FrontIntegrationTest do
   test "public: os testes gerados e a action pelo canal do socket passam no navegador" do
     {out, status} = e2e("web-public", @public_port)
     assert status == 0, out
-    assert out =~ ~r/4 passed/, out
+    assert out =~ ~r/5 passed/, out
     refute out =~ ~r/failed/, out
   end
 
@@ -278,7 +303,8 @@ defmodule HidraNew.FrontIntegrationTest do
     run("bunx", ~w(playwright test --reporter=line), Path.join(@root, dir), [
       {"E2E_BASE_URL", "http://localhost:#{port}"},
       {"E2E_EMAIL", email},
-      {"E2E_PASSWORD", password}
+      {"E2E_PASSWORD", password},
+      {"E2E_API_URL", "http://localhost:#{@api_port}"}
     ])
   end
 

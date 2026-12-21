@@ -2,17 +2,53 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Reply = 'ok' | 'error' | 'timeout';
 
-/** Socket falso do phoenix.js: guarda as instâncias e a resposta que o canal vai dar. */
+/**
+ * Socket falso do phoenix.js: guarda as instâncias, a resposta do `join` e o motivo do erro. Como
+ * no phoenix.js, toda resposta passa pelo `onMessage` do canal antes dos `receive`.
+ */
 const fake = vi.hoisted(() => {
-	const state = { sockets: [] as FakeSocket[], reply: 'ok' as 'ok' | 'error' | 'timeout' };
+	const state = {
+		sockets: [] as FakeSocket[],
+		reply: 'ok' as 'ok' | 'error' | 'timeout',
+		reason: 'motivo' as unknown
+	};
+
+	class FakeChannel {
+		// (evento, payload, ref): devolve o payload, como o phoenix.js.
+		onMessage(...args: [string, unknown, string]) {
+			return args[1];
+		}
+		join() {
+			const status = state.reply;
+			const response = status === 'error' ? state.reason : {};
+			if (status !== 'timeout') this.onMessage('phx_reply', { status, response }, '1');
+
+			const push = {
+				receive(expected: string, callback: (reason?: unknown) => void) {
+					if (expected === status) callback(response);
+					return push;
+				}
+			};
+			return push;
+		}
+	}
 
 	class FakeSocket {
 		connected = false;
+		errorCallbacks: (() => void)[] = [];
+		closeCallbacks: (() => void)[] = [];
+		channels: FakeChannel[] = [];
 		constructor(
 			public url: string,
 			public opts: { params: () => { token: string } }
 		) {
 			state.sockets.push(this);
+		}
+		onError(callback: () => void) {
+			this.errorCallbacks.push(callback);
+		}
+		onClose(callback: () => void) {
+			this.closeCallbacks.push(callback);
 		}
 		connect() {
 			this.connected = true;
@@ -21,27 +57,30 @@ const fake = vi.hoisted(() => {
 			this.connected = false;
 		}
 		channel() {
-			const push = {
-				receive(status: string, callback: (reason?: unknown) => void) {
-					if (status === state.reply) callback('motivo');
-					return push;
-				}
-			};
-			return { join: () => push };
+			const channel = new FakeChannel();
+			this.channels.push(channel);
+			return channel;
 		}
 	}
 
 	return { state, FakeSocket };
 });
 
+const navigation = vi.hoisted(() => ({ goto: vi.fn(), invalidate: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchSession: vi.fn() }));
+
 vi.mock('phoenix', () => ({ Socket: fake.FakeSocket }));
+vi.mock('$app/navigation', () => navigation);
+vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
+vi.mock('#lib/auth/api.js', () => api);
 vi.mock('#lib/config.js', () => ({ apiUrl: 'http://api.test', socketUrl: 'ws://api.test/socket' }));
 
 // Cada teste carrega os módulos de novo (o socket é estado do módulo).
-async function load(reply: Reply = 'ok') {
+async function load(reply: Reply = 'ok', reason: unknown = 'motivo') {
 	vi.resetModules();
 	fake.state.sockets.length = 0;
 	fake.state.reply = reply;
+	fake.state.reason = reason;
 	const token = await import('#lib/auth/token.js');
 	await token.setToken('a');
 	return { token, socket: await import('./socket.js') };
@@ -54,6 +93,9 @@ beforeEach(() => {
 		setItem: (key: string, value: string) => void data.set(key, value),
 		removeItem: (key: string) => void data.delete(key)
 	});
+	navigation.goto.mockReset();
+	navigation.invalidate.mockReset();
+	api.fetchSession.mockReset();
 });
 
 describe('socket', () => {
@@ -85,5 +127,68 @@ describe('socket', () => {
 
 		const silent = await load('timeout');
 		await expect(silent.socket.rpcChannel()).rejects.toThrow('o canal não respondeu');
+	});
+});
+
+describe('sessão encerrada no servidor', () => {
+	it('session_expired apaga o token e volta ao login', async () => {
+		const { token, socket } = await load('error', { reason: 'session_expired' });
+
+		await expect(socket.rpcChannel()).rejects.toThrow('session_expired');
+		await vi.waitFor(() => expect(navigation.goto).toHaveBeenCalledWith('/login'));
+		expect(await token.getToken()).toBeNull();
+		expect(navigation.invalidate).toHaveBeenCalledWith('hidra:session');
+	});
+
+	it('session_unavailable mantém o token e não navega', async () => {
+		const { token, socket } = await load('error', { reason: 'session_unavailable' });
+
+		await expect(socket.rpcChannel()).rejects.toThrow('session_unavailable');
+		expect(await token.getToken()).toBe('a');
+		expect(navigation.goto).not.toHaveBeenCalled();
+	});
+
+	it('socket caído com o token recusado pela API (401) volta ao login', async () => {
+		api.fetchSession.mockResolvedValue({ kind: 'invalid' });
+		const { token, socket } = await load();
+		await socket.connectSocket();
+
+		fake.state.sockets[0].errorCallbacks.forEach((callback) => callback());
+		await vi.waitFor(() => expect(navigation.goto).toHaveBeenCalledWith('/login'));
+		expect(api.fetchSession).toHaveBeenCalledWith('a');
+		expect(await token.getToken()).toBeNull();
+	});
+
+	it('socket fechado pelo servidor (logout em outra aba) com o token recusado volta ao login', async () => {
+		api.fetchSession.mockResolvedValue({ kind: 'invalid' });
+		const { token, socket } = await load();
+		await socket.connectSocket();
+
+		// Como o phoenix.js com código 1000: fecha, sem erro e sem reconectar.
+		fake.state.sockets[0].closeCallbacks.forEach((callback) => callback());
+		await vi.waitFor(() => expect(navigation.goto).toHaveBeenCalledWith('/login'));
+		expect(await token.getToken()).toBeNull();
+	});
+
+	it('fechamento pedido pelo próprio app não consulta a API', async () => {
+		const { token, socket } = await load();
+		await socket.connectSocket();
+		const closed = fake.state.sockets[0];
+
+		await token.clearToken();
+		closed.closeCallbacks.forEach((callback) => callback());
+		expect(api.fetchSession).not.toHaveBeenCalled();
+		expect(navigation.goto).not.toHaveBeenCalled();
+	});
+
+	it('socket caído com a API fora mantém o token', async () => {
+		api.fetchSession.mockResolvedValue({ kind: 'unavailable' });
+		const { token, socket } = await load();
+		await socket.connectSocket();
+
+		fake.state.sockets[0].errorCallbacks.forEach((callback) => callback());
+		await vi.waitFor(() => expect(api.fetchSession).toHaveBeenCalled());
+		expect(await token.getToken()).toBe('a');
+		expect(navigation.goto).not.toHaveBeenCalled();
 	});
 });

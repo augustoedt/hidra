@@ -78,7 +78,7 @@ defmodule Hidra.Integration.HidraTenantAccountsTest do
   IO.puts("CONN_COM_TENANT=#{Ash.PlugHelpers.get_tenant(conn) == b.id}")
   conn = SocketSession.sign_out(conn, :demo)
   IO.puts("LOGOUT_REVOGA=#{Hidra.Account.Token.user(:demo, token) == :error}")
-  IO.puts("LOGOUT_FECHA_SESSAO=#{SocketSession.revalidate(socket) == :error}")
+  IO.puts("LOGOUT_FECHA_SESSAO=#{SocketSession.revalidate(socket) == {:error, :session_expired}}")
   IO.puts("TENANT_PRESERVADO=#{Ash.PlugHelpers.get_tenant(conn) == b.id}")
   """
 

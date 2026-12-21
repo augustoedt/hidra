@@ -21,7 +21,9 @@ da versão diz o que trocar à mão.
   conexão: depois de logout, token vencido, conta suspensa ou papel trocado, um socket já aberto
   continuava agindo com o ator antigo. Agora a sessão é conferida no `join` e em cada comando
   (`Hidra.Account.SocketSession.revalidate/1`), e o canal fecha com `session_expired` quando ela
-  não vale mais.
+  não vale mais. Quando não dá para conferir (banco fora), o comando é recusado com
+  `session_unavailable` e o canal fica aberto: o cliente não perde a sessão por falha de
+  infraestrutura.
 - **Logout fecha o socket na hora.** O `id/1` do socket passa a ser a sessão
   (`"socket_session:<jti>"`), e o `DELETE /api/session` derruba os sockets abertos com o token.
   Só derruba a sessão de um token com assinatura válida: um token forjado com o `jti` de outra
@@ -31,6 +33,10 @@ da versão diz o que trocar à mão.
   verificava o token (global, ADR 0022) com esse tenant, recusava e não revogava: o logout
   respondia 204 e o token seguia válido. Agora a revogação usa `tenant: nil`.
 - **O socket não guarda o token.** Fica só a identificação da sessão (`jti`, `sub`, vencimento).
+- **Front `public` volta ao login quando a sessão cai.** O `src/lib/socket.ts` gerado apaga o token
+  e vai ao login com a resposta `session_expired` de um canal, e, quando o socket cai (logout em
+  outra aba, revogação), pergunta à API (`GET /api/session`): só o 401 encerra; API fora mantém o
+  token.
 
 ### Adicionado
 
@@ -80,7 +86,7 @@ alias Hidra.Account.SocketSession
 def join("rpc:" <> _topic, _payload, socket) do
   case SocketSession.revalidate(socket) do
     {:ok, socket} -> {:ok, socket}
-    :error -> {:error, %{reason: "session_expired"}}
+    {:error, reason} -> {:error, %{reason: Atom.to_string(reason)}}
   end
 end
 
@@ -90,7 +96,10 @@ def handle_in(event, params, socket) when event in ["run", "validate"] do
     {:ok, socket} ->
       {:reply, {:ok, rpc(event, params, socket)}, socket}
 
-    :error ->
+    {:error, :session_unavailable} ->
+      {:reply, {:error, %{reason: "session_unavailable"}}, socket}
+
+    {:error, :session_expired} ->
       {:stop, {:shutdown, :session_expired}, {:error, %{reason: "session_expired"}}, socket}
   end
 end
@@ -112,15 +121,13 @@ def delete(conn, _params) do
 end
 ```
 
+No front `public` com o módulo `typescript`, copie `src/lib/socket.ts` e `src/lib/socket.test.ts`
+do template da v0.1.1, no repositório do Hidra:
+[`elixir/hidra/priv/templates/sveltekit/public-typescript/src/lib/`](https://github.com/augustoedt/hidra/tree/v0.1.1/elixir/hidra/priv/templates/sveltekit/public-typescript/src/lib).
+
 Os testes novos de socket e de sessão saem ao apagar `test/meu_app_web/user_socket_test.exs` e
 `test/meu_app_web/session_test.exs` e rodar de novo `mix hidra.typescript.install --yes` e
 `mix hidra.accounts.install --api --yes` (o gerador só cria o que falta).
-
-### Ainda não
-
-- O front gerado não volta sozinho ao login quando o canal fecha com `session_expired` (o
-  servidor já recusa), e a falha de verificar a sessão (banco fora) ainda aparece como
-  `session_expired`. Ficam para a próxima versão ([plano](plans/sessao-socket.md), etapa 4).
 
 ## v0.1.0 — 2026-12-16
 

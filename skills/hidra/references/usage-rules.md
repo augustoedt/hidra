@@ -75,7 +75,9 @@ Um Channel é código da web: valem as mesmas regras de controller e LiveView.
   `Hidra.Account.SocketSession.connect/4`, que guarda só a identificação da sessão (nunca o token),
   e `def id(socket), do: SocketSession.id(socket)` (o logout fecha o socket na hora). Todo
   `handle_in/3` começa com `SocketSession.revalidate(socket)`: o ator guardado na conexão envelhece
-  (logout, token vencido, conta suspensa, papel trocado). Com `:error`, encerre o canal:
+  (logout, token vencido, conta suspensa, papel trocado). Com `session_expired`, encerre o canal (o
+  cliente volta ao login); com `session_unavailable` (não deu para conferir, como banco fora),
+  recuse o comando e mantenha o canal:
 
   ```elixir
   def handle_in("criar", params, socket) do
@@ -83,7 +85,10 @@ Um Channel é código da web: valem as mesmas regras de controller e LiveView.
       {:ok, socket} ->
         {:reply, MeuApp.Pedidos.criar_pedido(params, actor: socket.assigns.ash_actor), socket}
 
-      :error ->
+      {:error, :session_unavailable} ->
+        {:reply, {:error, %{reason: "session_unavailable"}}, socket}
+
+      {:error, :session_expired} ->
         {:stop, {:shutdown, :session_expired}, {:error, %{reason: "session_expired"}}, socket}
     end
   end
@@ -97,9 +102,10 @@ Um Channel é código da web: valem as mesmas regras de controller e LiveView.
 - **Push iniciado pelo servidor** (notificação, snapshot): leia com o ator de quem vai receber, e a
   policy decide o que ele pode ver. Snapshot privado (o que só um usuário pode ver) nunca sai de
   uma leitura com o ator de sistema. No `handle_info/2` que lê com o ator do socket, revalide antes
-  e, com `:error`, encerre com `{:stop, {:shutdown, :session_expired}, socket}`.
+  e, com `{:error, :session_expired}`, encerre com `{:stop, {:shutdown, :session_expired}, socket}`.
 - Um id que o cliente manda é argumento da action, validado pela policy; nunca o ator.
-- O que fazer quando a sessão cai (cancelar o que estava pendente, liberar um recurso) é decisão do produto, no
+- O que fazer quando a sessão cai (cancelar o que estava pendente, liberar um recurso) é decisão do
+  produto, no
   `terminate/2` do Channel ou numa action; o Hidra só garante que a sessão caída não age mais.
 
 ## Regras atuais

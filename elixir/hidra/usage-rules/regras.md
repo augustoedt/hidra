@@ -53,8 +53,11 @@ Com o módulo `accounts`, todo `handle_in/3` de um Channel da web (`use Phoenix.
 função do próprio módulo que a chame. O `connect` roda uma vez; sem conferir a sessão, o comando
 roda com o ator da conexão depois de logout, token vencido, conta suspensa ou papel trocado.
 
-- Certo: `case SocketSession.revalidate(socket)`, seguir com o socket devolvido (ator relido) e,
-  com `:error`, `{:stop, {:shutdown, :session_expired}, {:error, %{reason: "session_expired"}}, socket}`.
+- Certo: `case SocketSession.revalidate(socket)`, seguir com o socket devolvido (ator relido);
+  com `{:error, :session_expired}`,
+  `{:stop, {:shutdown, :session_expired}, {:error, %{reason: "session_expired"}}, socket}`; com
+  `{:error, :session_unavailable}`, `{:reply, {:error, %{reason: "session_unavailable"}}, socket}`
+  (o canal fica aberto).
 - Cada módulo do arquivo é analisado sozinho; funções contam por nome e aridade, e uma função só
   conta como "revalida" se todas as cláusulas revalidam. Pipes e `rescue`/`catch`/`after` da
   definição entram na análise; aliases valem no escopo (módulo e função).
