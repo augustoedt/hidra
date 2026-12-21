@@ -181,6 +181,53 @@ describe('sessão encerrada no servidor', () => {
 		expect(navigation.goto).not.toHaveBeenCalled();
 	});
 
+	it('401 atrasado da conexão antiga não apaga o token novo, nem trava a conferência da nova', async () => {
+		let answer: (value: { kind: string }) => void = () => {};
+		api.fetchSession.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+		const { token, socket } = await load();
+		await socket.connectSocket();
+		const old = fake.state.sockets[0];
+
+		old.closeCallbacks.forEach((callback) => callback());
+		expect(api.fetchSession).toHaveBeenCalledWith('a');
+
+		// A pessoa entra de novo (token b) antes de a API responder sobre o token a.
+		await token.setToken('b');
+		await vi.waitFor(() => expect(fake.state.sockets).toHaveLength(2));
+		api.fetchSession.mockResolvedValue({ kind: 'ok' });
+		fake.state.sockets[1].closeCallbacks.forEach((callback) => callback());
+		await vi.waitFor(() => expect(api.fetchSession).toHaveBeenCalledWith('b'));
+
+		answer({ kind: 'invalid' });
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(await token.getToken()).toBe('b');
+		expect(navigation.goto).not.toHaveBeenCalled();
+	});
+
+	it('session_expired da sessão antiga não apaga o token que outra aba gravou', async () => {
+		const { token, socket } = await load('error', { reason: 'session_expired' });
+		await socket.connectSocket();
+
+		// Outra aba entrou com outro token (grava direto no armazenamento).
+		localStorage.setItem('hidra_token', 'b');
+		await expect(socket.rpcChannel()).rejects.toThrow('session_expired');
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(await token.getToken()).toBe('b');
+		expect(navigation.goto).not.toHaveBeenCalled();
+	});
+
+	it('evento comum com o formato de session_expired não encerra a sessão', async () => {
+		const { token, socket } = await load();
+		const channel = await socket.rpcChannel();
+
+		channel.onMessage('notice', { status: 'error', response: { reason: 'session_expired' } }, '9');
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(await token.getToken()).toBe('a');
+		expect(navigation.goto).not.toHaveBeenCalled();
+	});
+
 	it('socket caído com a API fora mantém o token', async () => {
 		api.fetchSession.mockResolvedValue({ kind: 'unavailable' });
 		const { token, socket } = await load();

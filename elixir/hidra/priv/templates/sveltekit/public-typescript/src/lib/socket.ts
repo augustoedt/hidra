@@ -9,16 +9,22 @@ let token: string | null = null;
 let socket: Socket | null = null;
 let connecting: Promise<Socket> | null = null;
 let expiring = false;
-let checking = false;
+// O token com que cada conexão abriu (token trocado abre conexão nova) e as conexões com uma
+// conferência da sessão em andamento.
+const tokens = new WeakMap<Socket, string | null>();
+const checking = new WeakSet<Socket>();
 
 /**
  * O socket do backend (`/socket`), com o token do login. Chamadas ao mesmo tempo esperam a mesma
- * conexão. O phoenix.js reconecta sozinho, com espera crescente, e cada (re)conexão manda o token
- * atual. Trocar o token reconecta com o novo; apagar (logout) desconecta.
+ * conexão. Depois de uma queda de rede, o phoenix.js reconecta sozinho, com espera crescente; quando
+ * o servidor fecha a conexão normalmente (código 1000), não. Trocar o token reconecta com o novo;
+ * apagar (logout) desconecta.
  *
  * Sessão encerrada no servidor volta ao login: resposta `session_expired` de um canal, ou o socket
- * caído com o token recusado pela API (logout em outra aba, revogação). Falha para conferir a
- * sessão (`session_unavailable`, API fora) mantém o token.
+ * fechado com o token recusado pela API (logout em outra aba, revogação). Falha para conferir a
+ * sessão (`session_unavailable`, API fora, 503) mantém o token. Só a sessão da conexão atual é
+ * encerrada: resposta atrasada de uma conexão antiga, ou de um token que outra aba já trocou, não
+ * apaga o token novo.
  */
 export function connectSocket(): Promise<Socket> {
 	connecting ??= open();
@@ -27,15 +33,17 @@ export function connectSocket(): Promise<Socket> {
 
 async function open(): Promise<Socket> {
 	token = await getToken();
-	const current = new Socket(socketUrl, { params: () => ({ token: token ?? '' }) });
+	const opened = token;
+	const current = new Socket(socketUrl, { params: () => ({ token: opened ?? '' }) });
 	socket = current;
+	tokens.set(current, opened);
 
 	// O servidor fecha o socket no logout (código 1000, e o phoenix.js não reconecta); uma
 	// reconexão recusada dá erro, sem dizer o motivo. Nos dois casos, a API diz se o token ainda
 	// vale. Fechamento pedido pelo próprio app (logout, token trocado) não conta: aí o socket já
 	// não é o atual.
 	const check = () => {
-		if (socket === current) void checkSession();
+		if (socket === current) void checkSession(current);
 	};
 	current.onClose(check);
 	current.onError(check);
@@ -60,11 +68,13 @@ export function disconnectSocket(): void {
  * ainda chega a quem chamou. `session_unavailable` só chega a quem chamou.
  */
 export async function rpcChannel(topic = 'main'): Promise<Channel> {
-	const channel = (await connectSocket()).channel(`rpc:${topic}`, {});
+	const owner = await connectSocket();
+	const channel = owner.channel(`rpc:${topic}`, {});
 	const onMessage = channel.onMessage.bind(channel);
 
+	// Só a resposta de um `join` ou comando (`phx_reply`) encerra a sessão, e só a desta conexão.
 	channel.onMessage = (event: string, payload: unknown, ref: unknown): unknown => {
-		if (sessionExpired(payload)) void expire();
+		if (event === 'phx_reply' && sessionExpired(payload)) void expire(owner);
 		return onMessage(event, payload, ref) as unknown;
 	};
 
@@ -89,12 +99,18 @@ function describe(reason: unknown): string {
 	return value?.reason ?? String(reason);
 }
 
-/** A sessão não vale mais: apaga o token (o socket se desconecta) e volta ao login. */
-async function expire(): Promise<void> {
-	if (expiring) return;
+/**
+ * A sessão da conexão não vale mais: apaga o token (o socket se desconecta) e volta ao login. Antes
+ * confere que a conexão ainda é a atual e que o token guardado ainda é o dela (outra aba pode ter
+ * entrado com outro).
+ */
+async function expire(owner: Socket): Promise<void> {
+	if (expiring || socket !== owner) return;
 	expiring = true;
 
 	try {
+		const stored = await getToken();
+		if (socket !== owner || stored !== tokens.get(owner)) return;
 		await clearToken();
 		await invalidate('hidra:session');
 		await goto(resolve('/login'));
@@ -103,16 +119,16 @@ async function expire(): Promise<void> {
 	}
 }
 
-/** Socket caído: só o 401 da API encerra a sessão; API fora mantém o token e o phoenix.js insiste. */
-async function checkSession(): Promise<void> {
-	if (checking || expiring) return;
-	checking = true;
+/** Socket fechado: só o 401 da API para o token desta conexão encerra a sessão; API fora mantém. */
+async function checkSession(current: Socket): Promise<void> {
+	const opened = tokens.get(current);
+	if (!opened || checking.has(current)) return;
+	checking.add(current);
 
 	try {
-		const current = await getToken();
-		if (current && (await fetchSession(current)).kind === 'invalid') await expire();
+		if ((await fetchSession(opened)).kind === 'invalid') await expire(current);
 	} finally {
-		checking = false;
+		checking.delete(current);
 	}
 }
 

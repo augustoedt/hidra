@@ -41,6 +41,36 @@ defmodule Hidra.Access.PlugTest do
     |> AccessPlug.call(AccessPlug.init(scope: Scope))
   end
 
+  test "papel que não pode ser lido: sem acesso e a sessão marcada como indisponível" do
+    # Um registro que não é de um resource faz a leitura do papel falhar, como um banco fora.
+    conn = run(%{id: Ash.UUID.generate(), status: :active})
+
+    assert conn.assigns.current_user == nil
+    assert conn.assigns.hidra_session_unavailable == true
+  end
+
+  test "conta suspensa: sem acesso, e a sessão não é marcada como indisponível", %{user: user} do
+    conn = run(Ash.Seed.update!(user, %{status: :suspended}))
+
+    assert conn.assigns.current_user == nil
+    refute Map.has_key?(conn.assigns, :hidra_session_unavailable)
+  end
+
+  describe "Session.load_active/2" do
+    alias Hidra.Access.Session
+
+    test "separa conta ativa, recusa e falha de leitura do papel", %{user: user} do
+      assert {:ok, %{role: %{key: "member"}}} = Session.load_active(user)
+      assert {:error, :refused} = Session.load_active(nil)
+
+      suspended = Ash.Seed.update!(user, %{status: :suspended})
+      assert {:error, :refused} = Session.load_active(suspended)
+
+      assert {:error, :unavailable} = Session.load_active(user, fn _ -> {:error, :banco_fora} end)
+      assert {:error, :unavailable} = Session.load_active(user, fn _ -> raise "banco fora" end)
+    end
+  end
+
   test "carrega o papel e monta o current_scope", %{user: user} do
     conn = run(user)
 

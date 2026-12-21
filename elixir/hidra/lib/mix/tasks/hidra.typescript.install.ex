@@ -180,7 +180,7 @@ if Code.ensure_loaded?(Igniter) do
             @impl true
             def connect(%{"token" => token}, socket, _connect_info) do
               SocketSession.connect(socket, #{inspect(app)}, token,
-                load: &Session.active_user/1,
+                load: &Session.load_active/1,
                 tenant: &Tenant.of/1
               )
             end
@@ -363,17 +363,22 @@ if Code.ensure_loaded?(Igniter) do
                        subscribe_and_join(socket, RpcChannel, "rpc:teste")
             end
 
-            test "sem conseguir conferir a sessão: session_unavailable, e o canal fica aberto" do
+            test "sem conseguir conferir a sessão: session_unavailable, o canal fica aberto e volta a valer" do
               {_user, token} = signed_in()
               {:ok, socket} = connect(UserSocket, %{"token" => token})
               session = SocketSession.session(socket)
 
-              # A primeira conferência (o join) passa; as seguintes falham como um banco fora.
+              # O join passa; a conferência seguinte não consegue ler (erro devolvido, como banco
+              # fora, e não exceção); depois o banco volta.
               calls = :counters.new(1, [])
 
               flaky = fn user ->
                 :counters.add(calls, 1, 1)
-                if :counters.get(calls, 1) > 1, do: raise("banco fora"), else: session.load.(user)
+
+                case :counters.get(calls, 1) do
+                  2 -> {:error, :unavailable}
+                  _ -> session.load.(user)
+                end
               end
 
               socket = %{socket | assigns: Map.put(socket.assigns, :hidra_session, %{session | load: flaky})}
@@ -382,6 +387,9 @@ if Code.ensure_loaded?(Igniter) do
               ref = push(socket, "run", %{})
               assert_reply ref, :error, %{reason: "session_unavailable"}
               assert Process.alive?(socket.channel_pid)
+
+              ref = push(socket, "validate", %{})
+              assert_reply ref, :ok
             end
 
             test "token vencido depois de conectar é recusado" do

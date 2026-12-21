@@ -192,6 +192,58 @@ defmodule HidraNew.FrontIntegrationTest do
     assert List.last(statuses) == "429", inspect(statuses)
   end
 
+  test "banco fora: GET /api/session responde 503 (não 401) e o mesmo token volta a valer" do
+    [email, password] = dev_owner()
+    token = sign_in(email, password)
+    assert session_status(token) == "200"
+
+    {_, 0} = System.cmd("docker", ~w(compose stop postgres), cd: @root, stderr_to_stdout: true)
+
+    try do
+      # Sem banco, não dá para conferir o token: o cliente não pode apagar a credencial (503).
+      assert session_status(token) == "503"
+    after
+      {_, 0} = System.cmd("docker", ~w(compose start postgres), cd: @root, stderr_to_stdout: true)
+    end
+
+    assert Enum.any?(1..30, fn _ ->
+             Process.sleep(1_000)
+             session_status(token) == "200"
+           end)
+  end
+
+  defp sign_in(email, password) do
+    {body, 0} =
+      System.cmd("curl", [
+        "-s",
+        "-H",
+        "content-type: application/json",
+        "-d",
+        JSON.encode!(%{user: %{email: email, password: password}}),
+        "http://localhost:#{@api_port}/api/auth/user/password/sign_in"
+      ])
+
+    JSON.decode!(body)["token"]
+  end
+
+  defp session_status(token) do
+    {code, 0} =
+      System.cmd("curl", [
+        "-s",
+        "-o",
+        "/dev/null",
+        "-m",
+        "30",
+        "-w",
+        "%{http_code}",
+        "-H",
+        "authorization: Bearer #{token}",
+        "http://localhost:#{@api_port}/api/session"
+      ])
+
+    code
+  end
+
   # Anexa como a conta de dono (Postgres, serviço Disk do dev), imprime a URL, e remove quando pedido.
   @storage ~S"""
   require Ash.Query
@@ -294,11 +346,14 @@ defmodule HidraNew.FrontIntegrationTest do
     wait("http://localhost:#{@public_port}/login")
   end
 
-  defp e2e(dir, port) do
+  # Email e senha da conta de dono de dev, do seeds.exs gerado.
+  defp dev_owner do
     seeds = File.read!(Path.join(@root, "api/priv/repo/seeds.exs"))
+    Regex.run(~r/dev_owner\("([^"]+)", "([^"]+)"\)/, seeds, capture: :all_but_first)
+  end
 
-    [email, password] =
-      Regex.run(~r/dev_owner\("([^"]+)", "([^"]+)"\)/, seeds, capture: :all_but_first)
+  defp e2e(dir, port) do
+    [email, password] = dev_owner()
 
     run("bunx", ~w(playwright test --reporter=line), Path.join(@root, dir), [
       {"E2E_BASE_URL", "http://localhost:#{port}"},

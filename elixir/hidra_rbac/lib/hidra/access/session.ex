@@ -18,6 +18,29 @@ defmodule Hidra.Access.Session do
   end
 
   @doc """
+  Como `active_user/1`, mas separa a recusa da falha de leitura: `{:ok, conta}` (ativa, papel
+  carregado), `{:error, :refused}` (sem conta ou suspensa) ou `{:error, :unavailable}` (o papel não
+  pôde ser lido, como banco fora). O socket usa este contrato para não encerrar uma sessão válida
+  por falha de infraestrutura. `load` troca a leitura do papel (testes).
+  """
+  @spec load_active(term(), (struct() -> {:ok, struct()} | {:error, term()})) ::
+          {:ok, struct()} | {:error, :refused | :unavailable}
+  def load_active(user, load \\ &Hidra.Access.load_role/1)
+  def load_active(nil, _load), do: {:error, :refused}
+
+  def load_active(user, load) do
+    case load.(user) do
+      {:ok, user} ->
+        if Map.get(user, :status, :active) == :active, do: {:ok, user}, else: {:error, :refused}
+
+      {:error, _error} ->
+        {:error, :unavailable}
+    end
+  rescue
+    _exception -> {:error, :unavailable}
+  end
+
+  @doc """
   Relê a conta gravada (status e papel numa leitura, com o ator de sistema): o usuário guardado no
   socket do LiveView envelhece, e a suspensão precisa valer no próximo evento como a troca de papel.
   `nil` se a conta sumiu ou está suspensa.

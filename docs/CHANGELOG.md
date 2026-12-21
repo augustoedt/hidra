@@ -34,14 +34,25 @@ da versão diz o que trocar à mão.
   respondia 204 e o token seguia válido. Agora a revogação usa `tenant: nil`.
 - **O socket não guarda o token.** Fica só a identificação da sessão (`jti`, `sub`, vencimento).
 - **Front `public` volta ao login quando a sessão cai.** O `src/lib/socket.ts` gerado apaga o token
-  e vai ao login com a resposta `session_expired` de um canal, e, quando o socket cai (logout em
+  e vai ao login com a resposta `session_expired` de um canal, e, quando o socket fecha (logout em
   outra aba, revogação), pergunta à API (`GET /api/session`): só o 401 encerra; API fora mantém o
-  token.
+  token. Só a sessão da conexão atual é encerrada: resposta atrasada de uma conexão antiga, ou de um
+  token que outra aba já trocou, não apaga o token novo.
+- **`GET /api/session` responde 503, não 401, quando não dá para conferir a sessão** (banco fora,
+  ao ler o token, a conta ou o papel). O acesso continua negado; a diferença é que o cliente não
+  apaga uma credencial que pode valer. Antes, essa falha virava 401.
 
 ### Adicionado
 
 - `Hidra.Account.SocketSession` (`hidra_accounts`): `connect/4`, `revalidate/1`, `id/1`,
   `topic/1`, `sign_out/2` e `disconnect/2`.
+- `Hidra.Account.Credential` (`hidra_accounts`): confere token e conta separando "não vale" de "não
+  deu para conferir"; `bearer_unavailable?/2` é o que o `GET /api/session` usa para responder 503,
+  com qualquer pipeline (`load_from_bearer` do AshAuthentication.Phoenix ou
+  `Hidra.Account.Plug.Bearer`).
+- `Hidra.Access.Session.load_active/1` (`hidra_rbac`): `{:ok, conta}`, `{:error, :refused}` ou
+  `{:error, :unavailable}`; o `Hidra.Access.Plug` também marca `hidra_session_unavailable`.
+  `active_user/1` continua igual.
 - Regra do lint `accounts/channel-revalidates` (com o `accounts`): todo `handle_in/3` de Channel
   confere a sessão com `SocketSession.revalidate/1`. É heurística: confere que a chamada existe,
   não a ordem nem o uso do retorno.
@@ -66,7 +77,7 @@ alias Hidra.Account.SocketSession
 @impl true
 def connect(%{"token" => token}, socket, _connect_info) do
   SocketSession.connect(socket, :meu_app, token,
-    load: &Session.active_user/1,
+    load: &Session.load_active/1,
     tenant: &Tenant.of/1
   )
 end
@@ -108,11 +119,28 @@ defp rpc("run", params, socket), do: Hidra.Rpc.run(:meu_app, socket, params)
 defp rpc("validate", params, socket), do: Hidra.Rpc.validate(:meu_app, socket, params)
 ```
 
-`SessionController`, no `delete/2` (vale também para projeto com tenant sem socket, pela correção
-do logout):
+`SessionController`, no `show/2` (503 quando não dá para conferir a sessão) e no `delete/2` (vale
+também para projeto com tenant sem socket, pela correção do logout):
 
 ```elixir
-alias Hidra.Account.{Session, SocketSession}
+alias Hidra.Account.{Credential, Session, SocketSession}
+
+def show(conn, _params) do
+  case conn.assigns[:current_user] do
+    %{} = user ->
+      json(conn, Session.payload(user))
+
+    nil ->
+      if unavailable?(conn),
+        do: conn |> put_status(503) |> json(%{error: "não foi possível conferir a sessão"}),
+        else: conn |> put_status(401) |> json(%{error: "sem sessão"})
+  end
+end
+
+defp unavailable?(conn) do
+  conn.assigns[:hidra_session_unavailable] == true or
+    Credential.bearer_unavailable?(conn, :meu_app)
+end
 
 def delete(conn, _params) do
   conn
@@ -127,7 +155,9 @@ do template da v0.1.1, no repositório do Hidra:
 
 Os testes novos de socket e de sessão saem ao apagar `test/meu_app_web/user_socket_test.exs` e
 `test/meu_app_web/session_test.exs` e rodar de novo `mix hidra.typescript.install --yes` e
-`mix hidra.accounts.install --api --yes` (o gerador só cria o que falta).
+`mix hidra.accounts.install --api --yes` (o gerador só cria o que falta). Antes, guarde as mudanças
+próprias desses dois arquivos para reaplicar, e repita as opções da instalação original
+(`--realms`, `--auth`, `--rbac`): sem `--realms`, o instalador usa os realms padrão.
 
 ## v0.1.0 — 2026-12-16
 

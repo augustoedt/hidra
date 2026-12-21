@@ -49,8 +49,10 @@ Fase 5, parte 1 ([ADR 0025](../decisions/0025-modos-de-front-e-base-visual.md)),
 - `GET /api/session` (`<Web>.SessionController`, pipeline `:api`): com o token, devolve a conta
   (`id`, `email`, `realm`, `status`), o papel (`key`, `name`), as permissões efetivas
   (`Hidra.Access.permissions/1`: quem tem uma reservada tem todas do catálogo; conta suspensa,
-  nenhuma), o tenant e a unidade (`Hidra.Account.Session.payload/1`). Sem token, 401. O front usa
-  isso para decidir o que mostrar; quem autoriza é o backend.
+  nenhuma), o tenant e a unidade (`Hidra.Account.Session.payload/1`). Sem token ou com token que
+  não vale, 401; sem conseguir conferir (banco fora, ao ler o token, a conta ou o papel), 503, e o
+  cliente não apaga a credencial. O front usa isso para decidir o que mostrar; quem autoriza é o
+  backend.
 - `DELETE /api/session`: logout; revoga o token e responde 204. No HTTP, o token deixa de valer
   na requisição seguinte; os sockets abertos com ele fecham na hora (`SocketSession.sign_out/2`), e
   um socket que escape do fechamento é recusado no comando seguinte (`SocketSession.revalidate/1`).

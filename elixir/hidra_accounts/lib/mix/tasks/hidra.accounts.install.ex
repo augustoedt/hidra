@@ -134,19 +134,32 @@ if Code.ensure_loaded?(Igniter) do
       """
       @moduledoc \"\"\"
       `GET /api/session`: a conta logada pelo token (ADR 0025), com papel, permissões efetivas e
-      tenant, para o front decidir o que mostrar. Sem conta, 401. `DELETE /api/session`: logout,
+      tenant, para o front decidir o que mostrar. Sem conta, 401; sem conseguir conferir o token ou
+      a conta (banco fora), 503, e o cliente não apaga a credencial. `DELETE /api/session`: logout,
       revoga o token (ele deixa de valer no HTTP e no socket) e fecha na hora os sockets abertos
       com ele.
       \"\"\"
       use #{inspect(web)}, :controller
 
-      alias Hidra.Account.{Session, SocketSession}
+      alias Hidra.Account.{Credential, Session, SocketSession}
 
       def show(conn, _params) do
         case conn.assigns[:current_user] do
-          nil -> conn |> put_status(401) |> json(%{error: "sem sessão"})
-          user -> json(conn, Session.payload(user))
+          %{} = user ->
+            json(conn, Session.payload(user))
+
+          nil ->
+            if unavailable?(conn),
+              do: conn |> put_status(503) |> json(%{error: "não foi possível conferir a sessão"}),
+              else: conn |> put_status(401) |> json(%{error: "sem sessão"})
         end
+      end
+
+      # O token ou a conta (ou, com o rbac, o papel) não puderam ser lidos: 503, para o cliente
+      # não apagar uma credencial que pode valer. O acesso continua negado.
+      defp unavailable?(conn) do
+        conn.assigns[:hidra_session_unavailable] == true or
+          Credential.bearer_unavailable?(conn, #{inspect(app)})
       end
 
       def delete(conn, _params) do

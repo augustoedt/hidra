@@ -22,8 +22,10 @@ if Code.ensure_loaded?(Plug.Conn) and Code.ensure_loaded?(AshAuthentication.Plug
 
     Opções de `connect/4`:
 
-      * `:load` - função que recebe a conta lida e devolve a conta a usar ou `nil` (com o rbac,
-        `&Hidra.Access.Session.active_user/1`: papel carregado, suspensa recusada). Padrão: a
+      * `:load` - função que recebe a conta lida e devolve a conta a usar (`conta` ou
+        `{:ok, conta}`), a recusa (`nil` ou `{:error, motivo}`) ou `{:error, :unavailable}` quando
+        não conseguiu ler (vira `session_unavailable`). Com o rbac,
+        `&Hidra.Access.Session.load_active/1` (papel carregado, suspensa recusada). Padrão: a
         própria conta;
       * `:tenant` - função que recebe a conta e devolve o tenant (com o rbac,
         `&Hidra.Access.Tenant.of/1`). Padrão: `tenant_id` da conta, se houver.
@@ -31,10 +33,9 @@ if Code.ensure_loaded?(Plug.Conn) and Code.ensure_loaded?(AshAuthentication.Plug
 
     require Logger
 
-    alias AshAuthentication.{Info, Jwt}
+    alias AshAuthentication.Jwt
     alias AshAuthentication.Plug.Helpers
-    alias AshAuthentication.TokenResource.Actions
-    alias Hidra.Account.Token
+    alias Hidra.Account.{Credential, Token}
 
     @assign :hidra_session
 
@@ -60,7 +61,7 @@ if Code.ensure_loaded?(Plug.Conn) and Code.ensure_loaded?(AshAuthentication.Plug
       tenant = Keyword.get(opts, :tenant, &Map.get(&1, :tenant_id))
 
       with {:ok, user} <- Token.user(otp_app, token),
-           %{} = user <- load.(user),
+           {:ok, user} <- loaded(load.(user)),
            {:ok, %{"sub" => subject, "jti" => jti} = claims} <- Jwt.peek(token) do
         session = %{
           otp_app: otp_app,
@@ -111,8 +112,8 @@ if Code.ensure_loaded?(Plug.Conn) and Code.ensure_loaded?(AshAuthentication.Plug
 
     defp check(session) do
       with :ok <- unexpired(session),
-           :ok <- token_valid(session),
-           {:ok, user} <- account(session) do
+           :ok <- Credential.token(session.resource, session.jti),
+           {:ok, user} <- Credential.account(session.subject, session.resource) do
         loaded(session.load.(user))
       end
     rescue
@@ -121,16 +122,13 @@ if Code.ensure_loaded?(Plug.Conn) and Code.ensure_loaded?(AshAuthentication.Plug
       :exit, _reason -> {:error, :session_unavailable}
     end
 
+    # O `:load` devolve a conta, `nil` (recusada) ou, para separar erro de leitura de recusa,
+    # `{:ok, conta}`, `{:error, :unavailable}` ou `{:error, _recusada}`.
+    defp loaded({:ok, %{} = user}), do: {:ok, user}
+    defp loaded({:error, :unavailable}), do: {:error, :session_unavailable}
+    defp loaded({:error, _refused}), do: {:error, :session_expired}
     defp loaded(%{} = user), do: {:ok, user}
     defp loaded(nil), do: {:error, :session_expired}
-
-    defp account(%{subject: subject, resource: resource}) do
-      case AshAuthentication.subject_to_user(subject, resource) do
-        {:ok, user} -> {:ok, user}
-        {:error, %Ash.Error.Query.NotFound{}} -> {:error, :session_expired}
-        {:error, _error} -> {:error, :session_unavailable}
-      end
-    end
 
     @doc """
     Id do socket para o `id/1` do `Phoenix.Socket`: `"socket_session:<jti>"` com sessão, `nil` sem
@@ -241,26 +239,5 @@ if Code.ensure_loaded?(Plug.Conn) and Code.ensure_loaded?(AshAuthentication.Plug
 
     defp unexpired(%{exp: exp}),
       do: if(System.system_time(:second) < exp, do: :ok, else: {:error, :session_expired})
-
-    # Como o HTTP (`retrieve_from_bearer`): com `require_token_presence_for_authentication?`, o
-    # token precisa estar guardado (o logout o apaga); sem, basta não estar revogado.
-    defp token_valid(%{resource: resource, jti: jti}) do
-      case Info.authentication_tokens_token_resource(resource) do
-        {:ok, token_resource} ->
-          if Info.authentication_tokens_require_token_presence_for_authentication?(resource),
-            do: stored(Actions.get_token(token_resource, %{"jti" => jti, "purpose" => "user"})),
-            else: not_revoked(token_resource, jti)
-
-        _ ->
-          {:error, :session_expired}
-      end
-    end
-
-    defp not_revoked(token_resource, jti),
-      do: if(Actions.jti_revoked?(token_resource, jti), do: {:error, :session_expired}, else: :ok)
-
-    defp stored({:ok, [_token]}), do: :ok
-    defp stored({:ok, _none}), do: {:error, :session_expired}
-    defp stored({:error, _error}), do: {:error, :session_unavailable}
   end
 end

@@ -26,7 +26,14 @@ if Code.ensure_loaded?(Plug.Conn) do
 
     @impl Plug
     def call(conn, scope) do
-      user = Session.active_user(conn.assigns[:current_user])
+      {user, conn} =
+        case Session.load_active(conn.assigns[:current_user]) do
+          {:ok, user} -> {user, conn}
+          {:error, :refused} -> {nil, conn}
+          # O papel não pôde ser lido (banco fora): sem acesso, mas o `GET /api/session` responde
+          # 503 em vez de 401 (`hidra_session_unavailable`).
+          {:error, :unavailable} -> {nil, assign(conn, :hidra_session_unavailable, true)}
+        end
 
       tenant = Tenant.of(user)
 
